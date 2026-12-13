@@ -53,6 +53,20 @@ Dark, still, and drawn in fine lines only. No boxes, no glow, nothing that float
 
 Each piece of the kit is its own edge: one pale line, breathing slowly, with a fainter line inside for a drum's skin or a cymbal's bell. Hit one and the edge answers first: it takes its colour, and a copy of it lifts off and travels out across the whole page, behind the notation and the book as well, with a few fainter echoes close behind it, the way a tape echo repeats a note. Drums send strong lines, the hi-hat faint ones, the metronome's click the faintest. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
 
+## The visualizer
+
+Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a kaleidoscope that the drums turn, built from the middle out, each layer resting dim and waking when its drum is hit:
+
+| Layer | What it is | What wakes it |
+|---|---|---|
+| The ball | A sphere tiled like a football, a flower in every cell, rolling slowly | Bass drum |
+| The corona | Four rings of spikes strung with fine lines, the way string art is | Snare |
+| The lattice | A pentagon and a honeycomb of dotted bands | The three toms, one ring each |
+| The field | Confetti, mirrored ten times round | Hi-hat |
+| The rays | Long fine lines through everything, and a flash | Crash and ride |
+
+Every beat of the metronome turns the whole thing one notch. It is driven by whatever plays the kit: the keyboard, a MIDI kit, the demo, or the microphone (press **listen** and play your real drums; by ear it can only tell low, middle and high, so that drives the ball, the corona and the field). It is also an instrument: touch a layer and its drum plays. It is in the booklet's four colours, like everything else.
+
 ## Show off
 
 Twenty-five pieces written to be played for someone, in the Show off part of the book, in five chapters:
@@ -113,7 +127,8 @@ pnpm verify     # all three
 | `src/timeline.ts` | An exercise flattened onto one loop of beats |
 | `src/score.ts` | Matching hits to notes, pass statistics, and everything it says about them |
 | `src/onset.ts`, `src/onset-worklet.ts`, `src/listen.ts` | Hearing hits: the detector, its audio-thread wrapper, the microphone |
-| `src/kit.ts`, `src/room.ts` | The drum set and the water around it |
+| `src/kit.ts`, `src/room.ts` | The drum set and the room around it |
+| `src/viz.ts` | The visualizer |
 | `src/kits.ts`, `src/wood.json` | Which sounds each kit has, and reading a kit out of a Strudel sample map |
 | `src/sheet.ts` | Notation, playhead, note colours |
 | `src/audio.ts`, `src/store.ts`, `src/data.ts` | Sound out, what is remembered, the book |
@@ -136,6 +151,7 @@ Sign in once with `pnpm exec cf auth login`. To put it on a domain of your own, 
 - It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
 - The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe. Its cost on a phone's battery has not been measured.
+- The visualizer was judged from still frames at phone and desktop sizes. How smoothly it runs on a real phone has not been measured.
 - The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
 - No offline mode: it needs the server each time it is opened.
 - The drum set page's 16-step sequencer was not carried over.

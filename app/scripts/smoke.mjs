@@ -281,6 +281,31 @@ try {
   await page.touchscreen.tap(195, 520);
   await settle(200);
 
+  // ── the visualizer ──────────────────────────────────────────────────────
+  await page.locator('#viz').tap();
+  await settle(400);
+  check('the visualizer takes the screen', await hit(() => document.body.classList.contains('viz') && window.__hit.state().viz));
+  check('only the metronome is left on it', !(await page.locator('#nav').isVisible()) && !(await page.locator('#kit').isVisible()) && (await page.locator('#dock').isVisible()));
+  await shot('18-viz-resting');
+  const mid = await hit(() => ({ x: innerWidth / 2, y: (40 + document.getElementById('dock').getBoundingClientRect().top) / 2 }));
+  await page.touchscreen.tap(mid.x, mid.y);
+  await settle(50);
+  check('touching the middle plays the bass drum', (await hit(() => window.__hit.lights.energy)) > 0.3 && (await hit(() => window.__hit.audio.scope()?.peak ?? 0)) > 0.01, await hit(() => window.__hit.lights.energy.toFixed(2)));
+  if ((await page.locator('[data-opt="demo"]').getAttribute('aria-pressed')) !== 'true') await page.locator('[data-opt="demo"]').tap();
+  await page.locator('#play').tap();
+  await settle(6500);
+  check('the demo drives it', (await hit(() => window.__hit.lights.energy)) > 0.05, await hit(() => window.__hit.lights.energy.toFixed(2)));
+  await hit(() => ['kick', 'snare', 'tom1', 'tom2', 'floor', 'hatO', 'ride'].forEach((v) => window.__hit.kit.play(v, 1)));
+  await settle(70);
+  await shot('19-viz-playing');
+  await hit(() => ['kick', 'crashL', 'snare'].forEach((v) => window.__hit.kit.play(v, 1)));
+  await settle(90);
+  await shot('20-viz-crash');
+  await page.locator('#play').tap();
+  await page.locator('#vizclose').tap();
+  await settle(300);
+  check('closing it brings the kit back', !(await hit(() => document.body.classList.contains('viz'))) && (await view()) === 'kit' && (await page.locator('#nav').isVisible()));
+
   // ── other shapes ────────────────────────────────────────────────────────
   await page.setViewportSize({ width: 844, height: 390 });
   await settle(700);
@@ -332,6 +357,24 @@ try {
   await wide.waitForTimeout(300);
   check('the log opens in the middle', (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()));
   await wide.screenshot({ path: `${SHOTS}/16-desk-log.png` });
+  await wide.locator('#nav [data-go="sheet"]').click();
+  await wide.locator('#viz').click();
+  await wide.waitForTimeout(400);
+  check('the visualizer fills the desk', await wide.evaluate(() => document.body.classList.contains('viz') && !document.getElementById('book').offsetParent && !!document.getElementById('dock').offsetParent));
+  await wide.keyboard.press('KeyS');
+  await wide.waitForTimeout(50);
+  check('the keyboard still plays in it', (await wide.evaluate(() => window.__hit.lights.energy)) > 0.3);
+  if ((await wide.locator('[data-opt="demo"]').getAttribute('aria-pressed')) !== 'true') await wide.locator('[data-opt="demo"]').click();
+  await wide.keyboard.press('Space');
+  await wide.waitForTimeout(6500);
+  await wide.evaluate(() => ['kick', 'snare', 'tom1', 'tom2', 'floor', 'hatO', 'ride'].forEach((v) => window.__hit.kit.play(v, 1)));
+  await wide.waitForTimeout(70);
+  await wide.screenshot({ path: `${SHOTS}/21-viz-desk.png` });
+  await wide.keyboard.press('Space');
+  await wide.keyboard.press('Escape');
+  await wide.waitForTimeout(300);
+  check('Esc leaves it, and the desk is back', await wide.evaluate(() => !document.body.classList.contains('viz') && document.body.classList.contains('wide') && !!document.getElementById('book').offsetParent));
+  if ((await wide.locator('[data-opt="demo"]').getAttribute('aria-pressed')) === 'true') await wide.locator('[data-opt="demo"]').click();
   await wide.setViewportSize({ width: 1920, height: 1080 });
   await wide.locator('#nav [data-go="sheet"]').click();
   await wide.locator('#book .row[data-id="G2"]').click();

@@ -165,6 +165,8 @@ export function voiceColor(voice: Voice): string {
 
 export class Kit {
   visible = false;
+  /** The keyboard plays the kit even while it is not shown (the visualizer). */
+  keys = false;
   /** A hit by a person: touch, key or MIDI. Not the demo. */
   onHit: ((voice: Voice, vel: number) => void) | null = null;
   /** Anything struck, with its edge as the screen sees it: centre and radii, in CSS pixels. */
@@ -296,6 +298,11 @@ export class Kit {
     this.onStrike?.(...this.outline(p), voice, vel);
   }
 
+  /** Play a voice as if it had been struck here: for anything that is not the kit's own picture. */
+  play(voice: Voice, vel: number): void {
+    this.hitVoice(voice, vel);
+  }
+
   /** One path for touch, keys and MIDI: sound, motion, and telling whoever listens. */
   private hitVoice(voice: Voice, vel: number): void {
     this.everHit = true;
@@ -398,7 +405,7 @@ export class Kit {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
-      if (!this.visible || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!(this.visible || this.keys) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
       const p = this.keymap[e.code];
       if (!p) return;

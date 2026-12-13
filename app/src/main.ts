@@ -1,6 +1,7 @@
 // Hit things. On time. The practice room: the booklet's pages, a metronome, the kit,
 // and an ear. This file wires them together and draws the views: four of them, one at a
-// time, on a phone; the book, the page and the kit side by side on a wide screen.
+// time, on a phone; the book, the page and the kit side by side on a wide screen. The
+// visualizer is a fifth thing that takes the whole screen from any of them.
 
 import './style.css';
 import { Audio, LETTER_VOICE } from './audio';
@@ -16,6 +17,7 @@ import { CLEAN, Scorer, grade, sayEven, sayHit, sayLean, summarize, verdict, typ
 import { Sheet } from './sheet';
 import { isCleared, load, sameDay, save, streak, type LogEntry, type Saved } from './store';
 import { buildTimeline, type Timeline } from './timeline';
+import { Viz } from './viz';
 
 type View = Saved['view'];
 
@@ -26,6 +28,7 @@ const saved = load();
 const audio = new Audio();
 const room = new Room();
 const kit = new Kit(audio);
+const lights = new Viz();
 const ear = new Ear();
 const scorer = new Scorer();
 
@@ -43,6 +46,8 @@ let view: View = saved.view;
 const wideMq = matchMedia('(min-width: 1100px) and (min-height: 560px)');
 let wide = wideMq.matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** The visualizer has the screen. */
+let viz = false;
 
 // ── one run of the transport, from play to stop ──────────────────────────────
 
@@ -221,7 +226,10 @@ function onMic(o: Onset): void {
   const b = band(o);
   const color = b === 'low' ? CORAL : b === 'mid' ? YELLOW : WHITE;
   const f = floor();
-  room.ripple(f ? (f.x0 + f.x1) / 2 : innerWidth / 2, (f?.y ?? innerHeight * 0.68) - 60, color, 0.35 + Math.min(1, o.peak * 2.5) * 0.65, T);
+  const loudness = 0.35 + Math.min(1, o.peak * 2.5) * 0.65;
+  // The visualizer cannot tell a tom from a snare by ear, only low from middle from high.
+  if (viz) lights.hit(b === 'low' ? 'kick' : b === 'mid' ? 'snare' : 'hatC', loudness);
+  else room.ripple(f ? (f.x0 + f.x1) / 2 : innerWidth / 2, (f?.y ?? innerHeight * 0.68) - 60, color, loudness, T);
   if (!session || !transport.playing) return;
   if (o.time < transport.timeOf(0) + 0.3) session.countHits.push(o);
   const lat = micLatency();
@@ -328,12 +336,14 @@ function frame(ms: number): void {
       if (cue.kind === 'count') {
         renderDots(cue.of, cue.n);
         say(String(cue.n + 1));
-        pulseDot(cue.n, PLUM);
+        if (viz) lights.beat(false);
+        else pulseDot(cue.n, PLUM);
       } else if (cue.kind === 'beat') {
         const bar = tl.bars[cue.click.bar];
         renderDots(bar.len, cue.click.inBar);
         $('cover')?.setAttribute('data-col', String(cue.click.inBar % 4));
-        pulseDot(cue.click.inBar, cue.click.inBar === 0 ? CORAL : mix(PLUM, WHITE, 0.25));
+        if (viz) lights.beat(cue.click.inBar === 0);
+        else pulseDot(cue.click.inBar, cue.click.inBar === 0 ? CORAL : mix(PLUM, WHITE, 0.25));
       } else if (cue.kind === 'note') {
         const bar = tl.bars[cue.note.bar];
         sheet?.flash(cue.note.bar, cue.note.beat - bar.start, T);
@@ -375,18 +385,24 @@ function frame(ms: number): void {
   if (ear.active) $('listen').style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
 
   const kitMoving = kit.step(T, dt);
+  lights.still = calm.matches;
+  if (viz) lights.step(dt);
   const out = audio.scope();
   const mic = ear.active ? ear.scope() : null;
   const loud = (out?.peak ?? 0) > 0.002 || (mic?.peak ?? 0) > 0.004;
   // Something happening is drawn every frame. Nothing happening still drifts and breathes,
   // but twenty times a second is plenty for that, and kinder to a phone's battery.
-  const busy = dirty || kitMoving || room.active || loud || transport.playing;
+  // The visualizer never stops turning, unless it has been asked to hold still.
+  const busy = dirty || kitMoving || room.active || loud || transport.playing || (viz && (!calm.matches || lights.energy > 0.01));
   if (busy || (!calm.matches && now - drawnAt > 0.05)) {
     dirty = false;
     drawnAt = now;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    room.draw(ctx, innerWidth, innerHeight, T, floor(), out, mic);
-    if (kit.visible) kit.draw(ctx, dpr);
+    if (viz) lights.draw(ctx, innerWidth, innerHeight);
+    else {
+      room.draw(ctx, innerWidth, innerHeight, T, floor(), out, mic);
+      if (kit.visible) kit.draw(ctx, dpr);
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -414,6 +430,7 @@ function layout(): void {
     const top = (parseFloat(cs.paddingTop) || 0) + 52;
     kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
   }
+  lights.place(0, (parseFloat(cs.paddingTop) || 0) + 40, innerWidth, bottom);
   dirty = true;
 }
 
@@ -427,13 +444,28 @@ function show(next: View): void {
   persist();
   document.body.dataset.view = next;
   document.body.classList.toggle('wide', wide);
-  kit.visible = wide || next === 'kit';
+  kit.visible = !viz && (wide || next === 'kit');
+  kit.keys = viz;
   if (!kit.visible) $('kit').removeAttribute('data-open');
   for (const b of document.querySelectorAll<HTMLElement>('#nav button')) b.setAttribute('aria-current', String(b.dataset.go === next));
   if (next === 'log') renderLog();
   if (next === 'book' || wide) renderBookProgress();
   layout();
   if (next === 'sheet') drawStrip();
+}
+
+/**
+ * The visualizer takes the whole screen. The kit is still there to be played, by keys,
+ * MIDI, the demo or the microphone, and by touching the picture; it is just not drawn.
+ */
+function setViz(on: boolean): void {
+  if (on === viz) return;
+  viz = on;
+  document.body.classList.toggle('viz', on);
+  $('kit').removeAttribute('data-open');
+  const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  $('vizhint').textContent = keys ? 'Play the keys, or press play. Esc to leave.' : 'Touch it. The middle is the bass drum.';
+  show(view);
 }
 
 const dotsHtml = (level: number): string => `<span class="lv l${level}" aria-label="level ${level} of 3"><i></i><i></i><i></i></span>`;
@@ -634,6 +666,7 @@ function renderKitOverlay(): void {
     <div class="kitbar">
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
       <button class="sound" id="sound" aria-expanded="${$('kit').hasAttribute('data-open')}" aria-controls="kits"><i></i>${def.name}</button>
+      <button class="midi" id="viz">visualizer</button>
       <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
     </div>
     <div class="kits" id="kits">
@@ -916,6 +949,10 @@ function bind(): void {
       return;
     }
     if (t.id === 'midi') void kit.connectMidi();
+    if (t.id === 'viz' || t.id === 'vizclose') {
+      setViz(t.id === 'viz');
+      return;
+    }
     const pick = t.closest<HTMLElement>('[data-kit]');
     if (pick) {
       void chooseKit(pick.dataset.kit as KitId);
@@ -942,7 +979,8 @@ function bind(): void {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Space' || e.code === 'Enter') {
+    if (e.code === 'Escape' && viz) setViz(false);
+    else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       if (!e.repeat) transport.playing ? stop() : play();
     } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
@@ -967,7 +1005,14 @@ function bind(): void {
     show(saved.view);
   });
   // A tap on the kit itself puts the sound picker away.
-  canvas.addEventListener('pointerdown', () => {
+  canvas.addEventListener('pointerdown', (e) => {
+    // In the visualizer the picture is the instrument: each layer plays its drum.
+    if (viz) {
+      audio.unlock();
+      const v = lights.voiceAt(e.clientX, e.clientY);
+      kit.play(v.voice, v.vel);
+      return;
+    }
     if ($('kit').hasAttribute('data-open')) {
       $('kit').removeAttribute('data-open');
       document.getElementById('sound')?.setAttribute('aria-expanded', 'false');
@@ -982,7 +1027,8 @@ function bind(): void {
   kit.onStrike = (x, y, rx, ry, voice, vel) => {
     // Drums send the strong lines. The hi-hat, played all the time, sends faint ones.
     const size = voice === 'kick' ? 1 : voice.startsWith('hat') ? 0.4 : voice === 'ride' || voice === 'rideBell' ? 0.55 : 0.85;
-    if (kit.visible) room.ripple(x, y, voiceColor(voice), (0.35 + vel * 0.65) * size, T, rx, ry);
+    if (viz) lights.hit(voice, vel);
+    else if (kit.visible) room.ripple(x, y, voiceColor(voice), (0.35 + vel * 0.65) * size, T, rx, ry);
   };
   kit.onHit = () => {
     if (!session) return;
@@ -1012,5 +1058,5 @@ void chooseKit(saved.kit, false);
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, saved, onMic, chooseKit, state: () => ({ ex, tl, session, last, strip, view, wide, kitCounts }) } });
+  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, lights, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, kitCounts }) } });
 }
