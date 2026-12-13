@@ -55,17 +55,25 @@ Each piece of the kit is its own edge: one pale line, breathing slowly, with a f
 
 ## The visualizer
 
-Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a kaleidoscope that the drums turn, built from the middle out, each layer resting dim and waking when its drum is hit:
+Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a scene in real depth, drawn on the graphics card, with a camera moving through it. Each part rests dim and wakes when its drum is hit:
 
-| Layer | What it is | What wakes it |
+| Part | What it is | What wakes it |
 |---|---|---|
-| The ball | A sphere tiled like a football, a flower in every cell, rolling slowly | Bass drum |
-| The corona | Four rings of spikes strung with fine lines, the way string art is | Snare |
-| The lattice | A pentagon and a honeycomb of dotted bands | The three toms, one ring each |
-| The field | Confetti, mirrored ten times round | Hi-hat |
-| The rays | Long fine lines through everything, and a flash | Crash and ride |
+| The ball | A glass ball tiled like a football, a flower in every cell, and a second ball turning inside it | Bass drum: it swells, lights up and throws off a ring |
+| The corona | Sixty-two spikes strung with fine lines, the way string art is, with webs between them | Snare: the spikes shoot outward |
+| The cages | A football-shaped cage of dotted bands round the ball, and a bigger one round that | The three toms, one part each: they flash and their dots run |
+| The confetti | Stars, rings and crosses drifting outward through all of it | Hi-hat |
+| The rays | Fine lines straight out of the ball | Crash and ride |
 
-Every beat of the metronome turns the whole thing one notch. It is driven by whatever plays the kit: the keyboard, a MIDI kit, the demo, or the microphone (press **listen** and play your real drums; by ear it can only tell low, middle and high, so that drives the ball, the corona and the field). It is also an instrument: touch a layer and its drum plays. It is in the booklet's four colours, like everything else.
+- **The camera** circles slowly. Every beat rolls it a notch, every fourth bar moves it a stage closer (out beyond the cage, in among it, up against the spikes, and back), and a crash throws it inward.
+- **What drives it:** whatever plays the kit: the keyboard, a MIDI kit, the demo, or the microphone (press **listen** and play your real drums; by ear it can only tell low, middle and high, so that drives the ball, the corona and the confetti).
+- **Touch:** it is also an instrument. The middle is the bass drum, then the snare, then the toms, and the cymbals are at the edges.
+- **Colours:** the word at the top right swaps between **neon** (a red ball in a blue corona in a green cage) and **ours** (the booklet's four). It remembers.
+- **Less motion:** with the system's reduce-motion setting on, it holds still between hits.
+
+It needs WebGL 2, which every current phone and desktop browser has. Where it is missing, the older flat kaleidoscope (`src/viz.ts`) is used instead. If frames come slowly it draws fewer pixels, down to half.
+
+`node scripts/vizshots.mjs` (after `pnpm build`) saves stills of it in several states to `smoke-shots/viz/`.
 
 ## Show off
 
@@ -128,7 +136,8 @@ pnpm verify     # all three
 | `src/score.ts` | Matching hits to notes, pass statistics, and everything it says about them |
 | `src/onset.ts`, `src/onset-worklet.ts`, `src/listen.ts` | Hearing hits: the detector, its audio-thread wrapper, the microphone |
 | `src/kit.ts`, `src/room.ts` | The drum set and the room around it |
-| `src/viz.ts` | The visualizer |
+| `src/viz3d.ts` | The visualizer: the scene, its shaders and its camera |
+| `src/viz.ts` | The flat visualizer, used where there is no WebGL 2 |
 | `src/kits.ts`, `src/wood.json` | Which sounds each kit has, and reading a kit out of a Strudel sample map |
 | `src/sheet.ts` | Notation, playhead, note colours |
 | `src/audio.ts`, `src/store.ts`, `src/data.ts` | Sound out, what is remembered, the book |
@@ -151,7 +160,7 @@ Sign in once with `pnpm exec cf auth login`. To put it on a domain of your own, 
 - It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
 - The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe. Its cost on a phone's battery has not been measured.
-- The visualizer was judged from still frames at phone and desktop sizes. How smoothly it runs on a real phone has not been measured.
+- The visualizer was judged from still frames at phone and desktop sizes, not in motion. It draws 60 frames a second on an M1 Mac; how smoothly it runs on a real phone has not been measured.
 - The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
 - No offline mode: it needs the server each time it is opened.
 - The drum set page's 16-step sequencer was not carried over.

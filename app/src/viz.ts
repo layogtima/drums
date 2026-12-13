@@ -109,9 +109,27 @@ function confetti(): Seed[] {
   return seeds;
 }
 
-export class Viz {
+/** What the app asks of a visualizer, flat or deep. */
+export interface Lights {
   /** Set when the user asks for less motion: it holds still between hits. */
+  still: boolean;
+  /** How loud the room is right now, 0..1. */
+  level: number;
+  /** The colours it was modelled on (true), or the booklet's four (false). */
+  neon: boolean;
+  readonly energy: number;
+  place(x0: number, y0: number, x1: number, y1: number): void;
+  hit(voice: Voice, vel: number): void;
+  beat(first: boolean): void;
+  voiceAt(x: number, y: number): { voice: Voice; vel: number };
+  step(dt: number): void;
+  draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr?: number): void;
+}
+
+export class Viz implements Lights {
   still = false;
+  level = 0;
+  neon = false;
 
   private cells = football();
   private seeds = confetti();

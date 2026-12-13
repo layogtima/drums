@@ -17,7 +17,8 @@ import { CLEAN, Scorer, grade, sayEven, sayHit, sayLean, summarize, verdict, typ
 import { Sheet } from './sheet';
 import { isCleared, load, sameDay, save, streak, type LogEntry, type Saved } from './store';
 import { buildTimeline, type Timeline } from './timeline';
-import { Viz } from './viz';
+import { type Lights, Viz } from './viz';
+import { Deep } from './viz3d';
 
 type View = Saved['view'];
 
@@ -28,7 +29,9 @@ const saved = load();
 const audio = new Audio();
 const room = new Room();
 const kit = new Kit(audio);
-const lights = new Viz();
+/** The flat visualizer, until the deep one has been opened and found to work. */
+let lights: Lights = new Viz();
+let deep: boolean | null = null;
 const ear = new Ear();
 const scorer = new Scorer();
 
@@ -385,10 +388,11 @@ function frame(ms: number): void {
   if (ear.active) $('listen').style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
 
   const kitMoving = kit.step(T, dt);
-  lights.still = calm.matches;
-  if (viz) lights.step(dt);
   const out = audio.scope();
   const mic = ear.active ? ear.scope() : null;
+  lights.still = calm.matches;
+  lights.level = Math.max(out?.peak ?? 0, mic?.peak ?? 0);
+  if (viz) lights.step(dt);
   const loud = (out?.peak ?? 0) > 0.002 || (mic?.peak ?? 0) > 0.004;
   // Something happening is drawn every frame. Nothing happening still drifts and breathes,
   // but twenty times a second is plenty for that, and kinder to a phone's battery.
@@ -398,7 +402,7 @@ function frame(ms: number): void {
     dirty = false;
     drawnAt = now;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (viz) lights.draw(ctx, innerWidth, innerHeight);
+    if (viz) lights.draw(ctx, innerWidth, innerHeight, dpr);
     else {
       room.draw(ctx, innerWidth, innerHeight, T, floor(), out, mic);
       if (kit.visible) kit.draw(ctx, dpr);
@@ -421,7 +425,8 @@ function layout(): void {
   canvas.height = Math.round(innerHeight * dpr);
   const cs = getComputedStyle($('safe'));
   const m = Math.min(18, Math.max(6, Math.min(innerWidth, innerHeight) * 0.025));
-  const bottom = $('dock').getBoundingClientRect().top - m;
+  const dockTop = $('dock').getBoundingClientRect().top;
+  const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
   if (wide) {
     // The kit has the right-hand column to itself, above the metronome.
     const r = $('kit').getBoundingClientRect();
@@ -461,6 +466,16 @@ function show(next: View): void {
 function setViz(on: boolean): void {
   if (on === viz) return;
   viz = on;
+  // The deep one is made the first time it is wanted: it is a lot to build for nothing.
+  if (on && deep === null) {
+    const made = Deep.make($<HTMLCanvasElement>('deep'));
+    deep = !!made;
+    if (made) lights = made;
+    document.body.classList.toggle('deep', deep);
+  }
+  lights.neon = saved.neon;
+  $('vizlook').textContent = saved.neon ? 'neon' : 'ours';
+  $('vizlook').hidden = !deep;
   document.body.classList.toggle('viz', on);
   $('kit').removeAttribute('data-open');
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -953,6 +968,13 @@ function bind(): void {
       setViz(t.id === 'viz');
       return;
     }
+    if (t.id === 'vizlook') {
+      saved.neon = !saved.neon;
+      persist();
+      lights.neon = saved.neon;
+      t.textContent = saved.neon ? 'neon' : 'ours';
+      return;
+    }
     const pick = t.closest<HTMLElement>('[data-kit]');
     if (pick) {
       void chooseKit(pick.dataset.kit as KitId);
@@ -1058,5 +1080,5 @@ void chooseKit(saved.kit, false);
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, lights, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, kitCounts }) } });
+  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts }) } });
 }

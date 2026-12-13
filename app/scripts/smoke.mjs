@@ -287,6 +287,13 @@ try {
   check('the visualizer takes the screen', await hit(() => document.body.classList.contains('viz') && window.__hit.state().viz));
   check('only the metronome is left on it', !(await page.locator('#nav').isVisible()) && !(await page.locator('#kit').isVisible()) && (await page.locator('#dock').isVisible()));
   await shot('18-viz-resting');
+  const depth = await hit(() => window.__hit.state().deep);
+  check('it is drawn in depth, or has fallen back to flat', depth !== null, depth ? 'in depth' : 'flat: no WebGL 2 here');
+  if (depth) {
+    await page.locator('#vizlook').tap();
+    check('the colours can be swapped, and it is remembered', (await page.locator('#vizlook').textContent()) === 'ours' && (await hit(() => window.__hit.saved.neon)) === false);
+    await page.locator('#vizlook').tap();
+  }
   const mid = await hit(() => ({ x: innerWidth / 2, y: (40 + document.getElementById('dock').getBoundingClientRect().top) / 2 }));
   await page.touchscreen.tap(mid.x, mid.y);
   await settle(50);

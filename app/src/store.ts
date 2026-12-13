@@ -35,6 +35,8 @@ export interface Saved {
   kit: 'wood' | '909' | '808' | 'linn' | 'classic';
   /** For the drum machines: which variant of each sound, per kit. */
   variants: Record<string, Record<string, number>>;
+  /** The visualizer's colours: the neon it was modelled on, or the booklet's four. */
+  neon: boolean;
 }
 
 const KEY = 'hitthings.v1';
@@ -54,6 +56,7 @@ const DEFAULTS: Saved = {
   part: 'all',
   kit: 'wood',
   variants: {},
+  neon: true,
 };
 
 export function load(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Saved {
