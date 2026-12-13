@@ -1,0 +1,350 @@
+// End-to-end smoke test: drives the built app in headless Chrome at phone size, with
+// real taps and a fake microphone playing a recording of steady hits, and checks what
+// the app shows, plays and hears. Run `pnpm build` first, then `pnpm smoke`.
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const SHOTS = process.env.SMOKE_SHOTS ?? 'smoke-shots';
+const PHONE = { width: 390, height: 844 };
+
+let failures = 0;
+function check(name, ok, detail = '') {
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? `  (${detail})` : ''}`);
+}
+
+/** Six seconds of a hit every 0.75 s (80 bpm), as a WAV for Chrome's fake microphone. It loops. */
+function hitsWav(path) {
+  const sr = 48000;
+  const n = sr * 6;
+  const pcm = new Int16Array(n);
+  let seed = 11;
+  for (let h = 0; h < 8; h++) {
+    const start = Math.round(h * 0.75 * sr);
+    for (let i = 0; i < sr * 0.12; i++) {
+      seed = (seed * 16807) % 2147483647;
+      const t = i / sr;
+      const v = ((seed / 2147483647) * 2 - 1) * 0.5 + Math.sin(2 * Math.PI * 190 * t) * 0.5;
+      pcm[start + i] = Math.round(v * Math.min(1, t / 0.001) * Math.exp(-t / 0.035) * 0.7 * 32767);
+    }
+  }
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0);
+  head.writeUInt32LE(36 + n * 2, 4);
+  head.write('WAVEfmt ', 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(sr, 24);
+  head.writeUInt32LE(sr * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write('data', 36);
+  head.writeUInt32LE(n * 2, 40);
+  writeFileSync(path, Buffer.concat([head, Buffer.from(pcm.buffer)]));
+}
+
+mkdirSync(SHOTS, { recursive: true });
+const wav = resolve(SHOTS, 'hits.wav');
+hitsWav(wav);
+
+const server = await preview({ preview: { port: 4327, strictPort: false }, logLevel: 'silent' });
+const url = `${server.resolvedUrls.local[0]}?debug`;
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: [
+    '--autoplay-policy=no-user-gesture-required',
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    `--use-file-for-fake-audio-capture=${wav}`,
+  ],
+});
+
+try {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: PHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true, permissions: ['microphone'] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(url);
+  const settle = (ms = 300) => page.waitForTimeout(ms);
+  const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
+  const view = () => page.evaluate(() => document.body.dataset.view);
+  const hit = (fn) => page.evaluate(fn);
+
+  // ── the book ────────────────────────────────────────────────────────────
+  await settle();
+  check('opens on the book', (await view()) === 'book');
+  check('lists every exercise', (await page.locator('#book .row[data-id]').count()) === 74);
+  check('no dock on the book', !(await page.locator('#dock').isVisible()));
+  await shot('01-book');
+  await page.locator('#parts [data-part="drill"]').tap();
+  check('filters to one part', (await page.locator('#book .sec:visible').count()) === 5);
+  await page.locator('#book .row[data-id="D9"]').scrollIntoViewIfNeeded();
+  await settle();
+  await shot('02-book-drills');
+  await page.locator('#parts [data-part="all"]').tap();
+
+  // ── a page ──────────────────────────────────────────────────────────────
+  await page.locator('#book .row[data-id="D11"]').tap();
+  await settle();
+  check('opens the page', (await view()) === 'sheet');
+  check('draws two lines of notation', (await page.locator('#systems .sys').count()) === 2);
+  check('starts at 80', (await page.locator('#bpm b').textContent()) === '80');
+  await shot('03-page');
+
+  await page.locator('#faster').tap();
+  check('+ goes up five', (await page.locator('#bpm b').textContent()) === '85');
+  await page.locator('#tempos [data-bpm="80"]').tap();
+  check('a tempo chip sets the tempo', (await page.locator('#bpm b').textContent()) === '80');
+
+  // ── play, with the demo ─────────────────────────────────────────────────
+  await page.locator('[data-opt="demo"]').tap();
+  await page.locator('#play').tap();
+  await settle(900);
+  check('counts in', /^[1-4]$/.test((await page.locator('#say').textContent()) ?? ''), await page.locator('#say').textContent());
+  await page.waitForTimeout(3600);
+  const playing = await hit(() => {
+    const { transport, audio } = window.__hit;
+    return { playing: transport.playing, beat: transport.beatAt(audio.now), peak: audio.scope()?.peak ?? 0 };
+  });
+  check('is playing past the count-in', playing.playing && playing.beat > 0, `beat ${playing.beat.toFixed(2)}`);
+  check('the playhead is on a line', (await page.locator('#systems .sys.on').count()) === 1);
+  let loud = 0;
+  for (let i = 0; i < 40; i++) {
+    loud = Math.max(loud, await hit(() => window.__hit.audio.scope()?.peak ?? 0));
+    await page.waitForTimeout(25);
+  }
+  check('makes sound', loud > 0.02, `peak ${loud.toFixed(3)}`);
+  await shot('04-page-playing');
+
+  // ── the kit ─────────────────────────────────────────────────────────────
+  await page.locator('#nav [data-go="kit"]').tap();
+  await settle(700);
+  check('shows the kit', (await view()) === 'kit');
+  await shot('05-kit-playing');
+  // The acoustic kit is eight megabytes of samples: it goes live once they are all decoded.
+  let kitId = '';
+  for (let i = 0; i < 60 && kitId !== 'wood'; i++) {
+    kitId = await hit(() => window.__hit.audio.kit.id);
+    if (kitId !== 'wood') await page.waitForTimeout(250);
+  }
+  check('the acoustic kit goes live', kitId === 'wood', kitId);
+  await page.locator('#play').tap();
+  check('stops', !(await hit(() => window.__hit.transport.playing)));
+  await page.locator('[data-opt="demo"]').tap();
+
+  // ── judged on the on-screen kit: play W1 by key, dead on the click ───────
+  await page.locator('#nav [data-go="book"]').tap();
+  await page.locator('#book .row[data-id="W1"]').tap();
+  await page.locator('#nav [data-go="kit"]').tap();
+  await page.locator('#play').tap();
+  // A robot drummer: presses S the frame each beat is heard, for two passes.
+  await hit(() => {
+    const { transport, audio } = window.__hit;
+    let next = 0;
+    const tick = () => {
+      if (!transport.playing) return;
+      const beat = transport.beatAt(audio.now - audio.outputLatency);
+      if (beat >= next - 0.01) {
+        next = Math.floor(beat + 0.011) + 1;
+        if (beat >= -0.01) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
+          window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }));
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.waitForTimeout(3200 + 2 * 12000 + 900);
+  const judged = await hit(() => {
+    const s = window.__hit.state();
+    return { passes: s.session?.passes.length ?? 0, last: s.last && { hit: s.last.hit, expected: s.last.expected, mean: s.last.mean, spread: s.last.spread, clean: s.last.clean } };
+  });
+  check('judges passes played on the kit', judged.passes >= 2, `${judged.passes} passes`);
+  check('hears every note', judged.last?.hit === 16 && judged.last?.expected === 16, JSON.stringify(judged.last));
+  check('a robot on the click is clean', judged.last?.clean === true, `mean ${judged.last?.mean.toFixed(1)} ms, scatter ${judged.last?.spread.toFixed(1)} ms`);
+  await shot('06-kit-judged');
+  await page.locator('#nav [data-go="sheet"]').tap();
+  await settle(500);
+  check('shows what it heard', await page.locator('#fb').isVisible());
+  check('colours the notes', (await page.locator('#systems .ev.ok').count()) >= 12, `${await page.locator('#systems .ev.ok').count()} notes marked`);
+  await page.locator('#fb').scrollIntoViewIfNeeded();
+  await settle();
+  await shot('07-page-feedback');
+  await page.locator('#play').tap();
+
+  // ── the microphone: a recording of hits every 0.75 s ─────────────────────
+  await page.locator('#book').evaluate(() => {});
+  await page.locator('#nav [data-go="book"]').tap();
+  await page.locator('#book .row[data-id="M"]').tap();
+  await page.locator('#listen').tap();
+  await settle(800);
+  check('the microphone opens', await hit(() => window.__hit.ear.active));
+  await hit(() => {
+    const { ear } = window.__hit;
+    const inner = ear.onOnset;
+    window.__heard = [];
+    ear.onOnset = (o) => {
+      window.__heard.push(o);
+      inner(o);
+    };
+  });
+  await page.locator('#play').tap();
+  await page.waitForTimeout(9000);
+  const heard = await hit(() => {
+    const { transport } = window.__hit;
+    return { times: window.__heard.map((o) => o.time), t0: transport.timeOf(0), spb: transport.spb, said: document.getElementById('say').textContent };
+  });
+  const gaps = heard.times.slice(1).map((t, i) => t - heard.times[i]);
+  const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
+  check('hears the hits', heard.times.length >= 9, `${heard.times.length} onsets`);
+  check('0.75 s apart', Math.abs(median - 0.75) < 0.004, `median gap ${(median * 1000).toFixed(1)} ms`);
+  // The recording loops every six seconds, and Chrome's fake microphone adds a few
+  // milliseconds at the seam. Every other gap should be 0.75 s to well under a millisecond:
+  // the microphone's timestamps and the metronome's run on one clock.
+  const off = gaps.filter((g) => Math.abs(g - 0.75) > 0.0008);
+  check('microphone and metronome share a clock', off.length <= Math.ceil(gaps.length / 8), `gaps ${gaps.map((g) => (g * 1000).toFixed(1)).join(' ')}`);
+  check('says how each hit landed, in words', /On it|early|late/i.test(heard.said ?? '') && !/\d\s*ms\b/.test(heard.said ?? ''), heard.said);
+  await page.locator('#nav [data-go="sheet"]').tap();
+  await settle(400);
+  await shot('08-click-listening');
+  await page.locator('#play').tap();
+  await page.locator('#listen').tap();
+  check('the microphone closes', !(await hit(() => window.__hit.ear.active)));
+  await settle(1500);
+  check('the scope goes quiet when the sound does', (await hit(() => window.__hit.audio.scope()?.peak ?? 0)) < 0.002);
+
+  // ── notes and the log ───────────────────────────────────────────────────
+  await page.locator('#book').evaluate(() => {});
+  await page.locator('#nav [data-go="book"]').tap();
+  await page.locator('#book .row[data-id="G2"]').tap();
+  await page.locator('#notes').fill('Bar 8: the fill rushes.');
+  await settle(600);
+  check('keeps a note', await hit(() => JSON.parse(localStorage.getItem('hitthings.v1')).notes.G2 === 'Bar 8: the fill rushes.'));
+  check('a sixteen-bar piece has eight lines', (await page.locator('#systems .sys').count()) === 8);
+  await page.locator('#sheet').evaluate((el) => el.scrollTo(0, 0));
+  await shot('09-piece');
+
+  // ── the show-off pieces ─────────────────────────────────────────────────
+  await page.locator('#nav [data-go="book"]').tap();
+  await page.locator('#parts [data-part="show"]').tap();
+  check('show off has its own two pages', (await page.locator('#book .sec:visible').count()) === 2);
+  check('seven show-off pieces', (await page.locator('#book .sec:visible .row[data-id]').count()) === 7);
+  await settle();
+  await shot('09a-show-off');
+  await page.locator('#book .row[data-id="S3"]').tap();
+  await settle();
+  check('a show-off piece opens with its eight lines', (await page.locator('#systems .sys').count()) === 8);
+  await shot('09b-show-piece');
+  await page.locator('#nav [data-go="book"]').tap();
+  await page.locator('#parts [data-part="all"]').tap();
+  await page.locator('#nav [data-go="log"]').tap();
+  await settle();
+  check('logs what was played', /W1.*80 bpm.*clean/s.test((await page.locator('#log .day .row').first().textContent()) ?? ''), (await page.locator('#log .day .row').first().textContent())?.replace(/\s+/g, ' ').trim());
+  await shot('10-log');
+
+  // ── the kit's sound ─────────────────────────────────────────────────────
+  await page.locator('#nav [data-go="kit"]').tap();
+  await settle(500);
+  await page.locator('#sound').tap();
+  check('the sound picker opens', await page.locator('#kits').isVisible());
+  check('offers five kits', (await page.locator('#kits [data-kit]').count()) === 5);
+  await shot('11-kit-sounds');
+  await page.locator('#kits [data-kit="classic"]').tap();
+  await settle(700);
+  check('switches kit', (await hit(() => window.__hit.audio.kit.id)) === 'classic');
+  // The drum machines come from Strudel's sample library, over the internet. Tried, not required.
+  await page.locator('#kits [data-kit="909"]').tap();
+  let machine = '';
+  for (let i = 0; i < 40 && machine !== '909'; i++) {
+    machine = await hit(() => window.__hit.audio.kit.id);
+    if (machine !== '909') await page.waitForTimeout(250);
+  }
+  if (machine === '909') {
+    const counts = await hit(() => window.__hit.state().kitCounts);
+    check('a drum machine loads from Strudel’s library', counts.bd > 1 && counts.sd > 1, JSON.stringify(counts));
+    await page.locator('#shuffle').tap();
+    await settle(1500);
+    check('shuffling picks new variants', /bd:\d+ sd:\d+/.test((await page.locator('#chosen').textContent()) ?? ''), await page.locator('#chosen').textContent());
+    await shot('12-kit-909');
+  } else console.log('  note  no route to the drum machine samples: that check was skipped');
+  await page.locator('#kits [data-kit="wood"]').tap();
+  await settle(600);
+  check('back on the acoustic kit', (await hit(() => window.__hit.audio.kit.id)) === 'wood');
+  // A tap on a drum puts the picker away.
+  await page.touchscreen.tap(195, 520);
+  await settle(200);
+
+  // ── other shapes ────────────────────────────────────────────────────────
+  await page.setViewportSize({ width: 844, height: 390 });
+  await settle(700);
+  await shot('13-kit-landscape');
+  const errorsPhone = errors.filter((e) => !/raw\.githubusercontent|Failed to load resource/.test(e));
+  check('no errors on the page', errorsPhone.length === 0, errorsPhone.slice(0, 3).join(' | '));
+  await context.close();
+
+  // ── a desk ──────────────────────────────────────────────────────────────
+  const desk = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const wide = await desk.newPage();
+  const deskErrors = [];
+  wide.on('pageerror', (e) => deskErrors.push(String(e)));
+  wide.on('console', (m) => m.type() === 'error' && deskErrors.push(m.text()));
+  await wide.goto(url);
+  await wide.waitForTimeout(600);
+  const boxes = await wide.evaluate(() =>
+    Object.fromEntries(
+      ['book', 'sheet', 'kit', 'dock', 'nav'].map((id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return [id, { x: r.left, y: r.top, w: r.width, h: r.height }];
+      }),
+    ),
+  );
+  check('book, page and kit sit side by side', boxes.book.w > 250 && boxes.sheet.x >= boxes.book.w - 1 && boxes.kit.x >= boxes.sheet.x + boxes.sheet.w - 1 && boxes.kit.w > 350, JSON.stringify(boxes));
+  check('the metronome sits under the kit', boxes.dock.w > 350 && Math.abs(boxes.dock.x - boxes.kit.x) < 2 && boxes.dock.y > 400);
+  check('the page is wider than a phone', boxes.sheet.w > 500, `${boxes.sheet.w}`);
+  check('only page and log left to switch between', (await wide.locator('#nav button:visible').count()) === 2);
+  const floor = await wide.evaluate(() => window.__hit.kit.floor());
+  check('the kit stands in its own column', !!floor && floor.x0 >= boxes.kit.x - 2 && floor.x1 <= 1440 + 2 && floor.y < boxes.dock.y, JSON.stringify(floor));
+  await wide.screenshot({ path: `${SHOTS}/14-desk.png` });
+  await wide.locator('#book .row[data-id="D20"]').click();
+  await wide.waitForTimeout(300);
+  check('picking from the book changes the page', ((await wide.locator('#sheet .tag .id').first().textContent()) ?? '') === 'D20');
+  check('and marks it in the book', (await wide.locator('#book .row.here').getAttribute('data-id')) === 'D20');
+  await wide.keyboard.press('KeyS');
+  await wide.keyboard.press('KeyB');
+  await wide.waitForTimeout(120);
+  check('the keyboard plays the kit', (await wide.evaluate(() => window.__hit.audio.scope()?.peak ?? 0)) > 0.01);
+  await wide.keyboard.press('Space');
+  await wide.waitForTimeout(5200);
+  for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK']) {
+    await wide.keyboard.press(code);
+    await wide.waitForTimeout(90);
+  }
+  await wide.screenshot({ path: `${SHOTS}/15-desk-playing.png` });
+  await wide.keyboard.press('Space');
+  await wide.locator('#nav [data-go="log"]').click();
+  await wide.waitForTimeout(300);
+  check('the log opens in the middle', (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()));
+  await wide.screenshot({ path: `${SHOTS}/16-desk-log.png` });
+  await wide.setViewportSize({ width: 1920, height: 1080 });
+  await wide.locator('#nav [data-go="sheet"]').click();
+  await wide.locator('#book .row[data-id="G2"]').click();
+  await wide.waitForTimeout(500);
+  await wide.screenshot({ path: `${SHOTS}/17-desk-large.png` });
+  await wide.setViewportSize({ width: 1000, height: 800 });
+  await wide.waitForTimeout(400);
+  check('a narrow window falls back to one view at a time', !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav button:visible').count()) === 4);
+  check('no errors on the desk', deskErrors.length === 0, deskErrors.slice(0, 3).join(' | '));
+} finally {
+  await browser.close();
+  await new Promise((done) => server.httpServer.close(done));
+}
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+process.exit(failures ? 1 : 0);

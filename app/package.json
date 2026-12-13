@@ -1,0 +1,31 @@
+{
+  "name": "hit-things",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Hit things. On time. A phone-first practice room for the drum booklet: metronome, notation, a kit, and an ear.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@10.13.1",
+  "scripts": {
+    "book": "python3 ../src/export_app.py",
+    "dev": "vite",
+    "phone": "node scripts/cert.mjs && vite build && vite preview --host --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "pnpm build && pnpm test && pnpm smoke",
+    "cf:check": "pnpm build && cf deploy ./dist --dry-run",
+    "cf:deploy": "pnpm verify && cf deploy ./dist"
+  },
+  "devDependencies": {
+    "cf": "1.0.0-rc.7",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

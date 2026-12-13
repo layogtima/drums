@@ -1,0 +1,7 @@
+node_modules
+dist
+.cert
+smoke-shots
+*.local
+.DS_Store
+.cache

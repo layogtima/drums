@@ -1,0 +1,1019 @@
+// Hit things. On time. The practice room: the booklet's pages, a metronome, the kit,
+// and an ear. This file wires them together and draws the views: four of them, one at a
+// time, on a phone; the book, the page and the kit side by side on a wide screen.
+
+import './style.css';
+import { Audio, LETTER_VOICE } from './audio';
+import { Transport } from './clock';
+import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
+import { Kit, voiceColor } from './kit';
+import { KITS, KIT_ORDER, MACHINES_URL, localBank, machineBank, shuffled, spell, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { Ear } from './listen';
+import { band, type Onset } from './onset';
+import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
+import { Room } from './room';
+import { CLEAN, Scorer, grade, sayEven, sayHit, sayLean, summarize, verdict, type PassStats } from './score';
+import { Sheet } from './sheet';
+import { isCleared, load, sameDay, save, streak, type LogEntry, type Saved } from './store';
+import { buildTimeline, type Timeline } from './timeline';
+
+type View = Saved['view'];
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+const saved = load();
+const audio = new Audio();
+const room = new Room();
+const kit = new Kit(audio);
+const ear = new Ear();
+const scorer = new Scorer();
+
+let ex: Exercise = exerciseById(saved.last) ?? clickOnly();
+let tl: Timeline = buildTimeline(ex);
+const transport = new Transport(audio, tl);
+transport.opts = { click: saved.click, sub: saved.sub, demo: saved.demo, countIn: saved.countIn };
+transport.listener = scorer;
+
+const canvas = $<HTMLCanvasElement>('stage');
+const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+let sheet: Sheet | null = null;
+let view: View = saved.view;
+/** A screen wide enough for the book, the page and the kit at once. */
+const wideMq = matchMedia('(min-width: 1100px) and (min-height: 560px)');
+let wide = wideMq.matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── one run of the transport, from play to stop ──────────────────────────────
+
+interface Session {
+  startedAt: number;
+  bpm: number;
+  /** Passes that were judged. */
+  passes: PassStats[];
+  /** Clean passes in a row. */
+  streak: number;
+  /** Passes spoiled by a tempo change. */
+  skip: Set<number>;
+  /** Pass → the heard time after which it can be summed up. */
+  closing: Map<number, number>;
+  /** Hits on the on-screen kit or over MIDI. */
+  kitHits: number;
+  /** What the microphone heard before the first pass, for measuring latency. */
+  countHits: Onset[];
+  /** Offsets of hits in improvised bars, against the nearest eighth note. */
+  freeMs: number[];
+  calibrated: boolean;
+}
+
+let session: Session | null = null;
+/** The dots on the timing strip: where in the loop, and how far off. */
+let strip: { x: number; ms: number | null }[] = [];
+/** The pass before, drawn faint underneath so the strip is never bare. */
+let stripBefore: typeof strip = [];
+let last: PassStats | null = null;
+/** How loud the click is at the microphone, when it can hear it at all. */
+let clickPeak = 0;
+let wakeLock: WakeLockSentinel | null = null;
+
+const micLatency = (): number => saved.micLatency ?? audio.outputLatency + 0.03;
+const judging = (): boolean => ear.active || (session?.kitHits ?? 0) > 0;
+const persist = (): void => save(saved);
+
+// ── choosing what to play ────────────────────────────────────────────────────
+
+function defaultBpm(e: Exercise): number {
+  return saved.bpm[e.id] ?? (e.level < 3 ? 80 : 60);
+}
+
+function select(next: Exercise, go: View | null = 'sheet'): void {
+  stop();
+  ex = next;
+  tl = buildTimeline(ex);
+  transport.timeline = tl;
+  transport.setBpm(defaultBpm(ex));
+  saved.last = ex.id;
+  last = null;
+  strip = [];
+  stripBefore = [];
+  persist();
+  renderSheet();
+  renderKitOverlay();
+  renderDots(tl.bars[0].len, -1);
+  renderTempo();
+  say('');
+  if (go) show(go);
+  else if (wide) renderBookProgress();
+}
+
+function neighbour(step: number): Exercise | null {
+  const i = EXERCISES.findIndex((e) => e.id === ex.id);
+  return i < 0 ? null : (EXERCISES[i + step] ?? null);
+}
+
+// ── transport ────────────────────────────────────────────────────────────────
+
+function play(): void {
+  if (transport.playing) return;
+  scorer.reset();
+  scorer.reach = Math.min(0.12, Math.max(0.05, 0.45 * tl.minGap * transport.spb));
+  session = {
+    startedAt: performance.now(),
+    bpm: transport.bpm,
+    passes: [],
+    streak: 0,
+    skip: new Set(),
+    closing: new Map(),
+    kitHits: 0,
+    countHits: [],
+    freeMs: [],
+    calibrated: false,
+  };
+  strip = [];
+  stripBefore = [];
+  sheet?.clearMarks();
+  transport.start();
+  if (!transport.playing) {
+    session = null;
+    toast('No sound in this browser.');
+    return;
+  }
+  navigator.wakeLock
+    ?.request('screen')
+    .then((l) => {
+      wakeLock = l;
+    })
+    .catch(() => {});
+  syncPlay();
+}
+
+function stop(): void {
+  if (!transport.playing) return;
+  transport.stop();
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  const s = session;
+  session = null;
+  sheet?.setPosition(null, false);
+  renderDots(tl.bars[0].len, -1);
+  syncPlay();
+  if (!s) return;
+  const seconds = Math.round((performance.now() - s.startedAt) / 1000);
+  if (seconds < 12 && !s.passes.length) return;
+  const judged = s.passes.filter((p) => p.hit > 0);
+  const n = judged.reduce((a, p) => a + p.hit, 0);
+  const entry: LogEntry = {
+    at: Date.now(),
+    id: ex.id,
+    title: ex.title,
+    bpm: s.bpm,
+    seconds,
+    passes: s.passes.length,
+    clean: s.passes.filter((p) => p.clean).length,
+    mean: n ? Math.round(judged.reduce((a, p) => a + p.mean * p.hit, 0) / n) : null,
+    spread: n ? Math.round(judged.reduce((a, p) => a + p.spread * p.hit, 0) / n) : null,
+  };
+  saved.log.push(entry);
+  persist();
+  if (view === 'log') renderLog();
+}
+
+function setBpm(bpm: number): void {
+  const before = transport.bpm;
+  transport.setBpm(bpm);
+  if (transport.bpm === before) return;
+  saved.bpm[ex.id] = transport.bpm;
+  persist();
+  if (session) {
+    // The pass in progress straddles two tempos: it does not count.
+    const pass = Math.floor(transport.beatAt(audio.now) / tl.beats);
+    session.skip.add(pass);
+    session.streak = 0;
+    session.bpm = transport.bpm;
+    scorer.reset();
+  }
+  renderTempo();
+}
+
+// ── hits ─────────────────────────────────────────────────────────────────────
+
+/** A hit at `time` on the audio clock, with latency already taken out. */
+function onHit(time: number): void {
+  if (!session || !transport.playing) return;
+  const res = scorer.hit(time);
+  const beat = transport.beatAt(time);
+  const x = (((beat % tl.beats) + tl.beats) % tl.beats) / tl.beats;
+  if (res.kind === 'note') {
+    sheet?.mark(res.key, grade(res.ms));
+    strip.push({ x: tl.onsets[res.key].beat / tl.beats, ms: res.ms });
+    say(sayHit(res.ms));
+  } else if (res.kind === 'free' && beat >= -0.25) {
+    // Nothing written here, so the nearest eighth note is the mark.
+    const ms = (beat - Math.round(beat * 2) / 2) * transport.spb * 1000;
+    session.freeMs.push(ms);
+    strip.push({ x, ms });
+    say(sayHit(ms));
+  }
+  drawStrip();
+}
+
+function onMic(o: Onset): void {
+  const b = band(o);
+  const color = b === 'low' ? CORAL : b === 'mid' ? YELLOW : WHITE;
+  const f = floor();
+  room.ripple(f ? (f.x0 + f.x1) / 2 : innerWidth / 2, (f?.y ?? innerHeight * 0.68) - 60, color, 0.35 + Math.min(1, o.peak * 2.5) * 0.65, T);
+  if (!session || !transport.playing) return;
+  if (o.time < transport.timeOf(0) + 0.3) session.countHits.push(o);
+  const lat = micLatency();
+  // With the click on a speaker, the microphone hears it too. A sound that lands on a
+  // click and is no louder than one is the click.
+  if (clickPeak > 0 && transport.opts.click) {
+    const beat = transport.beatAt(o.time - lat);
+    const grid = transport.opts.sub ? 2 : 1;
+    const off = Math.abs(beat - Math.round(beat * grid) / grid) * transport.spb;
+    if (off < 0.025 && o.peak < clickPeak * 1.8) return;
+  }
+  if (o.time - lat < transport.timeOf(0) - scorer.reach) return;
+  onHit(o.time - lat);
+}
+
+/**
+ * During the count-in nobody is playing, so anything the microphone hears just after
+ * each click is the click itself. If that happens every time, and by the same amount,
+ * the gap is the round trip from speaker to microphone, and the level is how loud the
+ * click sounds from here.
+ */
+function calibrate(): void {
+  const s = session;
+  if (!s || s.calibrated || !ear.active) return;
+  s.calibrated = true;
+  const delays: number[] = [];
+  const peaks: number[] = [];
+  for (const c of transport.countClicks) {
+    const o = s.countHits.find((h) => h.time > c + 0.004 && h.time < c + 0.35);
+    if (o) {
+      delays.push(o.time - c);
+      peaks.push(o.peak);
+    }
+  }
+  if (delays.length < Math.max(3, transport.countClicks.length - 1)) {
+    clickPeak = 0;
+    return;
+  }
+  delays.sort((a, b) => a - b);
+  peaks.sort((a, b) => a - b);
+  if (delays[delays.length - 1] - delays[0] > 0.012) return;
+  saved.micLatency = delays[delays.length >> 1];
+  clickPeak = peaks[peaks.length >> 1];
+  persist();
+  say('Heard the click. In sync.');
+}
+
+function closePass(pass: number): void {
+  const s = session;
+  if (!s) return;
+  let stats = scorer.close(pass);
+  const free = s.freeMs;
+  s.freeMs = [];
+  if (s.skip.has(pass) || !judging()) return;
+  if (!stats.expected) {
+    if (!free.length) return;
+    // An improvised pass: judged against the grid, never against the page.
+    stats = { ...summarize(pass, free.map((ms) => ({ key: 0, pass, ms })), 0, 0), clean: false };
+    last = stats;
+    const lean = stats.mean < -CLEAN.mean ? 'Ahead of the beat.' : stats.mean > CLEAN.mean ? 'Behind the beat.' : 'On the beat.';
+    say(lean);
+    renderFeedback(lean, true);
+    return;
+  }
+  s.passes.push(stats);
+  last = stats;
+  s.streak = stats.clean ? s.streak + 1 : 0;
+  const line = verdict(stats);
+  say(stats.clean ? `${line} ${s.streak} of 3.` : line);
+  renderFeedback(line);
+  if (s.streak >= 3) {
+    s.streak = 0;
+    const list = (saved.cleared[ex.id] ??= []);
+    if (!list.includes(transport.bpm)) list.push(transport.bpm);
+    persist();
+    renderTempo();
+    renderBookRow(ex.id);
+    room.ripple(innerWidth / 2, innerHeight / 2, YELLOW, 1, T);
+    toast(`Three clean at ${transport.bpm}. Circle it. Then try ${transport.bpm + 5}.`);
+  }
+}
+
+// ── frame ────────────────────────────────────────────────────────────────────
+
+let T = performance.now() / 1000;
+let dpr = 1;
+let dirty = true;
+
+let drawnAt = 0;
+
+/** The kit stands on a floor that is a live scope. Where there is no kit, there is no floor. */
+function floor(): ReturnType<Kit['floor']> {
+  return kit.visible ? kit.floor() : null;
+}
+
+function frame(ms: number): void {
+  const now = ms / 1000;
+  const dt = Math.min(0.05, now - T);
+  T = now;
+
+  if (transport.playing && session) {
+    const heard = audio.now - audio.outputLatency;
+    for (const cue of transport.due(heard)) {
+      if (cue.kind === 'count') {
+        renderDots(cue.of, cue.n);
+        say(String(cue.n + 1));
+        room.beat(0.6);
+        pulseDot(cue.n, PLUM);
+      } else if (cue.kind === 'beat') {
+        const bar = tl.bars[cue.click.bar];
+        renderDots(bar.len, cue.click.inBar);
+        $('cover')?.setAttribute('data-col', String(cue.click.inBar % 4));
+        room.beat(cue.click.inBar === 0 ? 1 : 0.55);
+        pulseDot(cue.click.inBar, cue.click.inBar === 0 ? CORAL : mix(PLUM, WHITE, 0.25));
+      } else if (cue.kind === 'note') {
+        const bar = tl.bars[cue.note.bar];
+        sheet?.flash(cue.note.bar, cue.note.beat - bar.start, T);
+        if (transport.opts.demo) {
+          for (const letter of cue.note.notes) kit.show(LETTER_VOICE[letter], cue.note.accent ? 1 : 0.75);
+        }
+      } else if (cue.kind === 'pass') {
+        if (cue.pass === 0) {
+          calibrate();
+          if ($('say').textContent?.length === 1) say('');
+        } else {
+          // Late notes, and the microphone's own delay, get a moment before the pass is summed up.
+          session.closing.set(cue.pass - 1, cue.time + scorer.reach + (ear.active ? micLatency() + 0.08 : 0.05));
+        }
+        stripBefore = strip;
+        strip = [];
+        drawStrip();
+      }
+    }
+    const lag = ear.active ? micLatency() + 0.05 : 0;
+    if (judging()) {
+      for (const j of scorer.missed(heard - lag)) {
+        sheet?.mark(j.key, 'miss');
+        strip.push({ x: tl.onsets[j.key].beat / tl.beats, ms: null });
+        drawStrip();
+      }
+    }
+    for (const [pass, at] of session.closing) {
+      if (heard >= at) {
+        session.closing.delete(pass);
+        closePass(pass);
+      }
+    }
+    const beat = transport.beatAt(heard);
+    sheet?.setPosition(beat >= 0 ? beat % tl.beats : null, view === 'sheet');
+  }
+  sheet?.tick(T);
+
+  if (ear.active) $('listen').style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
+
+  const kitMoving = kit.step(T, dt);
+  const out = audio.scope();
+  const mic = ear.active ? ear.scope() : null;
+  const loud = (out?.peak ?? 0) > 0.002 || (mic?.peak ?? 0) > 0.004;
+  // Something happening is drawn every frame. Nothing happening still drifts and breathes,
+  // but twenty times a second is plenty for that, and kinder to a phone's battery.
+  const busy = dirty || kitMoving || room.active || loud || transport.playing;
+  if (busy || (!calm.matches && now - drawnAt > 0.05)) {
+    dirty = false;
+    drawnAt = now;
+    room.still = calm.matches;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    room.draw(ctx, innerWidth, innerHeight, T, dt, floor(), out, mic);
+    if (kit.visible) kit.draw(ctx, dpr);
+  }
+  requestAnimationFrame(frame);
+}
+
+/** A small wave from one of the dock's beat dots. */
+function pulseDot(i: number, color: string): void {
+  const dot = $('dots').children[i] as HTMLElement | undefined;
+  if (!dot) return;
+  const r = dot.getBoundingClientRect();
+  room.ripple(r.left + r.width / 2, r.top + r.height / 2, color, i === 0 ? 0.26 : 0.15, T);
+}
+
+function layout(): void {
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  const cs = getComputedStyle($('safe'));
+  const m = Math.min(18, Math.max(6, Math.min(innerWidth, innerHeight) * 0.025));
+  const bottom = $('dock').getBoundingClientRect().top - m;
+  if (wide) {
+    // The kit has the right-hand column to itself, above the metronome.
+    const r = $('kit').getBoundingClientRect();
+    kit.layout(r.left + m, r.top + 58, r.right - m, bottom);
+  } else {
+    const top = (parseFloat(cs.paddingTop) || 0) + 52;
+    kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
+  }
+  dirty = true;
+}
+
+// ── views ────────────────────────────────────────────────────────────────────
+
+function show(next: View): void {
+  // On a wide screen the book and the kit are always there; only the middle changes.
+  if (wide && (next === 'book' || next === 'kit')) next = 'sheet';
+  view = next;
+  saved.view = next;
+  persist();
+  document.body.dataset.view = next;
+  document.body.classList.toggle('wide', wide);
+  kit.visible = wide || next === 'kit';
+  if (!kit.visible) $('kit').removeAttribute('data-open');
+  for (const b of document.querySelectorAll<HTMLElement>('#nav button')) b.setAttribute('aria-current', String(b.dataset.go === next));
+  if (next === 'log') renderLog();
+  if (next === 'book' || wide) renderBookProgress();
+  layout();
+  if (next === 'sheet') drawStrip();
+}
+
+const dotsHtml = (level: number): string => `<span class="lv l${level}" aria-label="level ${level} of 3"><i></i><i></i><i></i></span>`;
+
+function pips(e: Exercise): string {
+  return `<span class="pips">${e.tempos.map((t) => `<i class="${isCleared(saved, e.id, t) ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+
+function renderBook(): void {
+  const quote = BOOK.manifesto[Math.floor(Date.now() / 86_400_000) % BOOK.manifesto.length];
+  const cover = [
+    [CORAL, CORAL, CORAL, CORAL],
+    [PLUM, YELLOW, PLUM, YELLOW],
+    [CORAL, PLUM, CORAL, PLUM],
+  ];
+  const parts: [string, string][] = [['all', 'All'], ...(Object.entries(PART_NAMES) as [PartId, string][])];
+  $('book').innerHTML = `
+    <header class="hero">
+      <div class="cover" id="cover" aria-hidden="true">${cover
+        .flat()
+        .map((c) => `<i style="background:${c}"></i>`)
+        .join('')}</div>
+      <p class="kicker">A drum kit practice room</p>
+      <h1>Hit things.<br>On time.</h1>
+      <p class="quote">${esc(quote)}</p>
+    </header>
+    <div class="chips" id="parts">${parts
+      .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)
+      .join('')}</div>
+    <button class="row solo" data-id="M"><span class="id">00</span><span class="ttl">Just the click</span><span class="when">a metronome, nothing else</span></button>
+    ${BOOK.sections
+      .map(
+        (sec) => `
+      <section class="sec" data-part="${sec.part}">
+        <p class="tag">${esc(sec.tag)}</p>
+        <h2>${sec.title}</h2>
+        <p class="intro">${sec.intro}</p>
+        ${sec.items
+          .map((it) =>
+            it.kind === 'html'
+              ? `<div class="extra">${it.html}</div>`
+              : `<button class="row" data-id="${it.id}"><span class="id">${it.id}</span><span class="ttl">${it.title}</span>${dotsHtml(it.level)}${pips(it)}</button>`,
+          )
+          .join('')}
+      </section>`,
+      )
+      .join('')}
+    <p class="colophon">Every line is original. Seventy-three of them. Start anywhere.</p>`;
+  filterBook();
+}
+
+function filterBook(): void {
+  for (const sec of document.querySelectorAll<HTMLElement>('#book .sec')) sec.hidden = saved.part !== 'all' && sec.dataset.part !== saved.part;
+  for (const b of document.querySelectorAll<HTMLElement>('#parts button')) b.setAttribute('aria-pressed', String(b.dataset.part === saved.part));
+}
+
+function renderBookRow(id: string): void {
+  const e = exerciseById(id);
+  const row = document.querySelector(`#book .row[data-id="${id}"] .pips`);
+  if (e && row) row.outerHTML = pips(e);
+}
+
+function renderBookProgress(): void {
+  for (const e of EXERCISES) renderBookRow(e.id);
+  for (const row of document.querySelectorAll<HTMLElement>('#book .row')) row.classList.toggle('here', row.dataset.id === ex.id);
+}
+
+function renderSheet(): void {
+  const host = $('sheet');
+  const prev = neighbour(-1);
+  const next = neighbour(1);
+  const solo = ex.id === 'M';
+  host.innerHTML = `
+    <header class="exhead">
+      <button class="nudge" id="prev" aria-label="Previous exercise" ${prev ? '' : 'disabled'}>‹</button>
+      <div class="what">
+        <p class="tag"><span class="id">${solo ? 'The click' : ex.id}</span>${solo ? '' : dotsHtml(ex.level)}${ex.when ? `<span class="when">${ex.when}</span>` : ''}</p>
+        <h1>${ex.title}</h1>
+      </div>
+      <button class="nudge" id="next" aria-label="Next exercise" ${next ? '' : 'disabled'}>›</button>
+    </header>
+    ${ex.hist ? `<p class="hist">${ex.hist}</p>` : ''}
+    ${ex.note ? `<p class="note">${ex.note}</p>` : ''}
+    ${solo ? `<div class="chips" id="beats">${[2, 3, 4, 5, 6, 7].map((n) => `<button data-beats="${n}" aria-pressed="${tl.bars[0].len === n}">${n}</button>`).join('')}<span class="when">beats in a bar</span></div>` : ''}
+    <div class="systems" id="systems"></div>
+    ${ex.twist ? `<p class="twist"><b>Twist</b> ${ex.twist}</p>` : ''}
+    <div class="chips tempos" id="tempos"></div>
+    <section class="fb" id="fb" hidden>
+      <p class="tag">What I heard</p>
+      <p class="verdict" id="verdict"></p>
+      <p class="stats" id="stats"></p>
+      <canvas id="strip" height="84" aria-hidden="true"></canvas>
+      <p class="key"><i class="ok"></i>on time<i class="off"></i>early or late<i class="miss"></i>missed</p>
+      <div class="fbrow">
+        <span class="streak" id="streak" aria-label="clean passes in a row"><i></i><i></i><i></i></span>
+        <span class="when" id="streaksay"></span>
+      </div>
+      <button class="link" id="zero" hidden>Sure you were on time? Tap, and I’ll count that as on time from now on.</button>
+    </section>
+    <label class="notes"><span class="tag">Notes to self</span>
+      <textarea id="notes" rows="3" placeholder="What the teacher said. What went wrong. What to try tomorrow.">${esc(saved.notes[ex.id] ?? '')}</textarea>
+    </label>`;
+  sheet = new Sheet($('systems'));
+  sheet.load(ex, tl);
+  renderTempo();
+}
+
+function renderTempo(): void {
+  const bpm = transport.bpm;
+  $('bpm').querySelector('b')!.textContent = String(bpm);
+  const host = document.getElementById('tempos');
+  if (!host) return;
+  host.innerHTML =
+    ex.tempos
+      .map((t) => `<button data-bpm="${t}" class="${isCleared(saved, ex.id, t) ? 'cleared' : ''}" aria-pressed="${t === bpm}">${t}</button>`)
+      .join('') + `<span class="when">${ex.id === 'M' ? 'tap the number below to set it by ear' : 'three clean runs, then circle it'}</span>`;
+}
+
+function renderFeedback(line: string, free = false): void {
+  const fb = document.getElementById('fb');
+  if (!fb || !last) return;
+  fb.hidden = false;
+  $('verdict').textContent = line;
+  $('verdict').className = `verdict${last.clean ? ' clean' : ''}`;
+  const bits = [];
+  if (free) bits.push(`${last.hit} hits, your own bar`);
+  else bits.push(`${last.hit} of ${last.expected} notes`);
+  if (last.hit) bits.push(sayLean(last.mean));
+  if (last.hit > 1) bits.push(sayEven(last.spread));
+  if (last.flams) bits.push(`${last.flams} not quite together`);
+  if (last.extras) bits.push(`${last.extras} extra`);
+  $('stats').textContent = bits.join(' · ');
+  const n = session?.streak ?? 0;
+  [...$('streak').children].forEach((el, i) => el.classList.toggle('on', i < n));
+  $('streaksay').textContent = free ? '' : n > 0 ? `${n} clean in a row. Three circles the tempo.` : 'Three clean in a row circles the tempo.';
+  $('zero').hidden = !(ear.active && last.hit >= 4 && Math.abs(last.mean) > 15 && last.spread < 40);
+  drawStrip();
+}
+
+/** The last pass, hit by hit: left to right through the loop, above the line is early, below is late. */
+function drawStrip(): void {
+  const c = document.getElementById('strip') as HTMLCanvasElement | null;
+  if (!c || !c.offsetParent) return;
+  const w = c.clientWidth;
+  const h = c.clientHeight;
+  const r = Math.min(window.devicePixelRatio || 1, 2.5);
+  if (c.width !== Math.round(w * r)) {
+    c.width = Math.round(w * r);
+    c.height = Math.round(h * r);
+  }
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.setTransform(r, 0, 0, r, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const mid = h / 2;
+  const RANGE = 80; // ms from the centre line to the edge
+  const band = (CLEAN.tight / RANGE) * (mid - 6);
+  g.fillStyle = 'rgba(128,44,98,0.45)';
+  g.fillRect(0, mid - band, w, band * 2);
+  g.strokeStyle = 'rgba(255,255,255,0.5)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(0, mid);
+  g.lineTo(w, mid);
+  g.stroke();
+  g.font = '700 9px "Avenir Next", system-ui, sans-serif';
+  g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  g.fillText('EARLY', 8, 9);
+  g.fillText('LATE', 8, h - 8);
+  for (const p of [...stripBefore, ...strip]) {
+    g.globalAlpha = stripBefore.includes(p) ? 0.3 : 1;
+    const x = 6 + p.x * (w - 12);
+    if (p.ms === null) {
+      g.strokeStyle = PLUM;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x - 4, mid - 4);
+      g.lineTo(x + 4, mid + 4);
+      g.moveTo(x - 4, mid + 4);
+      g.lineTo(x + 4, mid - 4);
+      g.stroke();
+      continue;
+    }
+    const y = mid + (Math.max(-RANGE, Math.min(RANGE, p.ms)) / RANGE) * (mid - 6);
+    g.fillStyle = Math.abs(p.ms) <= CLEAN.tight ? YELLOW : CORAL;
+    g.beginPath();
+    g.arc(x, y, 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function renderKitOverlay(): void {
+  const def = KITS[saved.kit];
+  const chosen = spell(saved.variants[saved.kit] ?? {}, kitCounts);
+  const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  $('kit').innerHTML = `
+    <div class="kitbar">
+      <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
+      <button class="sound" id="sound" aria-expanded="${$('kit').hasAttribute('data-open')}" aria-controls="kits"><i></i>${def.name}</button>
+      <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
+    </div>
+    <div class="kits" id="kits">
+      <p class="tag">Sound</p>
+      <div class="chips">${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${KITS[id].name}</button>`).join('')}</div>
+      <p class="blurb">${def.blurb}</p>
+      ${def.bank ? `<div class="vary"><button class="link" id="shuffle">Shuffle the variants</button><span class="when" id="chosen">${chosen}</span></div>` : ''}
+    </div>
+    <p class="hint">${keys ? 'Play the keys shown. Hold Z to open the hi-hat.' : 'Tap the drums. Hold the left pedal to open the hi-hat.'}</p>`;
+}
+
+// ── the kit's sound ──────────────────────────────────────────────────────────
+
+/** How many variants the current drum machine has of each sound. Empty for the kits that ship with the app. */
+let kitCounts: Record<string, number> = {};
+let machines: Promise<SampleMap> | null = null;
+
+/** Strudel's map of drum machine samples: fetched once, the first time a machine is picked. */
+function machineMap(): Promise<SampleMap> {
+  machines ??= fetch(MACHINES_URL)
+    .then((r) => (r.ok ? (r.json() as Promise<SampleMap>) : Promise.reject(new Error('no sample map'))))
+    .catch((e: unknown) => {
+      machines = null;
+      throw e;
+    });
+  return machines;
+}
+
+async function chooseKit(id: KitId, announce = true): Promise<void> {
+  const def = KITS[id];
+  saved.kit = id;
+  persist();
+  kitCounts = {};
+  renderKitOverlay();
+  try {
+    let bank: Bank;
+    if (def.bank) {
+      if (announce) say(`Fetching the ${def.name}…`);
+      const map = await machineMap();
+      if (saved.kit !== id) return;
+      kitCounts = variantCounts(map, def.bank);
+      bank = machineBank(map, def.bank, saved.variants[id]);
+      renderKitOverlay();
+    } else bank = localBank(id === 'classic' ? 'classic' : 'wood', document.baseURI);
+    await audio.useKit(def, bank);
+    if (saved.kit !== id || !announce) return;
+    say(def.bank ? spell(saved.variants[id] ?? {}, kitCounts) : '');
+    if (!transport.playing) audio.preview();
+  } catch {
+    if (saved.kit !== id) return;
+    say('');
+    toast(def.bank ? `Couldn’t fetch the ${def.name}. It needs the internet.` : `Couldn’t load ${def.name}.`);
+    if (id !== 'wood') void chooseKit('wood', false);
+  }
+}
+
+/** A drum machine has several of most sounds. Pick a fresh one of each. */
+function shuffleKit(): void {
+  const id = saved.kit;
+  if (!KITS[id].bank) return;
+  saved.variants[id] = shuffled(kitCounts, saved.variants[id]);
+  void chooseKit(id);
+}
+
+function renderLog(): void {
+  const log = saved.log;
+  const week = Date.now() - 7 * 86_400_000;
+  const minutes = Math.ceil(log.filter((e) => e.at >= week).reduce((a, e) => a + e.seconds, 0) / 60);
+  const cleared = Object.values(saved.cleared).reduce((a, l) => a + l.length, 0);
+  const days: { at: number; entries: LogEntry[] }[] = [];
+  for (const e of [...log].reverse()) {
+    const day = days[days.length - 1];
+    if (day && sameDay(day.at, e.at)) day.entries.push(e);
+    else days.push({ at: e.at, entries: [e] });
+  }
+  const fmtDay = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const dur = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('log').innerHTML = `
+    <header class="exhead"><div class="what"><p class="tag">The log</p><h1>Receipts.</h1></div></header>
+    <div class="tally">
+      <div><b>${streak(log)}</b><span>days running</span></div>
+      <div><b>${minutes}</b><span>minutes this week</span></div>
+      <div><b>${cleared}</b><span>tempos circled</span></div>
+    </div>
+    ${
+      days.length
+        ? days
+            .map(
+              (d) => `<section class="day"><p class="tag">${fmtDay.format(d.at)}</p>${d.entries
+                .map(
+                  (e) => `<button class="row" data-id="${e.id}">
+                    <span class="id">${e.id === 'M' ? '00' : e.id}</span><span class="ttl">${e.title}</span>
+                    <span class="when">${e.bpm} bpm · ${dur(e.seconds)}${e.passes ? ` · ${e.clean}/${e.passes} clean` : ''}${e.mean !== null ? ` · ${sayLean(e.mean)}` : ''}</span>
+                  </button>`,
+                )
+                .join('')}</section>`,
+            )
+            .join('')
+        : '<p class="empty">Nothing yet. Play something for more than a few seconds and it lands here.</p>'
+    }
+    <p class="colophon">Kept on this device only.</p>`;
+}
+
+// ── dock ─────────────────────────────────────────────────────────────────────
+
+let dotCount = 0;
+function renderDots(n: number, on: number): void {
+  const host = $('dots');
+  if (n !== dotCount) {
+    dotCount = n;
+    host.innerHTML = Array.from({ length: n }, () => '<i></i>').join('');
+  }
+  [...host.children].forEach((el, i) => el.classList.toggle('on', i === on));
+}
+
+function say(text: string): void {
+  $('say').textContent = text;
+}
+
+let toastTimer = 0;
+function toast(text: string): void {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove('on'), 4200);
+}
+
+const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="1"/></svg>';
+
+function syncPlay(): void {
+  const b = $('play');
+  b.innerHTML = transport.playing ? ICON_STOP : ICON_PLAY;
+  b.setAttribute('aria-pressed', String(transport.playing));
+  b.setAttribute('aria-label', transport.playing ? 'Stop' : 'Play');
+  document.body.classList.toggle('playing', transport.playing);
+}
+
+function syncToggles(): void {
+  for (const b of document.querySelectorAll<HTMLElement>('#dock [data-opt]')) {
+    const k = b.dataset.opt as keyof typeof transport.opts;
+    b.setAttribute('aria-pressed', String(transport.opts[k]));
+  }
+  $('listen').setAttribute('aria-pressed', String(ear.active));
+}
+
+function setOpt(k: keyof typeof transport.opts, v: boolean): void {
+  transport.opts[k] = v;
+  saved[k] = v;
+  persist();
+  syncToggles();
+}
+
+async function toggleListen(): Promise<void> {
+  if (ear.active) {
+    ear.stop();
+    $('listen').style.removeProperty('--lv');
+    syncToggles();
+    say('');
+    return;
+  }
+  if (!window.isSecureContext || !Ear.supported) {
+    toast('The microphone only works on a secure (https) address. Start the app with “pnpm phone”.');
+    return;
+  }
+  try {
+    await ear.start(audio);
+  } catch {
+    toast('No microphone. Check this site’s permission in the browser.');
+    return;
+  }
+  // The demo through a speaker would be heard as you playing. Off, unless asked for again.
+  if (transport.opts.demo) setOpt('demo', false);
+  syncToggles();
+  say('Listening.');
+  if (saved.micLatency === null) toast('Listening. Leave count in on: I use those clicks to get in sync with you.');
+}
+
+// Tap the tempo in: the average gap between the last few taps.
+let taps: number[] = [];
+function tapTempo(): void {
+  const now = performance.now();
+  if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(now);
+  if (taps.length > 5) taps.shift();
+  if (taps.length < 2) {
+    say('Tap again, in time.');
+    return;
+  }
+  const gap = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
+  setBpm(60000 / gap);
+  say('');
+}
+
+// ── events ───────────────────────────────────────────────────────────────────
+
+function hold(el: HTMLElement, fn: () => void): void {
+  let timer = 0;
+  let repeat = 0;
+  const end = (): void => {
+    clearTimeout(timer);
+    clearInterval(repeat);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    fn();
+    timer = window.setTimeout(() => {
+      repeat = window.setInterval(fn, 110);
+    }, 420);
+  });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(type, end);
+}
+
+function bind(): void {
+  $('play').addEventListener('click', () => (transport.playing ? stop() : play()));
+  hold($('slower'), () => setBpm(Math.ceil(transport.bpm / 5) * 5 - 5));
+  hold($('faster'), () => setBpm(Math.floor(transport.bpm / 5) * 5 + 5));
+  $('bpm').addEventListener('click', tapTempo);
+  $('listen').addEventListener('click', () => void toggleListen());
+  for (const b of document.querySelectorAll<HTMLElement>('#dock [data-opt]')) {
+    b.addEventListener('click', () => {
+      const k = b.dataset.opt as keyof typeof transport.opts;
+      setOpt(k, !transport.opts[k]);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const go = t.closest<HTMLElement>('[data-go]');
+    if (go) {
+      show(go.dataset.go as View);
+      return;
+    }
+    const row = t.closest<HTMLElement>('.row[data-id]');
+    if (row) {
+      const next = row.dataset.id === 'M' ? clickOnly() : exerciseById(row.dataset.id ?? '');
+      if (next) select(next);
+      // On a desk the keyboard plays the kit next: it should not find a button still focused.
+      if (wide) row.blur();
+      return;
+    }
+    const part = t.closest<HTMLElement>('[data-part]');
+    if (part && part.tagName === 'BUTTON') {
+      saved.part = part.dataset.part ?? 'all';
+      persist();
+      filterBook();
+      return;
+    }
+    const chip = t.closest<HTMLElement>('[data-bpm]');
+    if (chip) {
+      const bpm = Number(chip.dataset.bpm);
+      if (bpm === transport.bpm && ex.id !== 'M') {
+        // Tapping the tempo you are on circles it by hand, or rubs the circle out.
+        const list = (saved.cleared[ex.id] ??= []);
+        if (isCleared(saved, ex.id, bpm)) saved.cleared[ex.id] = list.filter((b) => b < bpm);
+        else list.push(bpm);
+        persist();
+        renderTempo();
+        renderBookRow(ex.id);
+      } else setBpm(bpm);
+      return;
+    }
+    const beats = t.closest<HTMLElement>('[data-beats]');
+    if (beats) {
+      select(clickOnly(Number(beats.dataset.beats)), null);
+      return;
+    }
+    if (t.id === 'prev' || t.id === 'next') {
+      const n = neighbour(t.id === 'prev' ? -1 : 1);
+      if (n) select(n, null);
+      $('sheet').scrollTo({ top: 0 });
+      return;
+    }
+    if (t.id === 'zero' && last) {
+      saved.micLatency = micLatency() + last.mean / 1000;
+      persist();
+      t.hidden = true;
+      toast('Done. That now counts as on time.');
+      return;
+    }
+    if (t.id === 'midi') void kit.connectMidi();
+    const pick = t.closest<HTMLElement>('[data-kit]');
+    if (pick) {
+      void chooseKit(pick.dataset.kit as KitId);
+      return;
+    }
+    if (t.id === 'shuffle') {
+      shuffleKit();
+      return;
+    }
+    if (t.closest('#sound')) {
+      $('kit').toggleAttribute('data-open');
+      $('sound').setAttribute('aria-expanded', String($('kit').hasAttribute('data-open')));
+    }
+  });
+
+  let noteTimer = 0;
+  document.addEventListener('input', (e) => {
+    const t = e.target as HTMLTextAreaElement;
+    if (t.id !== 'notes') return;
+    saved.notes[ex.id] = t.value;
+    clearTimeout(noteTimer);
+    noteTimer = window.setTimeout(persist, 400);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat) transport.playing ? stop() : play();
+    } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      e.preventDefault();
+      setBpm(transport.bpm + (e.code === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1));
+    }
+  });
+
+  window.addEventListener('pointerdown', () => audio.unlock(), { capture: true, once: true });
+  // The part filter sticks to the top of the book; it only needs a backdrop once it has.
+  $('book').addEventListener(
+    'scroll',
+    () => {
+      const parts = document.getElementById('parts');
+      if (parts) parts.classList.toggle('stuck', parts.getBoundingClientRect().top <= $('book').getBoundingClientRect().top + 1);
+    },
+    { passive: true },
+  );
+  window.addEventListener('resize', layout);
+  wideMq.addEventListener('change', () => {
+    wide = wideMq.matches;
+    show(saved.view);
+  });
+  // A tap on the kit itself puts the sound picker away.
+  canvas.addEventListener('pointerdown', () => {
+    if ($('kit').hasAttribute('data-open')) {
+      $('kit').removeAttribute('data-open');
+      document.getElementById('sound')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+  });
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+  kit.attach(canvas);
+  kit.onStrike = (x, y, voice, vel) => {
+    // Drums make the big waves. The hi-hat, played all the time, makes small ones.
+    const size = voice === 'kick' ? 1 : voice.startsWith('hat') ? 0.4 : voice === 'ride' || voice === 'rideBell' ? 0.55 : 0.85;
+    if (kit.visible) room.ripple(x, y, voiceColor(voice), (0.35 + vel * 0.65) * size, T);
+  };
+  kit.onHit = () => {
+    if (!session) return;
+    session.kitHits++;
+    onHit(audio.now - audio.outputLatency);
+  };
+  kit.onMidiState = () => {
+    const b = document.getElementById('midi');
+    if (b) b.dataset.state = kit.midiState;
+  };
+  ear.onOnset = onMic;
+}
+
+// ── go ───────────────────────────────────────────────────────────────────────
+
+if (!KITS[saved.kit]) saved.kit = 'wood';
+transport.setBpm(defaultBpm(ex));
+renderBook();
+renderSheet();
+renderKitOverlay();
+renderDots(tl.bars[0].len, -1);
+syncPlay();
+syncToggles();
+bind();
+show(view);
+void chooseKit(saved.kit, false);
+requestAnimationFrame(frame);
+
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
+  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, saved, onMic, chooseKit, state: () => ({ ex, tl, session, last, strip, view, wide, kitCounts }) } });
+}

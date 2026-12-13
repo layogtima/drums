@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { KITS, KIT_ORDER, filesOf, layerFor, localBank, machineBank, shuffled, spell, variantCounts, type SampleMap, type Voice } from '../src/kits';
+
+const VOICES: Voice[] = ['kick', 'snare', 'rim', 'hatC', 'hatO', 'hatPedal', 'crashL', 'crashR', 'ride', 'rideBell', 'tom1', 'tom2', 'floor'];
+const BASE = 'http://localhost/';
+// Every sample that is actually in the app's public folder.
+const SHIPPED = new Set(Object.keys(import.meta.glob('../public/sounds/**/*.wav')).map((path) => path.replace('../public/', '')));
+
+// A drum machine the way Strudel's sample map lists one: no ride, no middle tom, no rim.
+const MAP: SampleMap = {
+  _base: 'https://example.test/machines/',
+  Box_bd: ['Box/bd/Kick 1.wav', 'Box/bd/Kick#2.wav', 'Box/bd/Kick 3.wav'],
+  Box_sd: ['Box/sd/a.wav', 'Box/sd/b.wav'],
+  Box_hh: ['Box/hh/a.wav'],
+  Box_cr: ['Box/cr/a.wav'],
+  Box_cb: ['Box/cb/a.wav'],
+  Box_ht: ['Box/ht/a.wav'],
+  Box_lt: ['Box/lt/a.wav'],
+  Other_bd: ['Other/bd/a.wav'],
+};
+
+describe('the kits', () => {
+  it('every kit that ships has every file it names', () => {
+    for (const id of ['wood', 'classic'] as const) {
+      const files = filesOf(KITS[id], localBank(id, BASE));
+      expect(files.length).toBeGreaterThan(8);
+      for (const url of files) expect(SHIPPED.has(url.slice(BASE.length)), url).toBe(true);
+    }
+  });
+
+  it('the acoustic kit covers every voice, with layers and alternate takes', () => {
+    const bank = localBank('wood', BASE);
+    for (const v of VOICES) expect(bank[KITS.wood.parts[v][0].s]?.length, v).toBeGreaterThan(0);
+    expect(bank.sd.length).toBe(5);
+    expect(bank.sd.every((takes) => takes.length === 2)).toBe(true);
+    expect(new Set(bank.sd.flat()).size).toBe(10);
+  });
+
+  it('harder hits get louder layers', () => {
+    expect(layerFor(0.2, 5)).toBe(0);
+    expect(layerFor(0.62, 5)).toBe(2);
+    expect(layerFor(0.78, 5)).toBe(3);
+    expect(layerFor(1, 5)).toBe(4);
+    expect(layerFor(0.9, 1)).toBe(0);
+    for (let v = 0; v < 1; v += 0.05) expect(layerFor(v + 0.05, 4)).toBeGreaterThanOrEqual(layerFor(v, 4));
+  });
+
+  it('reads a drum machine out of a Strudel sample map', () => {
+    expect(variantCounts(MAP, 'Box')).toEqual({ bd: 3, sd: 2, hh: 1, cr: 1, cb: 1, ht: 1, lt: 1 });
+    const bank = machineBank(MAP, 'Box', { bd: 1, sd: 7 });
+    expect(bank.bd).toEqual([['https://example.test/machines/Box/bd/Kick%232.wav']]);
+    expect(bank.sd).toEqual([['https://example.test/machines/Box/sd/b.wav']]);
+    expect(machineBank(MAP, 'Box').bd[0][0]).toBe('https://example.test/machines/Box/bd/Kick%201.wav');
+    expect(bank.rd).toBeUndefined();
+  });
+
+  it('a machine missing a sound still answers every voice', () => {
+    const bank = machineBank(MAP, 'Box');
+    for (const id of KIT_ORDER.filter((k) => KITS[k].bank)) {
+      for (const v of VOICES) expect(KITS[id].parts[v].some((p) => bank[p.s]), `${id} ${v}`).toBe(true);
+    }
+    // No ride on this one: the cowbell stands in.
+    expect(KITS['808'].parts.ride.find((p) => bank[p.s])?.s).toBe('cb');
+  });
+
+  it('shuffling changes every sound that can change, and spells it the Strudel way', () => {
+    const counts = variantCounts(MAP, 'Box');
+    const before = { bd: 0, sd: 0 };
+    const after = shuffled(counts, before, () => 0);
+    expect(after.bd).not.toBe(before.bd);
+    expect(after.sd).not.toBe(before.sd);
+    expect(after.hh).toBe(0);
+    expect(spell({ bd: 2, sd: 1 }, counts)).toBe('bd:2 sd:1');
+  });
+});

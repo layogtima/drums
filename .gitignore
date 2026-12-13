@@ -1,0 +1,31 @@
+# reference material that is not ours to publish
+references/
+
+# dependencies, build output, generated intermediates
+node_modules
+dist
+__pycache__
+*.pyc
+out/preview
+out/*.html
+app/.cache
+
+# test artefacts
+smoke-shots
+coverage
+
+# local tooling
+.vite
+.cloudflare
+.wrangler
+.dev.vars*
+*.log
+*.tsbuildinfo
+*.local
+
+# secrets and machine files
+.cert
+.env
+.env.*
+!.env.example
+.DS_Store

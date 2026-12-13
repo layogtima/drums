@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Hit things. On time.</title>
+    <meta name="description" content="A practice room for the drum kit: a metronome, the notation, a kit to tap, and an ear that tells you if you were late." />
+    <meta name="theme-color" content="#2b0d38" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="application-name" content="Hit things" />
+    <meta name="apple-mobile-web-app-title" content="Hit things" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="manifest" href="./site.webmanifest" />
+  </head>
+  <body data-view="book">
+    <canvas id="stage" aria-label="Drum kit"></canvas>
+    <div id="safe"></div>
+
+    <main id="book" class="view" aria-label="The book"></main>
+    <main id="sheet" class="view" aria-label="The page"></main>
+    <main id="kit" class="view" aria-label="The kit"></main>
+    <main id="log" class="view" aria-label="The log"></main>
+
+    <section id="dock" aria-label="Metronome">
+      <div class="status">
+        <div id="dots" aria-hidden="true"></div>
+        <div id="say" role="status" aria-live="polite"></div>
+      </div>
+      <div class="transport">
+        <button id="play" class="play" aria-label="Play" aria-pressed="false"></button>
+        <div class="tempo">
+          <button id="slower" class="step" aria-label="Slower">−</button>
+          <button id="bpm" class="bpm" aria-label="Tempo. Tap in time to set it."><b>80</b><i>bpm</i></button>
+          <button id="faster" class="step" aria-label="Faster">+</button>
+        </div>
+        <button id="listen" class="ear" aria-pressed="false" aria-label="Listen to me play"><span class="meter"></span><span>listen</span></button>
+      </div>
+      <div class="toggles">
+        <button data-opt="click" aria-pressed="true">click</button>
+        <button data-opt="sub" aria-pressed="false" aria-label="Click on the ands too">+ ands</button>
+        <button data-opt="countIn" aria-pressed="true">count in</button>
+        <button data-opt="demo" aria-pressed="false">demo</button>
+      </div>
+    </section>
+
+    <nav id="nav" aria-label="Views">
+      <button data-go="book">Book</button>
+      <button data-go="sheet">Page</button>
+      <button data-go="kit">Kit</button>
+      <button data-go="log">Log</button>
+    </nav>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

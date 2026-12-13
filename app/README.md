@@ -1,0 +1,131 @@
+# Hit things. On time.
+
+A phone-first practice room for the drum booklet in this folder: its 66 exercises as notation, seven show-off pieces that are only here, a metronome, a drum kit to tap, and an ear that listens to you play and says whether you were late.
+
+It runs entirely in the browser. Nothing you play, write or log leaves the device; progress, notes and the log are kept in the browser's own storage. The one thing fetched from outside is the drum machine samples, and only when you pick a drum machine (see The kit's sound).
+
+## Run it
+
+Needs Node 22.18 or newer and pnpm.
+
+```sh
+pnpm install
+pnpm dev        # http://localhost:5173, on this computer
+pnpm phone      # builds, then serves over HTTPS to your Wi-Fi
+```
+
+`pnpm phone` prints an `https://…:5173` address to open on the phone. The certificate is self-signed, so the browser warns once; accept it. HTTPS is not optional: browsers only hand over the microphone on HTTPS or localhost.
+
+## The four views
+
+| View | What is there |
+|---|---|
+| **Book** | Every exercise, by chapter, filtered by Warm up / Drill / Go wild / Show off / Lab. A pip per tempo, filled once you have cleared it. "Just the click" is a bare metronome in 2 to 7 beats. |
+| **Page** | One exercise: notation with a playhead, tempo chips, what the ear heard, and a box for your own notes. |
+| **Kit** | The drum set. Tap it, play it from the keyboard (`A S D F J K L Q B`, `Z` holds the hi-hat open), or plug in a MIDI kit. |
+| **Log** | "Receipts": what you played, at what tempo, for how long, and how clean. |
+
+On a phone you see one view at a time. On a screen at least 1100 px wide the book, the page and the kit sit side by side: the book is a contents list on the left, the page (or the log) is in the middle, and the kit stands on the right with the metronome under it, always playable from the keyboard.
+
+The dock is the metronome: play, tempo (`−` and `+` move in fives; tap the number in time to set it by ear), **click**, **+ ands** (clicks the eighth notes too), **count in**, **demo** (the kit plays the written notes), and **listen**.
+
+Keys: `Space` plays and stops, `↑` `↓` change the tempo by one (`Shift` for five).
+
+## The kit's sound
+
+The pill at the top of the kit (it shows the current kit's name) opens the sound picker.
+
+| Kit | What it is |
+|---|---|
+| **Wood** | The default: an acoustic kit. Every drum has three to five loudness layers and two takes of each, so a harder hit is a different recording, not the same one turned up, and no take plays twice running. A short room reverb sits around it. |
+| **909**, **808**, **Linn** | Drum machines. Each has several variants of most sounds; **Shuffle the variants** picks a new one of each and shows the choice the way Strudel writes it (`bd:3 sd:11 hh:2`). The 808 has no ride, so its cowbell stands in. |
+| **Classic** | The nine samples the drum set page came with. |
+
+Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd ht mt lt rim`, a bank per machine, a number per variant.
+
+- **Wood** is cut from the Versilian Community Sample Library (CC0), one of the banks Strudel has a sample map for. `python3 scripts/wood-kit.py` rebuilds it: it downloads the recordings it needs into `.cache/`, trims each to its attack, shortens and levels it, and writes `public/sounds/wood/` (8 MB, 65 files) with a `strudel.json`, so the folder also loads in Strudel with `samples('<address>/sounds/wood/strudel.json')`. Needs ffmpeg.
+- **The drum machines** are not stored in the app. Picking one fetches Strudel's sample map and then that machine's samples from GitHub, so it needs the internet. If they cannot be reached, the app says so and goes back to Wood.
+- **Strudel's own engine (superdough) is not used.** It skips any sound whose start time has already passed and gives no way to stop a ringing cymbal, which suits patterns scheduled ahead but not a pad that has to sound the instant you tap it. The player here (`src/audio.ts`) starts a hit on the next audio frame.
+
+## What it looks like
+
+Still, deep water, and no boxes. Type, space, and one coral button.
+
+The kit is only light: each piece is one thin pale ring, breathing slowly. Hit one and its own colour wakes, opens out from where it was touched, and leaves as a wave that crosses the whole page, behind the notation and the book as well: a bright crest with a fainter one following. Drums make big waves, the hi-hat small ones, the metronome's click the smallest. Nothing drifts or floats except a little dust, which bobs as a wave goes by. The floor under the kit is a thread of light that takes the shape of the sound (coral) and of the microphone (yellow). With "reduce motion" set in the system, the dust holds still.
+
+## Show off
+
+Seven pieces written to be played for someone, in the Show off part of the book: a two-bar ending, a stomp-and-clap stadium piece, four on the floor, snare on all four, a half-time one, a surf beat, and a solo with two bars left blank. They use nothing beyond quarter and eighth notes. They are original, built on beats that belong to everybody, and they live in `../src/songs.py`, so the printed booklet is unchanged.
+
+## Listening
+
+Press **listen** and allow the microphone. While the transport runs, every hit it hears is matched to the nearest written note:
+
+- on the page, the note turns yellow (on time), coral (early or late) or plum (never played);
+- the dock says how the last hit landed: "On it.", "A touch early.", "Late.", "Way late.";
+- the strip under the notation plots each hit, early above the line and late below;
+- at the end of each pass you get one line (clean, rushing, dragging, uneven, or notes missing) and a plain summary such as "14 of 16 notes · a little early · even".
+
+All of it is in words. The numbers behind the words live in `src/score.ts`: "on time" is within 25 ms of the note.
+
+Three clean passes in a row at one tempo circles that tempo. Tapping the tempo chip you are on circles it by hand.
+
+Hits on the on-screen kit and over MIDI are judged the same way, with no microphone needed.
+
+**Latency.** The microphone hears a hit some milliseconds after it happens, and the click reaches your ears some milliseconds after it is scheduled. Two ways to cancel that out:
+
+- *Phone speaker:* leave **count in** on. The microphone hears the count-in clicks, measures the round trip, and uses it. It also learns how loud the click is from where it sits, so it can tell the click from you.
+- *Headphones:* play a pass as evenly as you can, then tap "Sure you were on time?" under the result. This assumes your average was on the click, so it cannot tell you about a steady lean afterwards, only about unevenness and changes.
+
+**What it cannot do.** It hears *when*, not *what*: two limbs landing together are one sound, and it does not check that you hit the right drum. A hit that lands on a click and is no louder than the click is taken for the click. The low / middle / high colour of a ripple is a rough guess.
+
+## Where things come from
+
+- **The exercises** come from `../src/content.py`, the same source the printed booklet is built from, and the show-off pieces from `../src/songs.py`. `pnpm book` (or `python3 ../src/export_app.py`) rewrites `src/book.json`: each exercise as two-bars-a-line SVG from the booklet's own engraver, with every note tagged, plus the same music as timed events.
+- **The kit** is the drum set page in `../set`, ported to TypeScript: where everything stands, how it moves and how it is played. The look is new, and so are the sounds (above); the page's own nine samples are the Classic kit, in `public/sounds`.
+- **From nodewaves:** the toolchain and project layout, running the listener in an audio worklet, the three bands a hit is sorted by (`src/onset.ts`), the falling-sine recipe behind the click, and the speaker-face scope that became the kit's floor (`src/room.ts`). No nodewaves code is imported at run time.
+
+## Develop
+
+```sh
+pnpm test       # unit tests: scoring and its wording, hit detection, book data, the kits
+pnpm build      # typecheck, then bundle to dist/
+pnpm smoke      # drives the built app in headless Chrome, with a fake microphone
+pnpm verify     # all three
+```
+
+`pnpm smoke` needs Google Chrome. It runs the app at phone size and again at desktop size, and writes screenshots to `smoke-shots/`. Its drum machine check needs the internet and is skipped, with a note, without it.
+
+| File | What it holds |
+|---|---|
+| `src/main.ts` | The views, the phone and desk layouts, and the wiring between everything below |
+| `src/clock.ts` | The transport: schedules clicks, demo notes and expected notes on the audio clock |
+| `src/timeline.ts` | An exercise flattened onto one loop of beats |
+| `src/score.ts` | Matching hits to notes, pass statistics, and everything it says about them |
+| `src/onset.ts`, `src/onset-worklet.ts`, `src/listen.ts` | Hearing hits: the detector, its audio-thread wrapper, the microphone |
+| `src/kit.ts`, `src/room.ts` | The drum set and the water around it |
+| `src/kits.ts`, `src/wood.json` | Which sounds each kit has, and reading a kit out of a Strudel sample map |
+| `src/sheet.ts` | Notation, playhead, note colours |
+| `src/audio.ts`, `src/store.ts`, `src/data.ts` | Sound out, what is remembered, the book |
+
+Open the page with `?debug` for a `window.__hit` handle on the transport, scorer, ear and kit.
+
+## Deploy
+
+The built site is static, and goes to Cloudflare as an assets-only Worker with the `cf` CLI, set up in `cloudflare.config.ts` (Worker name `drums`, no custom domain yet).
+
+```sh
+pnpm cf:check   # builds, then a dry run: shows what would be uploaded, sends nothing
+pnpm cf:deploy  # runs every check, then deploys dist/
+```
+
+Sign in once with `pnpm exec cf auth login`. To put it on a domain of your own, add `domains: ['…']` to `cloudflare.config.ts`; the zone has to be on the account that deploys. A deployed copy is on HTTPS, so the microphone works on a phone with no certificate warning.
+
+## Not done yet
+
+- It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
+- The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
+- The room animates all the time the app is open (twenty frames a second when nothing is happening), and each wave is a soft gradient over part of the screen. Its cost on a phone's battery and on a slow phone has not been measured.
+- The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
+- No offline mode: it needs the server each time it is opened.
+- The drum set page's 16-step sequencer was not carried over.

@@ -1,0 +1,3 @@
+Recordings from the Versilian Community Sample Library (VCSL) by Versilian Studios,
+released under CC0 1.0. https://github.com/sgossner/VCSL
+Trimmed, shortened and levelled by scripts/wood-kit.py.

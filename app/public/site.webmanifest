@@ -1,0 +1,11 @@
+{
+  "name": "Hit things. On time.",
+  "short_name": "Hit things",
+  "description": "A practice room for the drum kit: metronome, notation, a kit, and an ear.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#421454",
+  "theme_color": "#421454",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
