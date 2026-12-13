@@ -12,6 +12,9 @@
 //   the confetti hi-hat
 //   the rays     crash and ride, and the crash sends the camera in
 //
+// Left alone it all but stops: dim, and barely turning. It moves because it is played,
+// and it settles again a few seconds after the playing stops.
+//
 // Everything is light added to light. The picture is then left to linger and drift
 // outward (so moving things leave trails), blurred into a glow, and streaked from the
 // centre, which is most of why it looks like something seen through a prism.
@@ -342,7 +345,7 @@ uniform mat4 uVP;
 uniform mat3 uBall, uInner;
 uniform vec3 uV[12];
 uniform vec3 uF[20];
-uniform float uR, uKick, uLevel, uTime;
+uniform float uR, uKick, uHat, uAwake, uLevel, uTime;
 uniform vec3 uFill, uLine, uRim, uCore, uHalo, uShock, uSky0, uSky1;
 uniform vec4 uShockR, uShockA;
 
@@ -423,10 +426,10 @@ void main() {
     float facing = max(0.0, dot(N, -rd));
     float ln, fl, dt;
     pattern(uBall * N, 0.03, ln, fl, dt);
-    float glow = 0.7 + 1.1 * uKick + 0.5 * uLevel;
-    col = uFill * (0.05 + fl) * glow + uLine * ln * (1.1 + 0.9 * uKick) + vec3(1.0) * (ln * ln * 0.5 + dt * (1.0 + 0.9 * uKick));
+    float glow = 0.42 + 0.3 * uAwake + 1.7 * uKick + 0.5 * uLevel;
+    col = uFill * (0.05 + fl) * glow + uLine * ln * (0.75 + 0.35 * uAwake + 1.2 * uKick) + vec3(1.0) * (ln * ln * 0.4 + dt * (0.6 + 1.0 * uKick + 2.4 * uHat));
     // glass: bright at the edge, and one highlight
-    col += uRim * pow(1.0 - facing, 2.5) * (0.7 + 0.8 * uKick);
+    col += uRim * pow(1.0 - facing, 2.5) * (0.5 + 1.3 * uKick);
     col += vec3(1.0) * pow(max(0.0, dot(reflect(rd, N), normalize(vec3(0.4, 0.8, 0.5)))), 48.0) * 0.6;
     // the ball inside the ball, turning the other way
     vec2 in2 = sphere(ro, rd, uR * 0.68);
@@ -441,7 +444,7 @@ void main() {
       col += uFill * f3 * 0.16 * (0.5 + 0.8 * uKick);
     }
     // the light in the middle
-    col += uCore * exp(-miss * miss * 5.0 / (uR * uR)) * (0.12 + 0.9 * uKick + 0.4 * uLevel);
+    col += uCore * exp(-miss * miss * 5.0 / (uR * uR)) * (0.08 + 1.5 * uKick + 0.4 * uLevel);
     vec4 clip = uVP * vec4(P, 1.0);
     depth = clip.z / clip.w * 0.5 + 0.5;
   } else {
@@ -449,7 +452,7 @@ void main() {
     float cloud = noise(rd * 2.3 + vec3(0.0, uTime * 0.02, 0.0)) * 0.6 + noise(rd * 5.1 - vec3(uTime * 0.015)) * 0.4;
     col = uSky0 + uSky1 * cloud * cloud;
     float off = max(0.0, miss - uR);
-    col += uHalo * (exp(-off * 2.4) * (0.3 + 0.8 * uKick + 0.4 * uLevel) + exp(-off * 0.55) * 0.07);
+    col += uHalo * (exp(-off * 2.4) * (0.2 + 1.3 * uKick + 0.4 * uLevel) + exp(-off * 0.55) * (0.05 + 0.12 * uKick));
     // rings thrown off by the bass drum
     for (int i = 0; i < 4; i++) col += uShock * line(miss - uShockR[i], 0.05 + 0.04 * uShockR[i]) * uShockA[i];
   }
@@ -529,7 +532,7 @@ layout(location = 1) in vec4 aMeta;
 uniform mat4 uVP;
 uniform mat3 uRot;
 uniform vec3 uCol[5];
-uniform float uPerPx, uHat, uTime, uDrift;
+uniform float uPerPx, uHat, uRest, uTime, uDrift;
 out vec3 vCol;
 out float vKind;
 void main() {
@@ -539,8 +542,8 @@ void main() {
   vec4 c = uVP * vec4(uRot * (aPos / r * r2), 1.0);
   gl_Position = c;
   float twinkle = 0.55 + 0.45 * sin(uTime * (1.5 + 3.0 * aMeta.z) + aMeta.z * 40.0);
-  gl_PointSize = clamp(0.085 * aMeta.w * (1.0 + 1.1 * uHat) / (max(c.w, 0.05) * uPerPx), 2.0, 48.0);
-  vCol = uCol[int(aMeta.y + 0.5)] * (0.95 + 1.6 * uHat) * twinkle * clamp(4.5 / (c.w + 1.0), 0.25, 1.4) * smoothstep(0.2, 1.2, c.w);
+  gl_PointSize = clamp(0.085 * aMeta.w * (1.0 + 1.5 * uHat) / (max(c.w, 0.05) * uPerPx), 2.0, 56.0);
+  vCol = uCol[int(aMeta.y + 0.5)] * (0.8 * uRest + 2.6 * uHat) * twinkle * clamp(4.5 / (c.w + 1.0), 0.25, 1.4) * smoothstep(0.2, 1.2, c.w);
   vKind = aMeta.x;
 }`;
 
@@ -676,6 +679,10 @@ export class Deep implements Lights {
   private shocks: { age: number; amp: number }[] = [];
   // where everything has turned to
   private time = 0;
+  /** How played it has been lately, 0..1. Rises at once, settles over a few seconds. */
+  private awake = 0;
+  /** A clock that runs only as fast as it is awake: for everything that drifts. */
+  private clock = 0;
   private roll = 0;
   private rollTo = 0;
   private orbit = 0.6;
@@ -757,7 +764,7 @@ export class Deep implements Lights {
   }
 
   hit(voice: Voice, vel: number): void {
-    const v = clamp(vel, 0.2, 1);
+    const v = 0.45 + 0.55 * clamp(vel, 0, 1);
     switch (voice) {
       case 'kick':
         this.kick = Math.max(this.kick, v);
@@ -772,7 +779,7 @@ export class Deep implements Lights {
         break;
       case 'hatC':
       case 'hatPedal':
-        this.hat = Math.max(this.hat, v * 0.75);
+        this.hat = Math.max(this.hat, v * 0.85);
         this.hatOpen = false;
         break;
       case 'hatO':
@@ -827,28 +834,33 @@ export class Deep implements Lights {
 
   step(dt: number): void {
     const fall = (v: number, rate: number): number => (v > 0.003 ? v * Math.exp(-dt * rate) : 0);
-    this.kick = fall(this.kick, 4.2);
-    this.snare = fall(this.snare, 3.2);
-    this.hat = fall(this.hat, this.hatOpen ? 2.4 : 8);
-    this.tom = this.tom.map((t) => fall(t, 3));
+    // Quick to fall, so that one note is over before the next: each is seen on its own.
+    this.kick = fall(this.kick, 5.2);
+    this.snare = fall(this.snare, 4.4);
+    this.hat = fall(this.hat, this.hatOpen ? 2.6 : 9);
+    this.tom = this.tom.map((t) => fall(t, 3.6));
     this.crash = fall(this.crash, 0.9);
-    this.ride = fall(this.ride, 2);
+    this.ride = fall(this.ride, 2.4);
     this.plunge = fall(this.plunge, 0.55);
     for (const s of this.shocks) s.age += dt;
     this.shocks = this.shocks.filter((s) => s.age < 2.5);
 
-    const go = this.still ? 0 : 1;
+    // Awake when played, and for a few seconds after. Asleep it turns at a twentieth the speed.
+    const played = clamp(this.energy, 0, 1);
+    this.awake += (played - this.awake) * (1 - Math.exp(-dt * (played > this.awake ? 10 : 0.4)));
+    const go = this.still ? 0 : 0.05 + 0.95 * this.awake;
     this.dt = dt;
     this.time += dt;
+    this.clock += dt * go;
     this.roll += (this.rollTo - this.roll) * (1 - Math.exp(-dt * 6));
-    this.orbit += dt * (0.11 * go + 0.5 * this.crash + 0.15 * this.kick);
-    this.tumble = [this.tumble[0] + dt * (0.19 * go + 1.3 * this.kick), this.tumble[1] + dt * (0.13 * go + 0.5 * this.snare), this.tumble[2] + dt * 0.07 * go];
-    this.drift += dt * (0.12 * go + 1.6 * this.hat + 1.2 * this.crash);
-    this.run += dt * (2.2 * go + 26 * Math.max(...this.tom) + 12 * this.ride + 8 * this.crash);
+    this.orbit += dt * (0.11 * go + 0.5 * this.crash + 0.2 * this.kick);
+    this.tumble = [this.tumble[0] + dt * (0.19 * go + 2.2 * this.kick), this.tumble[1] + dt * (0.13 * go + 0.9 * this.snare), this.tumble[2] + dt * 0.07 * go];
+    this.drift += dt * (0.12 * go + 5 * this.hat + 1.5 * this.crash);
+    this.run += dt * (2.2 * go + 34 * Math.max(...this.tom) + 16 * this.ride + 8 * this.crash);
     // Out beyond the cages, in among them, and right up against the spikes: the camera
     // moves a stage every four bars, and a crash throws it all the way in at once.
     const stages = [5.1, 4.2, 3.5, 4.2];
-    const want = stages[this.stage] + 0.35 * Math.sin(this.time * 0.21) * go - 0.3 * this.kick - 1.5 * this.plunge;
+    const want = stages[this.stage] + 0.35 * Math.sin(this.clock * 0.21) - 1.5 * this.plunge;
     this.dist += (Math.max(2.15, want) - this.dist) * (1 - Math.exp(-dt * 2.4));
     // Fewer pixels if the frames are coming slowly, never more again.
     this.slow = dt > 1 / 38 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
@@ -879,7 +891,7 @@ export class Deep implements Lights {
     // The lens: the box's shorter side sees a fixed angle, wider when the camera is close.
     const half = Math.min(x1 - x0, y1 - y0) / 2;
     const closeness = clamp((5.1 - this.dist) / 2.6, 0, 1);
-    const perPx = Math.tan(0.4 + 0.34 * closeness + 0.1 * this.crash) / (half * k);
+    const perPx = (Math.tan(0.4 + 0.34 * closeness + 0.1 * this.crash) * (1 - 0.07 * this.kick)) / (half * k);
     const tan: [number, number] = [perPx * W * 0.5, perPx * H * 0.5];
 
     // The camera: on a slow orbit, looking at the middle, rolled a notch per beat.
@@ -902,9 +914,9 @@ export class Deep implements Lights {
     // How each of the three frames is turned.
     const ball = mulM(mulM(turn([0, 0, 1], this.tumble[2]), turn([1, 0, 0], this.tumble[0])), turn([0, 1, 0], this.tumble[1]));
     const inner = mulM(turn([0, 1, 0], -this.tumble[0] * 0.8), turn([1, 0, 0], -this.tumble[1] * 1.3 + 0.6));
-    const cage = mulM(turn([0, 1, 0], -this.time * 0.045 * (this.still ? 0 : 1) - this.roll * 0.25), turn([1, 0, 0], 0.5));
-    const field = mulM(turn([1, 0, 0], this.time * 0.02 * (this.still ? 0 : 1)), turn([0, 0, 1], this.drift * 0.05));
-    const R = BALL * (1 + 0.07 * this.kick);
+    const cage = mulM(turn([0, 1, 0], -this.clock * 0.045 - this.roll * 0.25), turn([1, 0, 0], 0.5));
+    const field = mulM(turn([1, 0, 0], this.clock * 0.02), turn([0, 0, 1], this.drift * 0.05));
+    const R = BALL * (1 + 0.15 * this.kick);
 
     // 1. the scene
     const scene = this.scene as Target;
@@ -932,8 +944,10 @@ export class Deep implements Lights {
     gl.uniform3fv(u['uF[0]'], this.solid.F.flat());
     gl.uniform1f(u.uR, R);
     gl.uniform1f(u.uKick, this.kick);
+    gl.uniform1f(u.uHat, this.hat);
+    gl.uniform1f(u.uAwake, this.awake);
     gl.uniform1f(u.uLevel, clamp(this.level * 2.2, 0, 1));
-    gl.uniform1f(u.uTime, this.time);
+    gl.uniform1f(u.uTime, this.clock);
     gl.uniform3fv(u.uFill, look.fill);
     gl.uniform3fv(u.uLine, look.line);
     gl.uniform3fv(u.uRim, look.rim);
@@ -943,8 +957,8 @@ export class Deep implements Lights {
     gl.uniform3fv(u.uSky0, look.sky[0]);
     gl.uniform3fv(u.uSky1, look.sky[1]);
     const rings = [0, 1, 2, 3].map((i) => this.shocks[i]);
-    gl.uniform4fv(u.uShockR, rings.map((s) => (s ? R + s.age * 3.4 : -9)));
-    gl.uniform4fv(u.uShockA, rings.map((s) => (s ? s.amp * Math.exp(-s.age * 1.9) * 1.6 : 0)));
+    gl.uniform4fv(u.uShockR, rings.map((s) => (s ? BALL + s.age * 4.2 : -9)));
+    gl.uniform4fv(u.uShockA, rings.map((s) => (s ? s.amp * Math.exp(-s.age * 1.9) * 2.6 : 0)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // lines and confetti: light on top of light, hidden where the ball is in the way
@@ -957,24 +971,26 @@ export class Deep implements Lights {
     const gain = new Float32Array(LAYERS);
     const grow = new Float32Array(LAYERS);
     const swell = new Float32Array(LAYERS);
-    gain[L.spikeV] = 0.5 + 0.9 * s;
-    gain[L.spikeF] = 0.5 + 0.8 * s;
-    gain[L.spikeE] = 0.45 + 0.8 * s;
-    gain[L.web] = 0.3 + 0.7 * s;
-    gain[L.needle] = 0.08 + 1.3 * s;
-    gain[L.cagePent] = 0.6 + 2.2 * this.tom[0];
-    gain[L.cageHex] = 0.6 + 2.2 * this.tom[1];
-    gain[L.outer] = 0.5 + 2.2 * this.tom[2];
-    gain[L.ray] = 0.02 + 0.6 * this.crash + 0.22 * this.ride;
-    const breath = this.still ? 0 : Math.sin(this.time * 0.9) * 0.05;
-    grow[L.spikeV] = 0.7 * s + breath;
-    grow[L.spikeF] = 0.5 * s - breath;
-    grow[L.spikeE] = 0.36 * s + breath * 0.5;
-    grow[L.web] = 0.5 * s;
-    grow[L.needle] = 1.4 * s;
-    swell[L.cagePent] = 0.07 * this.tom[0];
-    swell[L.cageHex] = 0.07 * this.tom[1];
-    swell[L.outer] = 0.07 * this.tom[2];
+    // At rest everything is turned down, so that a note is a big change and not a small one.
+    const rest = 0.5 + 0.5 * this.awake;
+    gain[L.spikeV] = 0.42 * rest + 1.7 * s;
+    gain[L.spikeF] = 0.42 * rest + 1.5 * s;
+    gain[L.spikeE] = 0.4 * rest + 1.5 * s;
+    gain[L.web] = 0.26 * rest + 1.2 * s;
+    gain[L.needle] = 0.04 + 2.2 * s;
+    gain[L.cagePent] = 0.5 * rest + 3.2 * this.tom[0];
+    gain[L.cageHex] = 0.5 * rest + 3.2 * this.tom[1];
+    gain[L.outer] = 0.42 * rest + 3.2 * this.tom[2];
+    gain[L.ray] = 0.012 + 0.6 * this.crash + 0.26 * this.ride;
+    const breath = Math.sin(this.clock * 0.9) * 0.04;
+    grow[L.spikeV] = 1.05 * s + breath;
+    grow[L.spikeF] = 0.8 * s - breath;
+    grow[L.spikeE] = 0.6 * s + breath * 0.5;
+    grow[L.web] = 0.8 * s;
+    grow[L.needle] = 1.9 * s;
+    swell[L.cagePent] = 0.13 * this.tom[0];
+    swell[L.cageHex] = 0.13 * this.tom[1];
+    swell[L.outer] = 0.13 * this.tom[2];
     for (const i of [L.spikeV, L.spikeF, L.spikeE, L.web, L.needle, L.ray]) swell[i] = R / BALL - 1;
 
     u = this.use('line');
@@ -997,7 +1013,8 @@ export class Deep implements Lights {
     gl.uniform3fv(u['uCol[0]'], look.confetti.flat());
     gl.uniform1f(u.uPerPx, perPx);
     gl.uniform1f(u.uHat, this.hat);
-    gl.uniform1f(u.uTime, this.time);
+    gl.uniform1f(u.uRest, rest);
+    gl.uniform1f(u.uTime, this.clock);
     gl.uniform1f(u.uDrift, this.drift);
     gl.drawArrays(gl.POINTS, 0, this.pointCount);
 
@@ -1049,7 +1066,7 @@ export class Deep implements Lights {
     gl.uniform2fv(u.uCentre, centre);
     gl.uniform1f(u.uFringe, Math.min(2.2, 0.5 + 0.5 * s + 1.6 * this.crash + 0.4 * this.kick));
     gl.uniform1f(u.uStreak, 0.1 + 0.3 * this.kick + 0.7 * this.crash + 0.2 * s);
-    gl.uniform1f(u.uExposure, this.hdr ? 1.5 : 1.8);
+    gl.uniform1f(u.uExposure, (this.hdr ? 1.5 : 1.8) * (1 + 0.22 * this.kick + 0.1 * s));
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uFlash, 0.22 * this.crash * this.crash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

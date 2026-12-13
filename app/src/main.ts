@@ -352,6 +352,9 @@ function frame(ms: number): void {
         sheet?.flash(cue.note.bar, cue.note.beat - bar.start, T);
         if (transport.opts.demo) {
           for (const letter of cue.note.notes) kit.show(LETTER_VOICE[letter], cue.note.accent ? 1 : 0.75);
+        } else if (viz) {
+          // In the visualizer the written notes move the picture even when nothing is sounding them.
+          for (const letter of cue.note.notes) lights.hit(LETTER_VOICE[letter], cue.note.accent ? 1 : 0.75);
         }
       } else if (cue.kind === 'pass') {
         if (cue.pass === 0) {

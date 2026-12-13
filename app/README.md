@@ -65,7 +65,9 @@ Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes 
 | The confetti | Stars, rings and crosses drifting outward through all of it | Hi-hat |
 | The rays | Fine lines straight out of the ball | Crash and ride |
 
-- **The camera** circles slowly. Every beat rolls it a notch, every fourth bar moves it a stage closer (out beyond the cage, in among it, up against the spikes, and back), and a crash throws it inward.
+- **At rest** it is dim and all but still. It moves because it is played, and settles again a few seconds after the playing stops.
+- **The written notes** move it whenever the metronome is running, whether or not the demo is sounding them.
+- **The camera** circles slowly while it is played. Every beat rolls it a notch, every fourth bar moves it a stage closer (out beyond the cage, in among it, up against the spikes, and back), and a crash throws it inward.
 - **What drives it:** whatever plays the kit: the keyboard, a MIDI kit, the demo, or the microphone (press **listen** and play your real drums; by ear it can only tell low, middle and high, so that drives the ball, the corona and the confetti).
 - **Touch:** it is also an instrument. The middle is the bass drum, then the snare, then the toms, and the cymbals are at the edges.
 - **Colours:** the word at the top right swaps between **neon** (a red ball in a blue corona in a green cage) and **ours** (the booklet's four). It remembers.
