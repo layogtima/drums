@@ -328,13 +328,11 @@ function frame(ms: number): void {
       if (cue.kind === 'count') {
         renderDots(cue.of, cue.n);
         say(String(cue.n + 1));
-        room.beat(0.6);
         pulseDot(cue.n, PLUM);
       } else if (cue.kind === 'beat') {
         const bar = tl.bars[cue.click.bar];
         renderDots(bar.len, cue.click.inBar);
         $('cover')?.setAttribute('data-col', String(cue.click.inBar % 4));
-        room.beat(cue.click.inBar === 0 ? 1 : 0.55);
         pulseDot(cue.click.inBar, cue.click.inBar === 0 ? CORAL : mix(PLUM, WHITE, 0.25));
       } else if (cue.kind === 'note') {
         const bar = tl.bars[cue.note.bar];
@@ -386,9 +384,8 @@ function frame(ms: number): void {
   if (busy || (!calm.matches && now - drawnAt > 0.05)) {
     dirty = false;
     drawnAt = now;
-    room.still = calm.matches;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    room.draw(ctx, innerWidth, innerHeight, T, dt, floor(), out, mic);
+    room.draw(ctx, innerWidth, innerHeight, T, floor(), out, mic);
     if (kit.visible) kit.draw(ctx, dpr);
   }
   requestAnimationFrame(frame);
@@ -399,7 +396,7 @@ function pulseDot(i: number, color: string): void {
   const dot = $('dots').children[i] as HTMLElement | undefined;
   if (!dot) return;
   const r = dot.getBoundingClientRect();
-  room.ripple(r.left + r.width / 2, r.top + r.height / 2, color, i === 0 ? 0.26 : 0.15, T);
+  room.ripple(r.left + r.width / 2, r.top + r.height / 2, color, i === 0 ? 0.3 : 0.18, T, r.width / 2, r.height / 2);
 }
 
 function layout(): void {
@@ -484,7 +481,7 @@ function renderBook(): void {
       </section>`,
       )
       .join('')}
-    <p class="colophon">Every line is original. Seventy-three of them. Start anywhere.</p>`;
+    <p class="colophon">Every line is original. ${EXERCISES.length} of them. Start anywhere.</p>`;
   filterBook();
 }
 
@@ -982,10 +979,10 @@ function bind(): void {
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   kit.attach(canvas);
-  kit.onStrike = (x, y, voice, vel) => {
-    // Drums make the big waves. The hi-hat, played all the time, makes small ones.
+  kit.onStrike = (x, y, rx, ry, voice, vel) => {
+    // Drums send the strong lines. The hi-hat, played all the time, sends faint ones.
     const size = voice === 'kick' ? 1 : voice.startsWith('hat') ? 0.4 : voice === 'ride' || voice === 'rideBell' ? 0.55 : 0.85;
-    if (kit.visible) room.ripple(x, y, voiceColor(voice), (0.35 + vel * 0.65) * size, T);
+    if (kit.visible) room.ripple(x, y, voiceColor(voice), (0.35 + vel * 0.65) * size, T, rx, ry);
   };
   kit.onHit = () => {
     if (!session) return;

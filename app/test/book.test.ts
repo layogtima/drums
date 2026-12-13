@@ -4,9 +4,9 @@ import { barAt, buildTimeline } from '../src/timeline';
 import { isCleared, load, save, streak, type LogEntry, type Saved } from '../src/store';
 
 describe('the book', () => {
-  it('holds every exercise the booklet prints', () => {
-    expect(EXERCISES.length).toBe(73);
-    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(73);
+  it('holds every exercise the booklet prints, and the show-off pieces', () => {
+    expect(EXERCISES.length).toBe(91);
+    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(91);
     expect(BOOK.sections.map((s) => s.part)).toContain('lab');
   });
 

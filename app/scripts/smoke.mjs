@@ -79,7 +79,7 @@ try {
   // ── the book ────────────────────────────────────────────────────────────
   await settle();
   check('opens on the book', (await view()) === 'book');
-  check('lists every exercise', (await page.locator('#book .row[data-id]').count()) === 74);
+  check('lists every exercise', (await page.locator('#book .row[data-id]').count()) === 92);
   check('no dock on the book', !(await page.locator('#dock').isVisible()));
   await shot('01-book');
   await page.locator('#parts [data-part="drill"]').tap();
@@ -234,8 +234,8 @@ try {
   // ── the show-off pieces ─────────────────────────────────────────────────
   await page.locator('#nav [data-go="book"]').tap();
   await page.locator('#parts [data-part="show"]').tap();
-  check('show off has its own two pages', (await page.locator('#book .sec:visible').count()) === 2);
-  check('seven show-off pieces', (await page.locator('#book .sec:visible .row[data-id]').count()) === 7);
+  check('show off has its own five chapters', (await page.locator('#book .sec:visible').count()) === 5);
+  check('twenty-five show-off pieces', (await page.locator('#book .sec:visible .row[data-id]').count()) === 25);
   await settle();
   await shot('09a-show-off');
   await page.locator('#book .row[data-id="S3"]').tap();

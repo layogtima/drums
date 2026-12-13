@@ -1,21 +1,14 @@
 // The drum set, drawn on a canvas and played by touch, keys or MIDI. Where everything
 // stands and how it is played come from the stand-alone drum set page (../set). What it
-// looks like does not: here the kit is only light in still water. Each piece is one thin
-// pale ring, breathing slowly. Touch one and its own colour wakes, opens out from where
-// it was touched, and leaves as a ring: the start of the wave the room then carries
-// across the whole page (see room.ts). Then it settles back to pale. Nothing floats.
+// looks like does not: here the kit is drawn in fine lines and nothing else. Each piece
+// is its own edge, pale, breathing slowly. Strike one and the edge answers first: it
+// takes its colour, and the room lifts a copy of it off and sends it out across the page,
+// with a few fainter echoes behind (see room.ts). No glow, no haze, nothing that floats.
 
 import type { Audio, Voice } from './audio';
 import { CORAL, PLUM, WHITE, YELLOW, clamp, glow, lerp, mix, rgb, type RGB } from './palette';
 
 type Kind = 'cym' | 'kick' | 'pedal' | 'drum' | 'hat' | 'hatpedal';
-
-interface Strike {
-  x: number;
-  y: number;
-  t: number;
-  v: number;
-}
 
 interface Piece {
   id: string;
@@ -38,7 +31,6 @@ interface Piece {
   hit: number;
   hitT: number;
   amp: number;
-  strikes: Strike[];
   glow: number;
   open: number;
   flashOpen: number;
@@ -144,7 +136,6 @@ const INTRO = ['hat', 'crashL', 'snare', 'tom1', 'tom2', 'kick', 'floor', 'crash
 
 // Each piece has its own light, shown only when it is struck: the palette's two bright
 // colours, and mixes of the four.
-const W: RGB = rgb(WHITE);
 const TINT: Record<string, RGB> = {
   crashL: rgb(YELLOW),
   crashR: rgb(mix(YELLOW, WHITE, 0.45)),
@@ -160,9 +151,6 @@ const TINT: Record<string, RGB> = {
 };
 /** What everything is at rest: white with a little of the plum in it. */
 const PALE: RGB = rgb(mix(PLUM, WHITE, 0.74));
-const POOL: RGB = rgb(PLUM);
-const BLOOM = 0.9; // seconds a touch stays lit on a skin
-const RING = 1.1; // seconds a ring takes to leave its piece and join the room's wave
 
 const blend = (a: RGB, b: RGB, t: number): RGB => {
   const k = clamp(t, 0, 1);
@@ -179,8 +167,8 @@ export class Kit {
   visible = false;
   /** A hit by a person: touch, key or MIDI. Not the demo. */
   onHit: ((voice: Voice, vel: number) => void) | null = null;
-  /** Anything struck, with where it is on screen. */
-  onStrike: ((x: number, y: number, voice: Voice, vel: number) => void) | null = null;
+  /** Anything struck, with its edge as the screen sees it: centre and radii, in CSS pixels. */
+  onStrike: ((x: number, y: number, rx: number, ry: number, voice: Voice, vel: number) => void) | null = null;
   midiState: 'none' | 'off' | 'live' | 'denied' = 'none';
   onMidiState: (() => void) | null = null;
 
@@ -203,14 +191,12 @@ export class Kit {
   private keymap: Record<string, Piece> = {};
   private fine = matchMedia('(hover: hover) and (pointer: fine)');
   private ctx!: CanvasRenderingContext2D;
-  /** How hard the kit is being played, eased: the floor under it glows with this. */
-  private energy = 0;
 
   constructor(private readonly audio: Audio) {
     this.pieces = DEFS.map((d, i) => ({
       ...d,
       x: 0, y: 0, rx: 0, ry: 0, r: 0, d: 0, w: 0, h: 0, tilt: 0, gapC: 0, gapO: 0,
-      hit: 0, hitT: -9, amp: 0, strikes: [], glow: 0, open: 0, flashOpen: 0,
+      hit: 0, hitT: -9, amp: 0, glow: 0, open: 0, flashOpen: 0,
       lum: 0, phase: i * 1.7,
     }));
     this.P = Object.fromEntries(this.pieces.map((p) => [p.id, p]));
@@ -285,45 +271,40 @@ export class Kit {
 
   // ── playing ───────────────────────────────────────────────────────────────
 
-  private animate(p: Piece, vel: number, x?: number, y?: number): void {
+  private animate(p: Piece, vel: number): void {
     p.hit = Math.max(p.hit, vel);
     p.lum = Math.max(p.lum, vel);
     p.amp = vel;
     p.hitT = this.T;
-    this.energy = Math.min(1.5, this.energy + vel * 0.35);
-    if (p.kind === 'drum' || p.kind === 'kick') {
-      p.strikes.push({ x: x ?? p.x, y: y ?? p.y, t: this.T, v: vel });
-      if (p.strikes.length > 6) p.strikes.shift();
-    }
   }
 
   /** Show a voice being struck, without making a sound: the demo's notes arrive this way. */
-  show(voice: Voice, vel: number, x?: number, y?: number): void {
+  show(voice: Voice, vel: number): void {
     if (voice === 'hatPedal') {
       this.P.hatPedal.hit = 1;
       const h = this.P.hat;
       h.hitT = this.T;
       h.amp = 0.35;
       h.lum = Math.max(h.lum, 0.5);
-      this.onStrike?.(...this.screen(this.P.hatPedal), voice, vel);
+      this.onStrike?.(...this.outline(this.P.hatPedal), voice, vel);
       return;
     }
     const p = this.P[VOICE_PIECE[voice]];
     if (voice === 'kick') this.P.kickPedal.hit = 1;
     if (voice === 'hatO' && !this.hatHeld) p.flashOpen = 1;
-    this.animate(p, vel, x, y);
-    this.onStrike?.(...this.screen(p), voice, vel);
+    this.animate(p, vel);
+    this.onStrike?.(...this.outline(p), voice, vel);
   }
 
   /** One path for touch, keys and MIDI: sound, motion, and telling whoever listens. */
-  private hitVoice(voice: Voice, vel: number, x?: number, y?: number): void {
+  private hitVoice(voice: Voice, vel: number): void {
     this.everHit = true;
     this.audio.play(voice, vel);
-    this.show(voice, vel, x, y);
+    this.show(voice, vel);
     this.onHit?.(voice, vel);
   }
 
-  private strike(p: Piece, vel: number, x?: number, y?: number, bell?: boolean): void {
+  private strike(p: Piece, vel: number, bell?: boolean): void {
     if (p.kind === 'hatpedal') {
       this.everHit = true;
       this.hatHold(+1);
@@ -336,7 +317,7 @@ export class Kit {
     let voice = p.voice as Voice;
     if (p.kind === 'hat') voice = this.hatHeld > 0 ? 'hatO' : 'hatC';
     if (p.bell && bell) voice = 'rideBell';
-    this.hitVoice(voice, vel, x, y);
+    this.hitVoice(voice, vel);
   }
 
   private hatHold(d: number): void {
@@ -395,7 +376,7 @@ export class Kit {
       if (!r) return;
       e.preventDefault();
       this.held.set(e.pointerId, r.p);
-      this.strike(r.p, clamp(r.vel, 0.45, 1), r.x, r.y, r.bell);
+      this.strike(r.p, clamp(r.vel, 0.45, 1), r.bell);
     });
     const lift = (e: PointerEvent): void => {
       const p = this.held.get(e.pointerId);
@@ -512,10 +493,6 @@ export class Kit {
       active = true;
     } else for (const id of INTRO) this.P[id].glow = 0;
 
-    if (this.energy > 0.01) {
-      this.energy *= Math.exp(-dt * 1.0);
-      active = true;
-    } else this.energy = 0;
     for (const p of this.pieces) {
       if (p.hit > 0.004) {
         p.hit *= Math.exp(-dt * 6);
@@ -525,7 +502,6 @@ export class Kit {
         p.lum *= Math.exp(-dt * 1.3);
         active = true;
       } else p.lum = 0;
-      if (p.strikes.length) active = true;
       if (now - p.hitT < 2.2 && p.amp > 0) active = true;
       if (p.kind === 'hat') {
         if (p.flashOpen > 0.01) p.flashOpen *= Math.exp(-dt * 6);
@@ -549,7 +525,6 @@ export class Kit {
     ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.ox, dpr * v.oy);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    this.pool();
     const { kick, hat } = this.P;
     for (const p of this.pieces) {
       switch (p.kind) {
@@ -565,7 +540,7 @@ export class Kit {
     ctx.restore();
   }
 
-  // ── light ─────────────────────────────────────────────────────────────────
+  // ── line ──────────────────────────────────────────────────────────────────
 
   /** A slow breath, each piece in its own time. */
   private breath(p: Piece): number {
@@ -582,150 +557,57 @@ export class Kit {
     return blend(PALE, TINT[p.id], 0.1 + 0.9 * wake);
   }
 
-  /** Stroke the current path as a thin line of light with a little bloom around it. */
-  private rim(c: RGB, a: number, w = 1.1): void {
+  /** Stroke the current path as one fine line. No glow around it. */
+  private line(c: RGB, a: number, w = 1): void {
     if (a <= 0.004) return;
     const { ctx } = this;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = glow(c, 0.07 * a);
-    ctx.lineWidth = this.px(w * 7);
-    ctx.stroke();
-    ctx.strokeStyle = glow(c, 0.6 * a);
+    ctx.strokeStyle = glow(c, a);
     ctx.lineWidth = this.px(w);
     ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
   }
 
-  /** A soft pool of light filling an ellipse and spilling a little past its edge. */
-  private haze(x: number, y: number, rx: number, ry: number, c: RGB, a: number, tilt = 0): void {
-    if (a <= 0.004 || rx <= 0 || ry <= 0) return;
+  /** An ellipse, as a line. */
+  private oval(x: number, y: number, rx: number, ry: number, tilt: number, c: RGB, a: number, w = 1): void {
+    if (rx <= 0 || ry <= 0) return;
     const { ctx } = this;
-    const R = rx * 1.25;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    ctx.scale(1, ry / rx);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-    g.addColorStop(0, glow(c, a));
-    g.addColorStop(0.6, glow(c, a * 0.45));
-    g.addColorStop(1, glow(c, 0));
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, 0, R, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  /** The glow the whole kit leaves on the floor. A little brighter the more it is played. */
-  private pool(): void {
-    this.haze(this.L.W / 2, this.L.H - 6, this.L.W * 0.5, this.L.W * 0.085, POOL, 0.14 + this.energy * 0.12);
+    ctx.ellipse(x, y, rx, ry, tilt, 0, TAU);
+    this.line(c, a, w);
   }
 
   // ── the pieces ────────────────────────────────────────────────────────────
 
-  /** Where a skin was touched: light that opens out from the spot and is gone. */
-  private blooms(p: Piece, squash: number): void {
-    for (let i = p.strikes.length - 1; i >= 0; i--) {
-      const s = p.strikes[i];
-      const k = (this.T - s.t) / BLOOM;
-      if (k >= 1) {
-        p.strikes.splice(i, 1);
-        continue;
-      }
-      const R = (p.r || p.rx) * (0.22 + 0.6 * k);
-      this.haze(s.x, s.y, R, R * squash, blend(TINT[p.id], W, 0.3), (1 - k) * (1 - k) * 0.3 * s.v);
-    }
+  /**
+   * Every piece is its edge and little else. Struck, the edge is what answers: it takes
+   * its colour, thickens for a moment, and the room lifts a copy of it off and carries
+   * it away (see room.ts).
+   */
+  private edge(p: Piece, x: number, y: number, rx: number, ry: number, tilt: number, inner: number): void {
+    const wake = this.wake(p);
+    const c = this.hue(p, wake);
+    const a = 0.34 * this.breath(p) + 0.6 * wake;
+    this.oval(x, y, rx, ry, tilt, c, a, 1 + 1.3 * p.hit);
+    // A second, fainter line inside: the skin of a drum, the bell of a cymbal.
+    if (inner > 0) this.oval(x, y, rx * inner, ry * inner, tilt, c, a * 0.38, 0.8);
   }
 
-  /** A ring leaving the edge: where the wave starts. */
-  private ring(p: Piece, rx: number, ry: number, tilt = 0): void {
-    const k = (this.T - p.hitT) / RING;
-    if (k >= 1 || k < 0 || p.amp <= 0) return;
-    const out = 1 + k * 0.7;
-    const { ctx } = this;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(tilt);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx * out, ry * out, 0, 0, TAU);
-    this.rim(TINT[p.id], (1 - k) * (1 - k) * p.amp * 0.6, 1);
-    ctx.restore();
-  }
-
-  /** A drum: one ring for the skin, and a little light hanging under it for its depth. */
   private drawDrum(p: Piece): void {
-    const { ctx } = this;
-    const { x, rx, ry, d } = p;
-    const wake = this.wake(p);
-    const c = this.hue(p, wake);
-    const b = this.breath(p);
-    const y = p.y + p.hit * ry * 0.05;
-    const bot = y + d + ry * 0.7;
-
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, Math.PI, 0, true);
-    ctx.bezierCurveTo(x + rx, y + d * 0.7, x + rx * 0.7, bot, x, bot);
-    ctx.bezierCurveTo(x - rx * 0.7, bot, x - rx, y + d * 0.7, x - rx, y);
-    ctx.closePath();
-    const g = ctx.createLinearGradient(0, y + ry * 0.4, 0, bot);
-    g.addColorStop(0, glow(c, 0.095 * b + 0.1 * wake));
-    g.addColorStop(1, glow(c, 0));
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-
-    this.haze(x, y, rx, ry, c, 0.03 * b + 0.26 * wake);
-    this.blooms(p, PERSP);
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
-    this.rim(c, 0.54 * b + 0.42 * wake);
-    this.ring(p, rx, ry);
+    this.edge(p, p.x, p.y + p.hit * p.ry * 0.05, p.rx, p.ry, 0, 0.84);
   }
 
-  /** The kick: the one full circle. */
   private drawKick(p: Piece): void {
-    const { ctx } = this;
-    const wake = this.wake(p);
-    const c = this.hue(p, wake);
-    const b = this.breath(p);
-    const r = p.r * (1 + p.hit * 0.015);
-    this.haze(p.x, p.y, r, r, c, 0.03 * b + 0.24 * wake);
-    this.blooms(p, 1);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, TAU);
-    this.rim(c, 0.54 * b + 0.42 * wake);
-    this.ring(p, p.r, p.r);
+    const r = p.r * (1 + p.hit * 0.012);
+    this.edge(p, p.x, p.y, r, r, 0, 0.84);
   }
 
-  /** A pedal: a small ring on the floor that dips and lights when it is pressed. */
+  /** A pedal: a small oval on the floor that dips when it is pressed. */
   private pedal(p: Piece, c: RGB, press: number, lift: number): void {
-    const { ctx } = this;
     const rx = p.w * 0.4;
     const ry = rx * PERSP;
-    const y = p.y + (press * 0.35 - lift * 0.7) * ry;
-    this.haze(p.x, y, rx, ry, c, 0.03 + 0.4 * press);
-    ctx.beginPath();
-    ctx.ellipse(p.x, y, rx, ry, 0, 0, TAU);
-    this.rim(c, 0.44 * this.breath(p) + 0.5 * press, 1);
+    this.oval(p.x, p.y + (press * 0.35 - lift * 0.7) * ry, rx, ry, 0, c, 0.3 * this.breath(p) + 0.6 * press, 1 + press);
   }
 
-  /** A cymbal: a thinner, flatter ring, with a point of light where the bell is. */
-  private disc(x: number, y: number, rx: number, ry: number, tilt: number, c: RGB, line: number, fill: number): void {
-    const { ctx } = this;
-    this.haze(x, y, rx, ry, c, fill, tilt);
-    this.haze(x, y, rx * 0.1, Math.max(ry * 0.3, rx * 0.03), c, line * 0.5, tilt);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
-    this.rim(c, line, 0.9);
-    ctx.restore();
-  }
-
-  /** A struck cymbal sways the way a leaf does under water: slowly, and not for long. */
+  /** A struck cymbal tips and settles: slowly, and not for long. */
   private sway(p: Piece, damp: number, freq: number): { tilt: number; sq: number } {
     const a = this.T - p.hitT;
     const env = p.amp * Math.exp(-a * damp);
@@ -733,37 +615,37 @@ export class Kit {
   }
 
   private drawCym(p: Piece): void {
-    const wake = this.wake(p);
-    const b = this.breath(p);
     const s = this.sway(p, 1.6, 7);
-    this.disc(p.x, p.y, p.rx, p.ry * s.sq, p.tilt + s.tilt, this.hue(p, wake), 0.5 * b + 0.44 * wake, 0.025 * b + 0.3 * wake);
-    this.ring(p, p.rx, p.ry, p.tilt);
+    this.edge(p, p.x, p.y, p.rx, p.ry * s.sq, p.tilt + s.tilt, 0.12);
   }
 
-  /** The hi-hat: two rings that part when the pedal lifts, and let a little light out. */
+  /** The hi-hat: two edges that part when the pedal lifts. */
   private drawHat(p: Piece): void {
-    const wake = this.wake(p);
-    const c = this.hue(p, wake);
-    const b = this.breath(p);
     const gap = lerp(p.gapC, p.gapO, p.open);
     const s = this.sway(p, 3 + (1 - p.open) * 4, 9);
-    this.disc(p.x, p.y + gap, p.rx * 0.99, p.ry, 0, c, (0.26 * b + 0.3 * wake) * (0.5 + 0.5 * p.open), 0);
-    this.haze(p.x, p.y + gap * 0.5, p.rx * 0.8, p.ry, TINT[p.id], 0.16 * p.open);
-    this.disc(p.x, p.y, p.rx, p.ry * s.sq, s.tilt * 0.6, c, 0.5 * b + 0.44 * wake, 0.025 * b + 0.3 * wake);
-    this.ring(p, p.rx, p.ry);
+    this.oval(p.x, p.y + gap, p.rx * 0.99, p.ry, 0, this.hue(p), (0.2 * this.breath(p) + 0.3 * this.wake(p)) * (0.6 + 0.4 * p.open), 0.8);
+    this.edge(p, p.x, p.y, p.rx, p.ry * s.sq, s.tilt * 0.6, 0.12);
+  }
+
+  /** A piece's edge as the screen sees it: centre and radii, in CSS pixels. */
+  private outline(p: Piece): [number, number, number, number] {
+    const s = this.view?.s ?? 1;
+    const [x, y] = this.screen(p);
+    const rx = p.r || p.rx || p.w * 0.4;
+    const ry = p.r || p.ry || p.w * 0.4 * PERSP;
+    return [x, y, rx * s, ry * s];
   }
 
   // ── which key plays what, where there is a keyboard ───────────────────────
 
   private caps(): void {
     const { ctx } = this;
-    ctx.globalCompositeOperation = 'source-over';
     ctx.font = `600 ${this.px(10)}px "Avenir Next", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const p of this.pieces) {
       if (!p.cap) continue;
-      ctx.fillStyle = `rgba(255,255,255,${this.hover === p ? 0.85 : 0.38 + 0.4 * p.lum})`;
+      ctx.fillStyle = `rgba(255,255,255,${this.hover === p ? 0.85 : 0.36 + 0.4 * p.lum})`;
       const side = p.kind === 'cym' || p.kind === 'hat';
       ctx.fillText(p.cap, p.x + (side ? p.rx * 0.5 : 0), p.y);
     }

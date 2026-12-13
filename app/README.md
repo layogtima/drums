@@ -1,6 +1,6 @@
 # Hit things. On time.
 
-A phone-first practice room for the drum booklet in this folder: its 66 exercises as notation, seven show-off pieces that are only here, a metronome, a drum kit to tap, and an ear that listens to you play and says whether you were late.
+A phone-first practice room for the drum booklet in this folder: its 66 exercises as notation, twenty-five show-off pieces that are only here, a metronome, a drum kit to tap, and an ear that listens to you play and says whether you were late.
 
 It runs entirely in the browser. Nothing you play, write or log leaves the device; progress, notes and the log are kept in the browser's own storage. The one thing fetched from outside is the drum machine samples, and only when you pick a drum machine (see The kit's sound).
 
@@ -49,13 +49,23 @@ Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd h
 
 ## What it looks like
 
-Still, deep water, and no boxes. Type, space, and one coral button.
+Dark, still, and drawn in fine lines only. No boxes, no glow, nothing that floats. Type, space, and one coral button.
 
-The kit is only light: each piece is one thin pale ring, breathing slowly. Hit one and its own colour wakes, opens out from where it was touched, and leaves as a wave that crosses the whole page, behind the notation and the book as well: a bright crest with a fainter one following. Drums make big waves, the hi-hat small ones, the metronome's click the smallest. Nothing drifts or floats except a little dust, which bobs as a wave goes by. The floor under the kit is a thread of light that takes the shape of the sound (coral) and of the microphone (yellow). With "reduce motion" set in the system, the dust holds still.
+Each piece of the kit is its own edge: one pale line, breathing slowly, with a fainter line inside for a drum's skin or a cymbal's bell. Hit one and the edge answers first: it takes its colour, and a copy of it lifts off and travels out across the whole page, behind the notation and the book as well, with a few fainter echoes close behind it, the way a tape echo repeats a note. Drums send strong lines, the hi-hat faint ones, the metronome's click the faintest. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
 
 ## Show off
 
-Seven pieces written to be played for someone, in the Show off part of the book: a two-bar ending, a stomp-and-clap stadium piece, four on the floor, snare on all four, a half-time one, a surf beat, and a solo with two bars left blank. They use nothing beyond quarter and eighth notes. They are original, built on beats that belong to everybody, and they live in `../src/songs.py`, so the printed booklet is unchanged.
+Twenty-five pieces written to be played for someone, in the Show off part of the book, in five chapters:
+
+| Chapter | What is in it |
+|---|---|
+| Play it for someone. | A two-bar ending, stomp-and-clap, four on the floor, snare on all four |
+| Bigger than it looks. | Half-time, a surf beat, a solo with two bars left blank |
+| Ways in. Ways out. | A count-off, fills up and down the kit, a drumroll, stop time, the cha-cha-cha ending, a false ending |
+| Borrowed beats. | Three-then-two on the toms, boom bap, the train beat, a one-drop, a tom groove, a waltz, one in five |
+| The long ones. | A sixteen-bar build, a quiet/loud piece, a drums-only solo, a medley, and a big finish |
+
+They use nothing beyond quarter and eighth notes. They are original, built on beats and habits that belong to everybody, and they live in `../src/songs.py`, so the printed booklet is unchanged.
 
 ## Listening
 
@@ -125,7 +135,7 @@ Sign in once with `pnpm exec cf auth login`. To put it on a domain of your own, 
 
 - It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
-- The room animates all the time the app is open (twenty frames a second when nothing is happening), and each wave is a soft gradient over part of the screen. Its cost on a phone's battery and on a slow phone has not been measured.
+- The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe. Its cost on a phone's battery has not been measured.
 - The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
 - No offline mode: it needs the server each time it is opened.
 - The drum set page's 16-step sequencer was not carried over.
