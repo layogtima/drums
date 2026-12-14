@@ -69,16 +69,16 @@
       <button class="full" aria-label="Full screen" hidden>Full</button>
     </nav>
 
-    <!-- On a desk: one quiet bar. Book on the left, the page in the middle, the kit on the right, each folds away. -->
+    <!-- On a desk: one quiet bar. A panel switch at each edge for the column that folds there; Page or Log for the middle. -->
     <nav id="deskbar" aria-label="Desk" hidden>
-      <button data-side="book" aria-pressed="true">Book</button>
+      <button class="side" data-side="book" aria-pressed="true" aria-label="The book"><svg class="ico" viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path class="pane" d="M4 1.5h3.5v13H4A2.5 2.5 0 0 1 1.5 12V4A2.5 2.5 0 0 1 4 1.5z"/><path d="M7.5 1v14"/></svg></button>
       <span class="mid">
         <button data-side="page" aria-pressed="true">Page</button>
         <button data-side="log" aria-pressed="false">Log</button>
       </span>
       <span class="end">
-        <button class="full" aria-label="Full screen" hidden>Full</button>
-        <button data-side="kit" aria-pressed="true">Kit</button>
+        <button class="full icon" aria-label="Full screen" hidden></button>
+        <button class="side" data-side="kit" aria-pressed="true" aria-label="The kit"><svg class="ico" viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path class="pane" d="M16 1.5h-3.5v13H16a2.5 2.5 0 0 0 2.5-2.5V4A2.5 2.5 0 0 0 16 1.5z"/><path d="M12.5 1v14"/></svg></button>
       </span>
     </nav>
 

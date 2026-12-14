@@ -281,9 +281,8 @@ try {
   // ── the kit's sound ─────────────────────────────────────────────────────
   await page.locator('#nav [data-go="kit"]').tap();
   await settle(500);
-  await page.locator('#sound').tap();
-  check('the sound picker opens', await page.locator('#kits').isVisible());
-  check('offers five kits', (await page.locator('#kits [data-kit]').count()) === 5);
+  check('the sounds are on show, no menu to open', await page.locator('#kits').isVisible());
+  check('offers five kits, the one playing underlined', (await page.locator('#kits [data-kit]').count()) === 5 && (await page.locator('#kits [data-kit="wood"]').getAttribute('aria-pressed')) === 'true');
   await shot('11-kit-sounds');
   await page.locator('#kits [data-kit="classic"]').tap();
   await settle(700);
@@ -306,9 +305,6 @@ try {
   await page.locator('#kits [data-kit="wood"]').tap();
   await settle(600);
   check('back on the acoustic kit', (await hit(() => window.__hit.audio.kit.id)) === 'wood');
-  // A tap on a drum puts the picker away.
-  await page.touchscreen.tap(195, 520);
-  await settle(200);
 
   // ── the visualizer ──────────────────────────────────────────────────────
   await page.locator('#viz').tap();
@@ -398,10 +394,10 @@ try {
   if (await wide.locator('#deskbar .full').isVisible()) {
     await wide.locator('#deskbar .full').click();
     await wide.waitForTimeout(300);
-    const on = await wide.evaluate(() => !!document.fullscreenElement && document.querySelector('#deskbar .full').textContent === 'Fit');
+    const on = await wide.evaluate(() => !!document.fullscreenElement && document.querySelector('#deskbar .full').getAttribute('aria-label') === 'Leave full screen');
     await wide.locator('#deskbar .full').click();
     await wide.waitForTimeout(300);
-    const off = await wide.evaluate(() => !document.fullscreenElement && document.querySelector('#deskbar .full').textContent === 'Full');
+    const off = await wide.evaluate(() => !document.fullscreenElement && document.querySelector('#deskbar .full').getAttribute('aria-label') === 'Full screen');
     check('full screen goes in and comes out', on && off);
   } else check('full screen goes in and comes out', false, 'no Full control on the desk');
   // Folding columns away: the book, the kit, the page, and focus mode.
@@ -411,7 +407,8 @@ try {
     const side = (id) => wide.locator(`#deskbar [data-side="${id}"]`);
     const bx = await wide.evaluate(() => document.querySelector('#deskbar [data-side="book"]').getBoundingClientRect().left);
     const kx = await wide.evaluate(() => innerWidth - document.querySelector('#deskbar [data-side="kit"]').getBoundingClientRect().right);
-    check('Book sits at the left edge and Kit at the right, where they fold to', bx < 40 && kx < 40, `${bx} ${kx}`);
+    check('the book and kit switches sit at the edges they fold to', bx < 40 && kx < 40, `${bx} ${kx}`);
+    check('they are panel icons, not words with dots', await wide.evaluate(() => [...document.querySelectorAll('#deskbar .side')].every((b) => b.querySelector('svg .pane') && !b.textContent.trim() && getComputedStyle(b, '::before').content === 'none')));
     await side('book').click();
     await wide.waitForTimeout(150);
     check('the book folds away and the page grows', (await wide.evaluate(() => document.body.classList.contains('nobook') && !document.getElementById('book').offsetParent)) && (await side('book').getAttribute('aria-pressed')) === 'false' && (await pageW()) > before + 100);
@@ -429,16 +426,20 @@ try {
     await wide.keyboard.press('Backslash');
     await wide.waitForTimeout(150);
     check('\\ brings everything back', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nokit') && !!document.getElementById('book').offsetParent && !!document.getElementById('kit').offsetParent));
-    await side('page').click();
+    await wide.locator('#widen').click();
     await wide.waitForTimeout(150);
     const kitOnly = await wide.evaluate(() => ({ page: !!document.getElementById('sheet').offsetParent, kit: document.getElementById('kit').getBoundingClientRect().width }));
-    check('Page folds the page away and the kit takes the room', !kitOnly.page && kitOnly.kit > 700, JSON.stringify(kitOnly));
+    check('the kit’s own switch gives it the whole desk', !kitOnly.page && kitOnly.kit > 1000, JSON.stringify(kitOnly));
     await wide.screenshot({ path: `${SHOTS}/18-desk-kit.png` });
     await side('kit').click();
     await wide.waitForTimeout(150);
     check('page and kit are never both away', await wide.evaluate(() => !!document.getElementById('sheet').offsetParent && !document.getElementById('kit').offsetParent));
     await side('kit').click();
     await wide.waitForTimeout(150);
+    await wide.locator('#widen').click();
+    await wide.locator('#widen').click();
+    await wide.waitForTimeout(150);
+    check('and gives the desk back as it was', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nokit')));
   }
   await wide.locator('#viz').click();
   await wide.waitForTimeout(400);

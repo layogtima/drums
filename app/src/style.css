@@ -811,8 +811,7 @@ svg.music .ev.now {
   gap: 18px;
 }
 
-.nowplaying,
-.sound {
+.nowplaying {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -830,26 +829,6 @@ svg.music .ev.now {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.sound {
-  flex: none;
-}
-
-.sound {
-  color: var(--dim);
-}
-
-/* a small light, the colour of the kick */
-.sound i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--coral);
-}
-
-.sound[aria-expanded='true'] {
-  color: var(--yellow);
 }
 
 .midi {
@@ -880,43 +859,61 @@ svg.music .ev.now {
   opacity: 0.35;
 }
 
-/* the sound picker: folded away until asked for */
-.kits {
-  display: none;
-  max-width: 440px;
-  margin: 6px -8px 0;
-  padding: 6px 16px 16px;
-  border-radius: 18px;
-  background: rgba(21, 6, 25, 0.9);
+/* The sound: every kit by name, in a row under the bar. The one playing is underlined, like any choice here. */
+.sounds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 2px;
+  margin: 0 0 0 -8px;
 }
 
-#kit[data-open] .kits {
-  display: block;
-}
-
-.kits .chips {
-  margin-left: -8px;
-}
-
-.kits .chips button {
-  min-width: 0;
-}
-
-.kits .blurb {
-  margin: 8px 0 0;
+.sounds [data-kit] {
+  position: relative;
+  height: 34px;
+  padding: 0 8px;
   font-size: 13px;
+  font-weight: 800;
+  color: var(--quiet);
+  transition: color 0.15s;
+}
+
+.sounds [data-kit]:hover {
   color: var(--dim);
 }
 
-.vary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin-top: 10px;
+.sounds [data-kit][aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.sounds [data-kit][aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px 1px 2px 1px;
+  background: linear-gradient(90deg, var(--coral), color-mix(in srgb, var(--coral) 70%, transparent));
+  filter: url(#wc);
+}
+
+.sounds .shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 6px;
+  color: var(--dim);
+}
+
+.sounds .shuffle:hover {
+  color: var(--yellow);
 }
 
 #chosen {
+  color: var(--quiet);
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   font-size: 11px;
 }
@@ -930,10 +927,6 @@ svg.music .ev.now {
 
 body.playing #kit .hint {
   opacity: 0;
-}
-
-#kit[data-open] .hint {
-  display: none;
 }
 
 /* ── log ───────────────────────────────────────────────────────────────────── */
@@ -1505,7 +1498,40 @@ body.wide #nav [data-go='kit'] {
   display: none;
 }
 
-/* The desk bar: Book on the left, Page and Log in the middle, Full and Kit on the right. */
+/* Line icons: drawn in the text colour. */
+.ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The kit's own switch: just the kit, or the page back. Desk only. */
+.widen {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -9px;
+  color: var(--quiet);
+  transition: color 0.15s;
+}
+
+.widen:hover,
+.widen[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+body.wide .widen {
+  display: inline-flex;
+}
+
+/* The desk bar: a panel switch at each edge, Page and Log in the middle, full screen beside the kit's switch. */
 #deskbar {
   display: none;
 }
@@ -1554,18 +1580,46 @@ body.wide #deskbar:not([hidden]) {
   color: var(--ink);
 }
 
-/* Open or folded: the same small light the metronome's switches have. */
-#deskbar [data-side]::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--quiet);
+/* the panel switches and full screen: icons, not words */
+#deskbar .side,
+#deskbar .full {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
 }
 
-#deskbar [data-side][aria-pressed='true']::before {
-  background: var(--yellow);
-  box-shadow: none;
+#deskbar .side .ico {
+  width: 20px;
+  height: 16px;
+}
+
+/* the panel is filled while its column is showing */
+#deskbar .side .pane {
+  fill: transparent;
+  stroke: none;
+  transition: fill 0.15s;
+}
+
+#deskbar .side[aria-pressed='true'] .pane {
+  fill: currentColor;
+}
+
+/* Page or Log: the one showing is underlined, like any choice here */
+#deskbar .mid button {
+  position: relative;
+  padding: 0 6px;
+}
+
+#deskbar .mid button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 4px;
+  height: 2.5px;
+  border-radius: 2px 1px 2px 1px;
+  background: linear-gradient(90deg, var(--coral), color-mix(in srgb, var(--coral) 70%, transparent));
+  filter: url(#wc);
 }
 
 body.wide #nav {

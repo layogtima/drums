@@ -475,7 +475,6 @@ function show(next: View): void {
   kit.visible = !viz && (wide ? !noKit : next === 'kit');
   // With the kit folded away the keyboard still plays it, as in the visualiser.
   kit.keys = viz || noKit;
-  if (!kit.visible) $('kit').removeAttribute('data-open');
   for (const b of document.querySelectorAll<HTMLElement>('#nav button')) b.setAttribute('aria-current', String(b.dataset.go === next));
   renderDeskbar();
   if (next === 'log') renderLog();
@@ -522,19 +521,33 @@ function deskGrid(noBook: boolean, noPage: boolean, noKit: boolean): void {
   st.gridTemplateAreas = [cols.map(() => 'bar'), top, bottom].map((r) => `'${r.join(' ')}'`).join(' ');
 }
 
-/** The desk bar: each word is lit while its column is open. Book on the left, kit on the right, where they fold to. */
+/** The desk bar: a panel switch at each edge (filled while that column shows), Page or Log underlined in the middle. */
 function renderDeskbar(): void {
   const bar = $('deskbar');
   bar.hidden = !wide || viz;
-  const keys: Record<string, string> = { book: '[', kit: ']', page: '\\', log: '' };
   for (const b of bar.querySelectorAll<HTMLElement>('[data-side]')) {
     const side = b.dataset.side as 'book' | 'page' | 'kit' | 'log';
     const on = side === 'log' ? saved.pageOpen && view === 'log' : side === 'page' ? saved.pageOpen && view !== 'log' : side === 'book' ? saved.bookOpen : saved.kitOpen;
     b.setAttribute('aria-pressed', String(on));
-    const word = side === 'log' ? 'the log' : `the ${side}`;
-    b.title = side === 'log' ? (on ? 'Back to the page' : 'Show the log') : `${on ? 'Hide' : 'Show'} ${word}${keys[side] ? ` (${keys[side]})` : ''}`;
+    if (side === 'book') b.title = `${on ? 'Hide' : 'Show'} the book  [`;
+    if (side === 'kit') b.title = `${on ? 'Hide' : 'Show'} the kit  ]`;
   }
+  renderWiden();
 }
+
+/** The kit's own switch, top right of the kit: let it fill the desk, or put the page back. */
+function renderWiden(): void {
+  const b = document.getElementById('widen');
+  if (!b) return;
+  const big = !saved.pageOpen;
+  b.setAttribute('aria-pressed', String(big));
+  b.setAttribute('aria-label', big ? 'Put the page back' : 'Just the kit');
+  b.title = big ? 'Put the page back' : 'Just the kit';
+  b.innerHTML = big ? ICON.narrow : ICON.wide;
+}
+
+/** Book state before the kit took the whole desk, so narrowing it again puts things back as they were. */
+let bookBeforeWide = true;
 
 function deskSide(side: string): void {
   const { bookOpen: b, pageOpen: p, kitOpen: k } = saved;
@@ -544,9 +557,25 @@ function deskSide(side: string): void {
     // The log takes the page's place; pressed again, the page comes back.
     saved.pageOpen = true;
     show(view === 'log' ? 'sheet' : 'log');
-  } else if (view === 'log') show('sheet');
-  else setSides(b, !p, k, 'page');
+  } else if (side === 'page') {
+    // Page always brings the page back, in the middle.
+    saved.pageOpen = true;
+    show('sheet');
+  } else if (side === 'wide') {
+    if (p) {
+      bookBeforeWide = b;
+      setSides(false, false, true);
+    } else setSides(bookBeforeWide, true, true);
+  }
 }
+
+const ICON = {
+  wide: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1.5h5v5M14.5 1.5 9 7M6.5 14.5h-5v-5M1.5 14.5 7 9"/></svg>',
+  narrow: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 6.5h-5v-5M9.5 6.5 15 1M1.5 9.5h5v5M6.5 9.5 1 15"/></svg>',
+  full: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>',
+  fit: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>',
+  shuffle: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h3c3 0 4 7 7 7h3M12.5 9.5l2 2-2 2M1.5 11.5h3c1.2 0 2-1 2.7-2.3M9 6.5c.7-1.2 1.5-2 2.5-2h3M12.5 2.5l2 2-2 2"/></svg>',
+};
 
 // ── full screen ───────────────────────────────────────────────────────────
 // Where the browser can (not iPhone Safari: there, Add to Home Screen does the same).
@@ -574,7 +603,10 @@ function renderFull(): void {
   const on = isFull();
   for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) {
     b.hidden = !can;
-    b.textContent = on ? 'Fit' : 'Full';
+    if (b.classList.contains('icon')) {
+      b.innerHTML = on ? ICON.fit : ICON.full;
+      b.title = on ? 'Leave full screen' : 'Full screen';
+    } else b.textContent = on ? 'Fit' : 'Full';
     b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
   }
 }
@@ -597,7 +629,6 @@ function setViz(on: boolean): void {
   $('vizlook').textContent = saved.neon ? 'neon' : 'ours';
   $('vizlook').hidden = !deep;
   document.body.classList.toggle('viz', on);
-  $('kit').removeAttribute('data-open');
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('vizhint').textContent = keys ? 'Play the keys, or press play. Esc to leave.' : 'Touch it. The middle is the bass drum.';
   show(view);
@@ -808,17 +839,16 @@ function renderKitOverlay(): void {
   $('kit').innerHTML = `
     <div class="kitbar">
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
-      <button class="sound" id="sound" aria-expanded="${$('kit').hasAttribute('data-open')}" aria-controls="kits"><i></i>${def.name}</button>
       <button class="midi" id="viz">visualiser</button>
       <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
+      <button class="widen" id="widen" aria-pressed="false"></button>
     </div>
-    <div class="kits" id="kits">
-      <p class="tag">Sound</p>
-      <div class="chips">${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${KITS[id].name}</button>`).join('')}</div>
-      <p class="blurb">${def.blurb}</p>
-      ${def.bank ? `<div class="vary"><button class="link" id="shuffle">Shuffle the variants</button><span class="when" id="chosen">${chosen}</span></div>` : ''}
+    <div class="sounds" id="kits" role="group" aria-label="Sound">
+      ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
+      ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
     </div>
     <p class="hint">${keys ? 'Play the keys shown. Hold Z to open the hi-hat.' : 'Tap the drums. Hold the left pedal to open the hi-hat.'}</p>`;
+  renderWiden();
 }
 
 // ── the kit's sound ──────────────────────────────────────────────────────────
@@ -1123,18 +1153,20 @@ function bind(): void {
       t.textContent = saved.neon ? 'neon' : 'ours';
       return;
     }
+    const widen = t.closest<HTMLElement>('#widen');
+    if (widen) {
+      deskSide('wide');
+      widen.blur();
+      return;
+    }
     const pick = t.closest<HTMLElement>('[data-kit]');
     if (pick) {
       void chooseKit(pick.dataset.kit as KitId);
       return;
     }
-    if (t.id === 'shuffle') {
+    if (t.closest('#shuffle')) {
       shuffleKit();
       return;
-    }
-    if (t.closest('#sound')) {
-      $('kit').toggleAttribute('data-open');
-      $('sound').setAttribute('aria-expanded', String($('kit').hasAttribute('data-open')));
     }
   });
 
@@ -1189,10 +1221,6 @@ function bind(): void {
       const v = lights.voiceAt(e.clientX, e.clientY);
       kit.play(v.voice, v.vel);
       return;
-    }
-    if ($('kit').hasAttribute('data-open')) {
-      $('kit').removeAttribute('data-open');
-      document.getElementById('sound')?.setAttribute('aria-expanded', 'false');
     }
   });
   document.addEventListener('visibilitychange', () => {

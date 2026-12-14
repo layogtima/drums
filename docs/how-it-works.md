@@ -48,7 +48,7 @@ pnpm phone      # builds, then serves over HTTPS to your Wi-Fi
 
 On a phone you see one view at a time. On a screen at least 1100 px wide the book, the page and the kit sit side by side: the book is a contents list on the left, the page (or the log) is in the middle, and the kit stands on the right with the metronome under it, always playable from the keyboard.
 
-**The desk bar.** One quiet line across the top: **Book** at the left edge, **Page** and **Log** over the middle, **Full** and **Kit** at the right edge. Each switch sits over the column it opens or folds away, with a dot that is lit while it is showing. Fold the page and the kit takes the whole middle; the page and the kit are never both away. Keys: `[` the book, `]` the kit, `\` both (focus: just the page and the metronome). The keyboard still plays a folded kit, and the choice is remembered.
+**The desk bar.** One quiet line across the top. At each edge, a panel icon folds away the column on that side, the book on the left and the kit on the right; its panel is filled while the column shows. **Page** and **Log** in the middle choose what the middle column holds (the one showing is underlined), and the full-screen icon sits beside the kit's. The arrows at the top right of the kit give it the whole desk; pressed again, everything comes back as it was. The page and the kit are never both away. Keys: `[` the book, `]` the kit, `\` both (focus: just the page and the metronome). The keyboard still plays a folded kit, and the choice is remembered.
 
 The dock is the metronome: play, tempo (`−` and `+` move in fives; tap the number in time to set it by ear), **click**, **+ ands** (clicks the eighth notes too), **count in**, **demo** (the kit plays the written notes), and **listen**.
 
@@ -60,12 +60,12 @@ At the foot of the book: **On paper.** downloads the printed booklet (A4 or US L
 
 ## The kit's sound
 
-The pill at the top of the kit (it shows the current kit's name) opens the sound picker.
+Every kit is named in a row under the top of the kit; the one playing is underlined, and one tap changes it. Hover a name for what it is.
 
 | Kit | What it is |
 |---|---|
 | **Wood** | The default: an acoustic kit. Every drum has three to five loudness layers and two takes of each, so a harder hit is a different recording, not the same one turned up, and no take plays twice running. A short room reverb sits around it. |
-| **909**, **808**, **Linn** | Drum machines. Each has several variants of most sounds; **Shuffle the variants** picks a new one of each and shows the choice the way Strudel writes it (`bd:3 sd:11 hh:2`). The 808 has no ride, so its cowbell stands in. |
+| **909**, **808**, **Linn** | Drum machines. Each has several variants of most sounds; the shuffle icon beside the names picks a new one of each and shows the choice the way Strudel writes it (`bd:3 sd:11 hh:2`). The 808 has no ride, so its cowbell stands in. |
 | **Classic** | The nine samples the drum set page came with. |
 
 Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd ht mt lt rim`, a bank per machine, a number per variant.
