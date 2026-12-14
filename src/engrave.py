@@ -199,7 +199,7 @@ def render_system(bars, time, width, first, opts, labels):
                         body.append(eighth_rest(x, Y(centre)))
                     else:
                         full = ev['dur'] == barlen
-                        xc = (X0 + i * bw + bw / 2) if full else (x + X(i, ev['t'] + ev['dur'])) / 2 - 1.2
+                        xc = (X0 + i * bw + bw / 2) if full else x   # a half rest sits on its first beat
                         if ev['n'] == 2:
                             body.append(f'<rect x="{f2(xc - 0.68 * S)}" y="{f2(Y(centre) - 0.5 * S)}" '
                                         f'width="{f2(1.36 * S)}" height="{f2(0.5 * S)}"/>')

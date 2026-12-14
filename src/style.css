@@ -147,8 +147,10 @@ table.log { border-collapse: collapse; width: 100%; }
 .full.photo .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .full.photo .caption { position: absolute; left: 0; bottom: 0; }
 .full.photo .kicker { font-size: 8pt; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--yellow); }
-.full.photo .caption p { font-size: 34pt; font-weight: 800; line-height: 0.96; letter-spacing: -0.035em; margin: 3mm 0 0;
-  text-shadow: 0 0 6mm rgba(18, 6, 22, 0.8); }
+.full.photo .caption p { font-size: 34pt; font-weight: 800; line-height: 0.96; letter-spacing: -0.035em; margin: 3mm 0 0; }
+.full.photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 48%;
+  background: linear-gradient(to top, rgba(18, 6, 22, 0.92), rgba(18, 6, 22, 0)); }
+.full.photo .caption { z-index: 1; }
 
 /* ---------- the companion */
 .companion { display: flex; gap: 10mm; align-items: flex-start; }

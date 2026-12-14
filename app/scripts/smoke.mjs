@@ -99,7 +99,7 @@ try {
   await settle();
   check('the small print opens, credits and all', await page.evaluate(() => {
     const d = document.getElementById('aboutbox');
-    return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /audited by a human/.test(d.textContent);
+    return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /Checked by a human/.test(d.textContent) && !/Claude|Anthropic/.test(d.textContent);
   }));
   await shot('01a-about');
   await page.locator('#aboutclose').tap();

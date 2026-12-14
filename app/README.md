@@ -31,7 +31,7 @@ The dock is the metronome: play, tempo (`−` and `+` move in fives; tap the num
 
 Keys: `Space` plays and stops, `↑` `↓` change the tempo by one (`Shift` for five).
 
-**Full** (in the bar at the bottom, and in the visualizer) fills the screen; **Fit** goes back. It is hidden where the browser has no full screen: on an iPhone, Share, then Add to Home Screen does the same.
+**Full** (in the bar at the bottom, and in the visualiser) fills the screen; **Fit** goes back. It is hidden where the browser has no full screen: on an iPhone, Share, then Add to Home Screen does the same.
 
 At the foot of the book: **On paper.** downloads the printed booklet (A4 or US Letter), and **Who did what** opens the credits, the licence and the AI disclosure.
 
@@ -55,11 +55,11 @@ Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd h
 
 Dark, quiet, minimal: type, space, and one coral button. No boxes, nothing that floats.
 
-Each piece of the kit is a small cell of light, borrowed from the visualizer: a fine edge, a faint membrane inside it that is brighter towards the rim, a soft halo outside, and a small flower at the heart of each drum, all breathing slowly. Hit one and it fills with its colour, swells a little, soft rings spread across its head, and **its name appears** under it for a second and a half (all the names show together while the kit introduces itself, and on hover). A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
+Each piece of the kit is a small cell of light, borrowed from the visualiser: a fine edge, a faint membrane inside it that is brighter towards the rim, a soft halo outside, and a small flower at the heart of each drum, all breathing slowly. Hit one and it fills with its colour, swells a little, soft rings spread across its head, and **its name appears** under it for a second and a half (all the names show together while the kit introduces itself, and on hover). A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
 
-## The visualizer
+## The visualiser
 
-Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a living cell in real depth, drawn on the graphics card. It is round and soft, except where the sound is sharp: round for thump, sharp for crack. Nothing flashes.
+Tap **visualiser** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a living cell in real depth, drawn on the graphics card. It is round and soft, except where the sound is sharp: round for thump, sharp for crack. Nothing flashes.
 
 | Part | What it is | What moves it |
 |---|---|---|
@@ -144,8 +144,8 @@ pnpm verify     # all three
 | `src/score.ts` | Matching hits to notes, pass statistics, and everything it says about them |
 | `src/onset.ts`, `src/onset-worklet.ts`, `src/listen.ts` | Hearing hits: the detector, its audio-thread wrapper, the microphone |
 | `src/kit.ts`, `src/room.ts` | The drum set and the room around it |
-| `src/viz3d.ts`, `src/bands.ts` | The visualizer: the scene, its shaders and its camera; the sound in twelve bands |
-| `src/viz.ts` | The flat visualizer, used where there is no WebGL 2 |
+| `src/viz3d.ts`, `src/bands.ts` | The visualiser: the scene, its shaders and its camera; the sound in twelve bands |
+| `src/viz.ts` | The flat visualiser, used where there is no WebGL 2 |
 | `src/kits.ts`, `src/wood.json` | Which sounds each kit has, and reading a kit out of a Strudel sample map |
 | `src/sheet.ts` | Notation, playhead, note colours |
 | `src/audio.ts`, `src/store.ts`, `src/data.ts` | Sound out, what is remembered, the book |
@@ -171,14 +171,14 @@ The programs are GPL-3.0 (`LICENSE`); the words and music in `src/book.json` com
 - **layogtima** ([layogtima.com](https://layogtima.com)): author.
 - **Sounds:** the Versilian Community Sample Library (CC0) for the Wood kit; the Strudel project's shared drum machine samples, fetched at run time.
 
-**Made with AI, checked by a human.** Claude, an AI model by Anthropic, generated nearly all of this code, to layogtima's direction and corrections; every commit is co-signed by it. layogtima is auditing it by playing every line and reading every page. Found a wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
+**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
 
 ## Not done yet
 
 - It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
 - The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe. Its cost on a phone's battery has not been measured.
-- The visualizer was judged from still frames and from measured brightness, not watched in motion. It draws 60 frames a second on an M1 Mac; how smoothly it runs on a real phone has not been measured.
+- The visualiser was judged from still frames and from measured brightness, not watched in motion. It draws 60 frames a second on an M1 Mac; how smoothly it runs on a real phone has not been measured.
 - The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
 - No offline mode: it needs the server each time it is opened.
 - The drum set page's 16-step sequencer was not carried over.

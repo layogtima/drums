@@ -731,7 +731,7 @@ function renderKitOverlay(): void {
     <div class="kitbar">
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
       <button class="sound" id="sound" aria-expanded="${$('kit').hasAttribute('data-open')}" aria-controls="kits"><i></i>${def.name}</button>
-      <button class="midi" id="viz">visualizer</button>
+      <button class="midi" id="viz">visualiser</button>
       <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
     </div>
     <div class="kits" id="kits">

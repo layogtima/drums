@@ -103,7 +103,7 @@ def pages(fmt):
                       dict(kind='group', items=[
                       html('<div class="box"><h3>The kit, on paper</h3></div>'),
                       dict(kind='music', bars='b f s t h r c p', time=(8, 4), per_line=1, notime=True, final=False,
-                           under='bass~drum floor~tom snare rack~tom hi-hat ride crash hi-hat~foot'),
+                           under='bass~drum floor~tom snare high~tom hi-hat ride crash hi-hat~foot'),
                       dict(kind='music', bars='>s s >s s | k k k k | ? | %', notime=True, final=False,
                            marks=[dict(bar=0, where='above', text='ACCENT: LOUDER'),
                                   dict(bar=1, where='above', text='RIM CLICK'),
@@ -186,7 +186,7 @@ def pages(fmt):
                       ex('W13', 'The stack', 2, over(HATS4, 'b b b b', 's s s s', 'sb sb sb sb', 'sb sb sb sb'),
                          note='Bars 3 and 4: three limbs, one sound.'),
                       ex('W14', 'Around the kit', 3, 's s s s | t t t t | f f f f | t t s s', sticks=rl,
-                         tempos=TEMPOS[1], note='Snare, rack, floor, back. Look one beat ahead.'),
+                         tempos=TEMPOS[1], note='Snare, high tom, floor tom, back. Look one beat ahead.'),
                       ex('W15', 'The swell', 3, x4('s s s s'), tempos=TEMPOS[1],
                          marks=[dict(bar=0, text='p'), dict(hairpin='<', **{'from': (0, 1), 'to': (3, 2.4)}),
                                 dict(bar=3, beat=3, text='f')],
@@ -221,10 +221,10 @@ def pages(fmt):
                         'allow. There are sixteen. You are about to know all of them.',
                   items=[
                       ex('D9', 'The bass drum grid', 1, over(HATS4, *[g.replace('X', 'b') for g in GRID16]),
-                         barlabels=True, final=False,
+                         barlabels=True,
                          note='Loop each bar four times. Then all sixteen without stopping.'),
                       ex('D10', 'The snare grid', 1, over(HATS4, *[g.replace('X', 's') for g in GRID16]),
-                         barlabels=True, final=False,
+                         barlabels=True,
                          note='Same bars, left hand. Bar 10 is the <b>backbeat</b>. It runs the next page.'),
                       box('Too easy?',
                           '<div class="cols2"><ol><li>Count out loud.</li><li>Eyes shut.</li>'
@@ -292,7 +292,7 @@ def pages(fmt):
                          note='The beat survives two beats of bar 4. The fill gets the rest.'),
                       ex('D30', 'Gallop', 3, g8 + 's8 s8 s t8 t8 f', sticks='| | | R L R R L R'),
                       ex('D31', 'Four fills to steal', 3,
-                         's s8 s8 t f | s8 s8 t8 t8 f f | f8 f8 f8 f8 s s | s8 s8 t f8 f8 b', final=False,
+                         's s8 s8 t f | s8 s8 t8 t8 f f | f8 f8 f8 f8 s s | s8 s8 t f8 f8 b',
                          note='Each bar is a fill. Steal them. Then write a fifth.'),
                   ]))
 
@@ -311,7 +311,7 @@ def pages(fmt):
                                 dict(hairpin='<', **{'from': (12, 0.3), 'to': (14, 3.6)}), dict(bar=15, text='f')],
                          note='Alternate hands, right first. Line 3 whispers. Line 4 grows.'),
                       ex('G2', 'Small Hours', 3,
-                         'h h h h | h h h h / -2 s s | c h h h / b s b s | h h h h / b s b8 b8 s | '
+                         'h h h h / -1 | h h h h / -2 s s | c h h h / b s b s | h h h h / b s b8 b8 s | '
                          'h h h h / b s b s | h h h h / b s b8 b8 s | h h h h / b s b s | s8 s8 s8 s8 t8 t8 f8 f8 | '
                          'c r r r / b s b s | r r r r / b s b8 b8 s | r r r r / b - s - | r r r r / b - s s | '
                          'c8 h8 h8*6 / b s b s | h8*8 / b s b8 b8 s | s8 s8 t8 t8 f8 f8 f8 f8 | c - -2 / b _ _2',
@@ -333,12 +333,12 @@ def pages(fmt):
                   items=[
                       ex('G3', 'Call and response', 3,
                          's s8 s8 s - | t t f - | ? | ? | h h h h / b s b s | h h h h / b s b8 b8 s | ? | ?',
-                         final=False, tempos=(60, 70, 80, 90),
+                         tempos=(60, 70, 80, 90),
                          note='The page asks, you answer. Same rhythm, new drums. Then new rhythm, same drums. '
                               'Then anything.'),
-                      ex('G4', 'Trading fours', 3, f'{CRASH_BEAT} | % | % | % | ? | ? | ? | ?', repeat=True,
+                      ex('G4', 'Trading fours', 3, f'{CRASH_BEAT} | h h h h / b s b s | % | % | ? | ? | ? | ?', repeat=True,
                          tempos=(60, 70, 80, 90), marks=[dict(bar=4, where='above', text='SOLO')],
-                         note='Four bars of time, four of solo, on a loop. One job: be back on 1.'),
+                         note='Four bars of time, four of solo. The dotted barlines mean loop it. One job: be back on 1.'),
                       ex('G5', 'Tom thunder', 3,
                          '>f8 f8 f8 f8 >f8 f8 f8 f8 / b b b b | >f8 f8 f8 f8 >f8 f8 f8 f8 / b b b b | '
                          '>f8 f8 >t8 t8 >f8 f8 >t8 t8 / b b b b | >f8 f8 f8 f8 >s s / b b b b',
@@ -346,7 +346,7 @@ def pages(fmt):
                          note='Both hands on the toms, bass drum on every beat. Gene Krupa, 1937, more or less.'),
                       ex('G6', 'Whisper and shout', 3, x4(BEAT), tempos=TEMPOS[1],
                          marks=[dict(bar=0, text='pp'), dict(bar=2, text='ff')],
-                         note='Two bars as quiet as the kit goes. Two as loud as you dare. Same tempo.'),
+                         note='<b>pp</b>: as quiet as the kit goes. <b>ff</b>: as loud as you dare. Same tempo.'),
                       html('<div class="cols">'
                            '<div class="box"><h3>Solo rules</h3><p>Pick one. Eight bars.</p><ol>'
                            '<li>Two drums only.</li><li>Quarter notes and rests only.</li>'
@@ -380,7 +380,7 @@ def pages(fmt):
                          when='late 1800s', sticks='R L R L | R L R R L | R L R L | R R L R L',
                          hist='No pedal yet. Theatre drummers hit bass drum and snare with sticks, at a sprint. '
                               'Here your right stick on the floor tom plays the bass drum’s part.',
-                         change='Hand the floor tom notes to your right foot. Right hand to the hi-hat. '
+                         change='Hand the floor tom notes to your right foot. Right hand to a cymbal. '
                                 'Welcome to 1909.'),
                       ex('X3', 'Second line', 3,
                          's s8 s8 s s8 s8 / b _ b _ | s s8 s8 s s8 s8 / b _ b b | '
@@ -475,10 +475,11 @@ def pages(fmt):
                          hist='Steve Reich’s <i>Clapping Music</i>: two people, one pattern, and one of them keeps '
                               'skipping a note ahead. His has twelve notes. This cousin has eight. Loop bar 1 on '
                               'your phone, then play bars 2, 3 and 4 against yourself.'),
-                      box('X15 &nbsp;Program yourself',
-                          '<p>The Roland TR-808 (1980) built beats from sixteen lit-up steps. This one is D22, '
+                      html('<div class="ex"><div class="exhead"><span class="id">X15</span>'
+                           '<span class="ttl">Program yourself</span><span class="when">1980</span></div>'
+                          '<p class="hist">The Roland TR-808 (1980) built beats from sixteen lit-up steps. This one is D22, '
                           'then bar 1 of D23. Blank grids on page 18. Draw a beat. Play what you drew.</p>'
-                          + grid(beat8)),
+                          + grid(beat8) + '</div>'),
                   ]))
 
     # ------------------------------------------------------------------ 16 timeline
@@ -506,7 +507,7 @@ def pages(fmt):
         ('1955', 'The Bo Diddley beat makes a clave rhythm famous in rock and roll.', 'X8'),
         ('1957', 'Remo’s Weather King: the first successful plastic drumhead.', ''),
         ('1959', '“Take Five” puts 5/4 on the radio.', 'X12'),
-        ('1969', 'Two short breaks get recorded, then sampled forever: Clyde Stubblefield’s on “Funky '
+        ('1969–70', 'Two short breaks get recorded, then sampled forever: Clyde Stubblefield’s on “Funky '
                  'Drummer”, Gregory Coleman’s on “Amen, Brother”.', 'D23'),
         ('1972', 'Steve Reich writes <i>Clapping Music</i>.', 'X14'),
         ('1973', 'Earl Young puts the bass drum on every beat of “The Love I Lost”. Disco.', 'D12'),
@@ -555,7 +556,7 @@ def pages(fmt):
     show = {i['id']: i for sec in song_pages() for i in sec['items'] if i.get('id') in ('S3', 'S4')}
     P.append(dict(tag='Encore', title='Two for the road.', pack=True, style='--gap:6mm',
                   app='36 more like these, with sound',
-                  intro='Two of the thirty-eight show-off pieces from the app. One for the dance floor, one for Detroit. '
+                  intro='Two show-off pieces from the app. One for the dance floor, one for Detroit. '
                         'Learn one. Play it for someone.',
                   items=[show['S3'], show['S4']]))
 
@@ -563,61 +564,59 @@ def pages(fmt):
     P.append(dict(full='photo', html=(
         '<img class="shot" src="../src/assets/viz.jpg" alt="">'
         '<div class="pad"><div class="caption">'
-        '<div class="kicker">The visualizer</div>'
-        '<p>Hit the bass drum.<br>Watch it breathe.</p></div></div>')))
+        '<div class="kicker">The visualiser</div>'
+        '<p>The bass drum breathes.<br>The snare bites.</p></div></div>')))
 
     # ------------------------------------------------------------------ 21 the companion app
     phones = ''.join(
         f'<figure><img src="../src/assets/phone-{name}.jpg" alt=""><figcaption><b>{title}</b> {line}</figcaption></figure>'
         for name, title, line in (('page', 'The page.', 'Press play. Hear the line at your tempo.'),
                                   ('kit', 'The kit.', 'Tap the drums. Their names light up.'),
-                                  ('book', 'The book.', 'Every line in here, and 38 more.')))
+                                  ('book', 'The book.', 'Every line in here, and 36 more.')))
     P.append(dict(tag='The app', title='The companion.', pack=True,
-                  intro='Everything in this book, with sound. Free. No account. Phone or laptop.',
+                  intro='This book, with sound. Free. No account. Phone or laptop.',
                   items=[html(
                       f'<div class="companion"><div class="code">{qr.svg(URL, 52 if short else 58)}'
                       f'<div class="url">{SITE}</div><div class="hint">Point a phone camera here</div></div>'
                       '<div class="does">'
                       '<p><b>Hear it.</b> Every line plays itself, at the tempo you pick.</p>'
-                      '<p><b>Play it.</b> A drum kit under your fingers. Or plug in a real electronic one.</p>'
-                      '<p><b>It listens.</b> Prop the phone by your kit. It tells you when you rush and when you drag, '
-                      'in plain words.</p>'
-                      '<p><b>It glows.</b> Turn on the visualizer and the kit turns into a living thing.</p>'
+                      '<p><b>Play it.</b> A kit under your fingers, or plug in an electronic one.</p>'
+                      '<p><b>It listens.</b> Prop the phone by your kit. It tells you when you rush or drag.</p>'
+                      '<p><b>It glows.</b> The visualiser turns every hit into light.</p>'
                       '</div></div>'),
                       html(f'<div class="phones">{phones}</div>')]))
 
     # ------------------------------------------------------------------ 22 colophon
     P.append(dict(tag='Small print', title='Who did what.',
-                  intro='Short version: a teacher, a learner, a machine, and a lot of hitting things.',
+                  intro='A teacher, a learner, centuries of drummers, and a lot of hitting things.',
                   items=[html(
-                      '<div class="colophon thanks"><p class="big">For Rahul.</p>'
-                      '<p>Drum teacher, and the reason these notes exist. Every page started as something he said '
-                      'at a lesson. <b>instagram.com/rahul.fl_</b></p></div>'), html(
+                      '<div class="colophon thanks"><p class="big">Take a bow, Rahul.</p>'
+                      '<p>Teacher. The reason these notes exist. Every page began at a lesson. '
+                      '<b>instagram.com/rahul.fl_</b></p></div>'), html(
                       '<div class="colophon">'
                       '<div class="cols">'
                       '<div><h3>Yours to copy</h3>'
-                      '<p class="loud">Print it. Change it. Hand it out. More copies are welcome.</p>'
-                      '<p>The words and music are <b>CC BY-SA 4.0</b>: share and adapt them, even for money, as long '
-                      'as you credit this book and share what you make the same way. The programs that build the '
-                      'book and run the app are <b>GPL-3.0</b>.</p>'
-                      f'<p>Source files, the print-ready PDF and every change: <b>{REPO}</b></p>'
+                      '<p class="loud">Print it. Change it. Hand it out. More copies welcome.</p>'
+                      '<p>Words and music: <b>CC BY-SA 4.0</b>. Share and adapt, even for money. Credit this book; '
+                      'share alike. Code: <b>GPL-3.0</b>.</p>'
+                      f'<p>Source, PDFs, every change: <b>{REPO}</b></p>'
                       '<h3>Made by</h3>'
-                      '<p><b>layogtima</b>, layogtima.com. First edition, 2026. Every exercise and piece is original.</p>'
+                      '<p><b>layogtima</b>, layogtima.com. First edition, 2026. Every exercise is original.</p>'
                       '<h3>Sounds in the app</h3>'
-                      '<p>The Wood kit is cut from the Versilian Community Sample Library (public domain, CC0). '
-                      'The drum machines come from the sample collections the Strudel live-coding project shares. '
-                      'Groundwork from nodewaves, by layogtima.</p>'
+                      '<p>Wood kit: Versilian Community Sample Library (public domain, CC0). '
+                      'Drum machines: the sample banks shared by the Strudel project.</p>'
                       '<h3>Type</h3>'
-                      '<p>Set in Avenir Next and Georgia. The typefaces belong to their makers and are not '
-                      'covered by this licence.</p></div>'
-                      '<div><h3>Made with AI. Checked by a human.</h3>'
-                      '<p>The code, the program that engraves the music, the layout, and the first draft of every '
-                      'exercise and sentence in this book and its app were generated by <b>Claude</b>, an AI model '
-                      'made by Anthropic, working to layogtima’s direction and corrections. Nearly all of the code '
-                      'is AI-written, and every change in the repository is co-signed by it.</p>'
-                      '<p>It is being audited by a human: layogtima is playing every line and reading every page, '
-                      'and fixes land in the repository.</p>'
-                      f'<p class="loud">Found a wrong note? Open an issue at {REPO}.</p></div>'
+                      '<p>Avenir Next and Georgia. Not covered by this licence.</p></div>'
+                      '<div><h3>Borrowed from</h3>'
+                      '<p>Swiss and Basel drum corps. Charles Ashworth. William F. Ludwig. Baby Dodds and the '
+                      'New Orleans second line. Jo Jones. Gene Krupa. Kenny Clarke. Earl Palmer. Bo Diddley. '
+                      'Joe Morello. Clyde Stubblefield. Gregory Coleman. Earl Young. Steve Reich.</p>'
+                      '<p>Afro-Cuban clave. Carnatic konnakol. Brazilian samba. Japanese taiko. Detroit soul. '
+                      'Disco.</p>'
+                      '<h3>Made with AI. Checked by a human.</h3>'
+                      '<p>AI wrote nearly all the code and the first draft of every line, to layogtima’s direction. '
+                      'layogtima plays every line, reads every page and signs off every fix.</p>'
+                      f'<p class="loud">Wrong note? Open an issue at {REPO}.</p></div>'
                       '</div></div>')]))
 
     # ------------------------------------------------------------------ 23 inside back
