@@ -13,7 +13,7 @@
     "book": "python3 ../src/export_app.py",
     "dev": "vite",
     "phone": "node scripts/cert.mjs && vite build && vite preview --host --port 5173",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/copy-book.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",

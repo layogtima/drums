@@ -572,7 +572,13 @@ function renderBook(): void {
       </section>`,
       )
       .join('')}
-    <p class="colophon">Every line is original. ${EXERCISES.length} of them. Start anywhere.</p>`;
+    <section class="paper">
+      <p class="tag">The book</p>
+      <h2>On paper.</h2>
+      <p class="intro">The same lines as a 24-page booklet, ready to print and staple. Print it, change it, hand it out. More copies are welcome.</p>
+      <p class="dl"><a href="./hit-things-on-time-A4.pdf" download>A4</a><a href="./hit-things-on-time-Letter.pdf" download>US Letter</a></p>
+    </section>
+    <p class="colophon">Every line is original. ${EXERCISES.length} of them. Start anywhere. <button id="about" class="link">Who did what</button></p>`;
   filterBook();
 }
 
@@ -1010,6 +1016,14 @@ function bind(): void {
     if (t.id === 'midi') void kit.connectMidi();
     if (t.id === 'viz' || t.id === 'vizclose') {
       setViz(t.id === 'viz');
+      return;
+    }
+    if (t.id === 'about') {
+      ($('aboutbox') as HTMLDialogElement).showModal();
+      return;
+    }
+    if (t.id === 'aboutclose') {
+      ($('aboutbox') as HTMLDialogElement).close();
       return;
     }
     if (t.classList.contains('full')) {

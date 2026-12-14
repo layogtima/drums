@@ -6,8 +6,8 @@ export default defineConfig({
   worker: {
     name: 'drums',
     compatibilityDate: '2026-12-01',
-    // No address of its own yet, so it deploys to the account's workers.dev address.
-    // For a custom one, add e.g. `domains: ['drums.example.com']`: the zone must be on
-    // the Cloudflare account that deploys.
+    // The public address, printed as a QR code in the booklet. Its zone must be on the
+    // Cloudflare account that deploys.
+    domains: ['drums.layogtima.com'],
   },
 });

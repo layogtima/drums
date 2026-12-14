@@ -88,6 +88,23 @@ try {
   await settle();
   await shot('02-book-drills');
   await page.locator('#parts [data-part="all"]').tap();
+  const pdfs = await page.evaluate(async () => Promise.all([...document.querySelectorAll('#book .paper .dl a')].map(async (a) => {
+    const r = await fetch(a.href);
+    const head = new Uint8Array(await r.arrayBuffer()).slice(0, 5);
+    return r.ok && String.fromCharCode(...head) === '%PDF-';
+  })));
+  check('offers the booklet as A4 and Letter PDFs', pdfs.length === 2 && pdfs.every(Boolean));
+  await page.locator('#about').scrollIntoViewIfNeeded();
+  await page.locator('#about').tap();
+  await settle();
+  check('the small print opens, credits and all', await page.evaluate(() => {
+    const d = document.getElementById('aboutbox');
+    return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /audited by a human/.test(d.textContent);
+  }));
+  await shot('01a-about');
+  await page.locator('#aboutclose').tap();
+  check('and closes', !(await page.evaluate(() => document.getElementById('aboutbox').open)));
+  await page.evaluate(() => scrollTo(0, 0));
 
   // ── a page ──────────────────────────────────────────────────────────────
   await page.locator('#book .row[data-id="D11"]').tap();
