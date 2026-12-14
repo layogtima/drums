@@ -59,12 +59,12 @@ Each piece of the kit is a small cell of light, borrowed from the visualizer: a 
 
 ## The visualizer
 
-Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a living cell in real depth, drawn on the graphics card: everything is round and soft, and nothing flashes.
+Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a living cell in real depth, drawn on the graphics card. It is round and soft, except where the sound is sharp: round for thump, sharp for crack. Nothing flashes.
 
 | Part | What it is | What moves it |
 |---|---|---|
 | The nucleus | A glass ball tiled with flowers, a second ball turning inside it | Bass drum: it swells and sends a soft ring out |
-| The membrane | A soft translucent skin round the nucleus, with rounded lobes and fine contour rings | Snare, and the sound itself: low notes swell its big lobes, high ones ripple its small ones |
+| The membrane | A soft translucent skin round the nucleus, with rounded lobes and fine contour rings | Snare: its lobes bloom and it shoots out 62 glassy spikes; crash: longer ones; hi-hat: a frost of fine needles. All of them melt back into the round as the note dies. The bass drum and toms never spike. The sound itself shapes it too: low notes swell its big lobes, high ones ripple its small ones |
 | The walls | Rings of soft beads, like the wall of a cell, round all of it | The three toms: a ripple crosses them |
 | The plankton | Soft discs and rings drifting outward | Hi-hat |
 | The tide | A slow wave of light moving outward through everything | Crash and ride |

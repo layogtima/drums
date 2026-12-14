@@ -3,7 +3,10 @@
 // In the middle floats a body of red jelly, tiled like a football with a flower in every
 // cell. Round it hangs a translucent membrane in soft lobes, round that a wall of rings
 // that just touch, and a bigger wall round that, and through all of it drift soft
-// bubbles. Nothing in it is sharp.
+// bubbles. It is round, mostly: soft things stay soft, and only sharp sounds are allowed
+// to be sharp. A snare or a crash grows spikes out of the membrane, sixty-two of them, a
+// hi-hat a frost of fine needles, and they melt back into the round as the note dies.
+// The bass drum and the toms never spike. Round for thump, sharp for crack.
 //
 // It breathes, slowly, and it has a heartbeat: lub-dub, at rest about once a second, and
 // in time with the metronome when that is running. Left alone that is all it does.
@@ -14,7 +17,7 @@
 // make the same shape.
 //
 //   the body       bass drum: it swells and squashes, and throws off a slow wide ripple
-//   the membrane   snare: its lobes bloom
+//   the membrane   snare: its lobes bloom, and it grows spikes; crash: long ones; hi-hat: needles
 //   the walls      the three toms, one ring set each: the rings widen and their beads run
 //   the bubbles    hi-hat: they puff up and drift outward
 //   the sky        crash and ride: a slow tide of light, and the crash draws the camera in
@@ -371,6 +374,9 @@ uniform float uMode[8];
 uniform float uWave[${WAVE}];
 uniform vec3 uAxis;
 uniform float uR0, uShiver, uClock;
+uniform vec3 uAx15[15];
+// x: how far the spikes reach, y: how wide they are at the root (radians); z, w: the same for needles
+uniform vec4 uThorn;
 
 float p6(float x) { float y = x * x; return y * y * y; }
 // twelve round lobes, one at each corner of the icosahedron; zero on average
@@ -396,6 +402,20 @@ float height(vec3 d) {
 }
 // soft limit: however hard it is pushed, it bulges and does not spike
 float radius(float h) { return uR0 * (1.0 + h / (1.0 + 0.8 * abs(h))); }
+// A cone round an axis, both ways along it: 1 on the axis, 0 at w radians away. Its tip is sharp.
+float cone(float c, float w) { return max(0.0, 1.0 - acos(min(abs(c), 1.0)) / w); }
+// The kiki part: spikes from every corner, face and edge of the icosahedron, longest from the
+// corners, and needles from the same sixty-two points. Zero when nothing sharp is playing.
+float thorns(vec3 d) {
+  if (uThorn.x + uThorn.z < 1e-4) return 0.0;
+  float s = 0.0;
+  for (int i = 0; i < 6; i++) { float c = dot(d, uAx6[i]); s += uThorn.x * cone(c, uThorn.y) + uThorn.z * cone(c, uThorn.w); }
+  for (int i = 0; i < 10; i++) { float c = dot(d, uAx10[i]); s += 0.75 * uThorn.x * cone(c, uThorn.y * 0.85) + uThorn.z * cone(c, uThorn.w); }
+  for (int i = 0; i < 15; i++) { float c = dot(d, uAx15[i]); s += 0.55 * uThorn.x * cone(c, uThorn.y * 0.7) + 0.8 * uThorn.z * cone(c, uThorn.w); }
+  return s;
+}
+// The surface: the soft shape, with the spikes standing straight out of it.
+float surface(vec3 d) { return radius(height(d)) * (1.0 + thorns(d)); }
 `;
 
 const MESH_VS = `#version 300 es
@@ -415,14 +435,15 @@ void main() {
   vec3 t2 = cross(d, t1);
   vec3 d1 = normalize(d + t1 * 0.03);
   vec3 d2 = normalize(d + t2 * 0.03);
-  vec3 p0 = d * radius(h);
-  vec3 n = normalize(cross(d1 * radius(height(d1)) - p0, d2 * radius(height(d2)) - p0));
+  float th = thorns(d);
+  vec3 p0 = d * radius(h) * (1.0 + th);
+  vec3 n = normalize(cross(d1 * surface(d1) - p0, d2 * surface(d2) - p0));
   if (dot(n, d) < 0.0) n = -n;
   vec3 P = uRot * p0;
   vDir = d;
   vN = uRot * n;
   vP = P;
-  vH = h - uMode[0];
+  vH = h - uMode[0] + th;
   gl_Position = uVP * vec4(P, 1.0);
 }`;
 
@@ -763,6 +784,7 @@ export class Deep implements Lights {
   private pointCount = 0;
   private ax6: number[];
   private ax10: number[];
+  private ax15: number[];
   private cal: [number, number, number, number];
   private hdr = true;
   // render targets, made again whenever the size changes
@@ -794,6 +816,10 @@ export class Deep implements Lights {
   private squash = new Spring();
   private bloom = new Spring();
   private swellLag = 0;
+  // the sharp part: spikes (snare, crash) and needles (hi-hat), and how wide the spikes are
+  private spike = 0;
+  private spikeW = 0.15;
+  private needle = 0;
   // the sound
   private outEar = new Bands();
   private micEar = new Bands();
@@ -863,6 +889,9 @@ export class Deep implements Lights {
     const a10 = halve(s.F);
     this.ax6 = a6.flat();
     this.ax10 = a10.flat();
+    const mids: V3[] = [];
+    for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) if (Math.abs(dot(s.V[i], s.V[j]) - 1 / Math.sqrt(5)) < 0.01) mids.push(norm(add(s.V[i], s.V[j])));
+    this.ax15 = halve(mids).flat();
     const sphere = icosphere(s, 5);
     const raw = (d: V3): [number, number] => [a6.reduce((t, a) => t + dot(d, a) ** 6, 0), a10.reduce((t, a) => t + dot(d, a) ** 12, 0)];
     let [m6, m10, top6, top10] = [0, 0, 0, 0];
@@ -1053,6 +1082,16 @@ export class Deep implements Lights {
     this.bloom.step(0.5 * avg(4, 8), dt, this.still);
     this.swellLag += (this.swell.x - this.swellLag) * ease(dt, 0.06);
 
+    // Spikes shoot out in a twentieth of a second, fast enough to read as a crack, slow
+    // enough that the light they catch does not flash, and melt back as the note dies.
+    const crash = sh[G.crash] * sh[G.crash];
+    const spikeTo = (this.voiceOf[G.snare] === 'rim' ? 0.22 : 0.5) * sh[G.snare] + 0.85 * crash;
+    const needleTo = 0.2 * sh[G.hat] * (this.hatOpen ? 1.3 : 1) + 0.1 * sh[G.ride] + 0.08 * avg(9, 11);
+    const crashShare = Math.min(1, (0.85 * crash) / Math.max(spikeTo, 1e-3));
+    this.spike += (spikeTo - this.spike) * (spikeTo > this.spike ? ease(dt, 0.05 + 0.05 * crashShare) : 1);
+    this.needle += (needleTo - this.needle) * (needleTo > this.needle ? ease(dt, 0.04) : 1);
+    this.spikeW = 0.15 + 0.05 * Math.min(1, crash / Math.max(spikeTo, 1e-3)) * Math.min(1, crash * 4);
+
     // Awake when played, and for a few seconds after. Asleep it barely turns.
     const played = clamp(this.energy, 0, 1);
     this.awake += (played - this.awake) * ease(dt, played > this.awake ? 0.6 : 2.5);
@@ -1218,8 +1257,10 @@ export class Deep implements Lights {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
 
-    // the membrane
+    // the membrane, and its spikes: the snare's, the crash's longer ones, the hi-hat's needles
     const inflate = Math.max(0, this.bloom.x);
+    const { spike, needle } = this;
+    const thorn = this.still ? [0, 0.15, 0, 0.09] : [spike, this.spikeW, needle, 0.09];
     const skin = new Float32Array(8);
     skin[0] = 0.6 * this.swellLag + 0.04 * this.breath(0.1) * (this.still ? 0.4 : 1);
     skin[2] = 0.14 * b[2];
@@ -1228,11 +1269,12 @@ export class Deep implements Lights {
     skin[5] = 0.06 + 0.26 * avg(6, 8) + 0.25 * inflate;
     skin[6] = 0.08;
     u = this.use('skin');
-    this.shapeUniforms(u, VP, body, skin, SKIN, 0.012 * Math.max(b[8], b[9], b[10], b[11]));
+    this.shapeUniforms(u, VP, body, skin, SKIN, 0.012 * Math.max(b[8], b[9], b[10], b[11]), thorn);
     gl.uniform3fv(u.uCam, eye);
     gl.uniform3fv(u.uCol, look.skin);
     gl.uniform3fv(u.uTip, look.skinTip);
-    gl.uniform1f(u.uGain, ((0.85 + 0.1 * this.awake) * (1 + 0.25 * this.lumSkin)) / (1 + 0.6 * inflate));
+    // spikes catch the light at their edges: they are kept no brighter than the round skin was
+    gl.uniform1f(u.uGain, ((0.85 + 0.1 * this.awake) * (1 + 0.25 * this.lumSkin)) / (1 + 0.6 * inflate) / (1 + 0.8 * spike + 0.6 * needle));
     gl.drawElements(gl.TRIANGLES, this.meshCount, gl.UNSIGNED_SHORT, 0);
 
     // the walls
@@ -1332,12 +1374,14 @@ export class Deep implements Lights {
   }
 
   /** The uniforms the cell and its membrane share: where they are, and how they are pushed. */
-  private shapeUniforms(u: Uniforms, VP: Float32Array, rot: M3, modes: Float32Array, r0: number, shiver: number): void {
+  private shapeUniforms(u: Uniforms, VP: Float32Array, rot: M3, modes: Float32Array, r0: number, shiver: number, thorn = [0, 0.15, 0, 0.09]): void {
     const gl = this.gl;
     gl.uniformMatrix4fv(u.uVP, false, VP);
     gl.uniformMatrix3fv(u.uRot, false, rot);
     gl.uniform3fv(u['uAx6[0]'], this.ax6);
     gl.uniform3fv(u['uAx10[0]'], this.ax10);
+    gl.uniform3fv(u['uAx15[0]'], this.ax15);
+    gl.uniform4fv(u.uThorn, thorn);
     gl.uniform4fv(u.uCal, this.cal);
     gl.uniform1fv(u['uMode[0]'], modes);
     gl.uniform1fv(u['uWave[0]'], this.wave);
