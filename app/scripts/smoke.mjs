@@ -340,7 +340,7 @@ try {
   check('book, page and kit sit side by side', boxes.book.w > 250 && boxes.sheet.x >= boxes.book.w - 1 && boxes.kit.x >= boxes.sheet.x + boxes.sheet.w - 1 && boxes.kit.w > 350, JSON.stringify(boxes));
   check('the metronome sits under the kit', boxes.dock.w > 350 && Math.abs(boxes.dock.x - boxes.kit.x) < 2 && boxes.dock.y > 400);
   check('the page is wider than a phone', boxes.sheet.w > 500, `${boxes.sheet.w}`);
-  check('only page and log left to switch between', (await wide.locator('#nav button:visible').count()) === 2);
+  check('only page and log left to switch between', (await wide.locator('#nav [data-go]:visible').count()) === 2);
   const floor = await wide.evaluate(() => window.__hit.kit.floor());
   check('the kit stands in its own column', !!floor && floor.x0 >= boxes.kit.x - 2 && floor.x1 <= 1440 + 2 && floor.y < boxes.dock.y, JSON.stringify(floor));
   await wide.screenshot({ path: `${SHOTS}/14-desk.png` });
@@ -365,8 +365,18 @@ try {
   check('the log opens in the middle', (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()));
   await wide.screenshot({ path: `${SHOTS}/16-desk-log.png` });
   await wide.locator('#nav [data-go="sheet"]').click();
+  if (await wide.locator('#nav .full').isVisible()) {
+    await wide.locator('#nav .full').click();
+    await wide.waitForTimeout(300);
+    const on = await wide.evaluate(() => !!document.fullscreenElement && document.querySelector('#nav .full').textContent === 'Fit');
+    await wide.locator('#nav .full').click();
+    await wide.waitForTimeout(300);
+    const off = await wide.evaluate(() => !document.fullscreenElement && document.querySelector('#nav .full').textContent === 'Full');
+    check('full screen goes in and comes out', on && off);
+  } else check('full screen goes in and comes out', false, 'no Full control on the desk');
   await wide.locator('#viz').click();
   await wide.waitForTimeout(400);
+  check('the visualizer has its own Full control', await wide.locator('#vizbar .full').isVisible());
   check('the visualizer fills the desk', await wide.evaluate(() => document.body.classList.contains('viz') && !document.getElementById('book').offsetParent && !!document.getElementById('dock').offsetParent));
   await wide.keyboard.press('KeyS');
   await wide.waitForTimeout(50);
@@ -389,7 +399,7 @@ try {
   await wide.screenshot({ path: `${SHOTS}/17-desk-large.png` });
   await wide.setViewportSize({ width: 1000, height: 800 });
   await wide.waitForTimeout(400);
-  check('a narrow window falls back to one view at a time', !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav button:visible').count()) === 4);
+  check('a narrow window falls back to one view at a time', !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav [data-go]:visible').count()) === 4);
   check('no errors on the desk', deskErrors.length === 0, deskErrors.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

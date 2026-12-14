@@ -472,6 +472,41 @@ function show(next: View): void {
  * The visualizer takes the whole screen. The kit is still there to be played, by keys,
  * MIDI, the demo or the microphone, and by touching the picture; it is just not drawn.
  */
+// ── full screen ───────────────────────────────────────────────────────────
+// Where the browser can (not iPhone Safari: there, Add to Home Screen does the same).
+
+type Webkit = { webkitFullscreenElement?: Element; webkitFullscreenEnabled?: boolean; webkitExitFullscreen?: () => void };
+type WebkitEl = { webkitRequestFullscreen?: () => void };
+
+function isFull(): boolean {
+  return !!(document.fullscreenElement ?? (document as unknown as Webkit).webkitFullscreenElement);
+}
+
+function toggleFull(): void {
+  const d = document as unknown as Webkit;
+  const el = document.documentElement;
+  if (isFull()) {
+    if (document.exitFullscreen) void document.exitFullscreen().catch(() => {});
+    else d.webkitExitFullscreen?.();
+  } else if (el.requestFullscreen) {
+    void el.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('This browser said no to full screen.'));
+  } else (el as unknown as WebkitEl).webkitRequestFullscreen?.();
+}
+
+function renderFull(): void {
+  const can = document.fullscreenEnabled || !!(document as unknown as Webkit).webkitFullscreenEnabled;
+  const on = isFull();
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) {
+    b.hidden = !can;
+    b.textContent = on ? 'Fit' : 'Full';
+    b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+  }
+}
+
+document.addEventListener('fullscreenchange', renderFull);
+document.addEventListener('webkitfullscreenchange', renderFull);
+renderFull();
+
 function setViz(on: boolean): void {
   if (on === viz) return;
   viz = on;
@@ -975,6 +1010,10 @@ function bind(): void {
     if (t.id === 'midi') void kit.connectMidi();
     if (t.id === 'viz' || t.id === 'vizclose') {
       setViz(t.id === 'viz');
+      return;
+    }
+    if (t.classList.contains('full')) {
+      toggleFull();
       return;
     }
     if (t.id === 'vizlook') {

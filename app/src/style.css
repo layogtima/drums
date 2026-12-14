@@ -1261,7 +1261,8 @@ body.viz #vizbar {
   transition: opacity 0.6s;
 }
 
-#vizlook {
+#vizlook,
+#vizbar .full {
   pointer-events: auto;
   height: 36px;
   font-size: 10px;
