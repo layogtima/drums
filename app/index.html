@@ -23,6 +23,13 @@
     <link rel="manifest" href="./site.webmanifest" />
   </head>
   <body data-view="book">
+    <!-- Watercolour edges: anything filtered through this gets the soft, uneven rim of a brush mark. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <filter id="wc" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
     <canvas id="stage" aria-label="Drum kit"></canvas>
     <canvas id="deep" aria-hidden="true"></canvas>
     <div id="safe"></div>
@@ -62,8 +69,18 @@
       <button class="full" aria-label="Full screen" hidden>Full</button>
     </nav>
 
-    <button id="foldbook" class="fold" hidden></button>
-    <button id="foldkit" class="fold" hidden></button>
+    <!-- On a desk: one quiet bar. Book on the left, the page in the middle, the kit on the right, each folds away. -->
+    <nav id="deskbar" aria-label="Desk" hidden>
+      <button data-side="book" aria-pressed="true">Book</button>
+      <span class="mid">
+        <button data-side="page" aria-pressed="true">Page</button>
+        <button data-side="log" aria-pressed="false">Log</button>
+      </span>
+      <span class="end">
+        <button class="full" aria-label="Full screen" hidden>Full</button>
+        <button data-side="kit" aria-pressed="true">Kit</button>
+      </span>
+    </nav>
 
     <div id="vizbar">
       <button id="vizclose" aria-label="Leave the visualiser">close</button>

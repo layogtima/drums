@@ -39,6 +39,7 @@ export interface Saved {
   neon: boolean;
   /** On a desk: whether the book (left) and the kit (right) columns are open. Both shut is focus mode. */
   bookOpen: boolean;
+  pageOpen: boolean;
   kitOpen: boolean;
 }
 
@@ -61,6 +62,7 @@ const DEFAULTS: Saved = {
   variants: {},
   neon: true,
   bookOpen: true,
+  pageOpen: true,
   kitOpen: true,
 };
 

@@ -24,6 +24,8 @@ const W = 1084;
 const H = 742;
 /** Never drawn larger than this many CSS pixels per painting pixel: past it, it blurs. */
 const MAX_SCALE = 1.25;
+/** Room under the painting for the floor line, in CSS pixels: it runs under the feet, not through them. */
+const FLOOR_GAP = 26;
 const TAU = Math.PI * 2;
 
 /** A region of the painting: a polygon (x, y, x, y…) or an ellipse (cx, cy, rx, ry, tilt). */
@@ -121,7 +123,7 @@ const PAINT: Record<string, Paint> = {
     mask: [
       ['+', { ell: [541, 496, 160, 160, 0] }],
       ['+', { poly: [440, 340, 505, 302, 600, 292, 705, 288, 712, 300, 712, 560, 640, 640, 560, 500] }],
-      // Its pedal moves and lights with it: cut apart, the head behind the beater would show a seam.
+      // The pedal's frame moves and lights with it; its beater and footboard are cut out on their own.
       ['+', { poly: [438, 742, 440, 650, 486, 602, 493, 505, 540, 494, 585, 498, 588, 610, 566, 700, 540, 742] }],
     ],
     pivot: [541, 496],
@@ -148,16 +150,40 @@ const PAINT: Record<string, Paint> = {
     label: [52, 270],
     cap: [60, 214],
   },
+  // The bass drum's beater and footboard, and the hi-hat's footboard: they move when a foot does.
+  kickBeater: {
+    mask: [['+', { ell: [515, 518, 19, 19, 0] }], ['+', { poly: [511, 530, 533, 530, 538, 566, 519, 566] }]],
+    pivot: [528, 566],
+    label: [0, 0],
+  },
+  kickPedal: {
+    mask: [['+', { poly: [518, 603, 540, 608, 546, 620, 541, 653, 531, 680, 503, 713, 498, 742, 440, 742, 441, 713, 450, 700, 470, 680, 480, 653, 497, 630, 514, 606] }]],
+    pivot: [470, 732],
+    label: [0, 0],
+  },
   hatPedal: {
-    mask: [['+', { poly: [100, 580, 128, 574, 152, 600, 212, 688, 214, 742, 150, 742, 106, 702] }]],
-    pivot: [160, 700],
+    mask: [['+', { poly: [120, 625, 150, 621, 161, 642, 194, 682, 218, 714, 218, 730, 170, 730, 143, 703, 123, 666, 119, 642] }]],
+    pivot: [196, 724],
     label: [160, 742],
     cap: [150, 655],
   },
 };
 
+/**
+ * What shows behind a part that moves: the hole it leaves is filled with the painting from
+ * a little way off (from: dx, dy), so a beater that swings away uncovers more drumhead, not
+ * a gap. Only ever seen for a moment, at the edges.
+ */
+const PATCH: { into: string; clip: Prim; from: [number, number]; replace?: boolean }[] = [
+  // Under the beater: replaced outright, so no faint outline of it is left on the head.
+  { into: 'kick', clip: { ell: [515, 518, 22, 22, 0] }, from: [0, -42], replace: true },
+  { into: 'kick', clip: { poly: [508, 528, 536, 528, 541, 569, 516, 569] }, from: [30, 0], replace: true },
+  { into: 'kick', clip: { poly: [512, 598, 552, 604, 548, 690, 470, 690, 490, 625] }, from: [0, -16] },
+  { into: 'base', clip: { poly: [114, 616, 156, 614, 224, 710, 224, 742, 164, 742, 114, 690] }, from: [0, -14] },
+];
+
 /** Claimed front to back: a nearer piece takes the pixels it shares with one behind it. */
-const CLAIM = ['hatPedal', 'hat', 'snare', 'floor', 'tom2', 'tom1', 'kick', 'crashL', 'ride'];
+const CLAIM = ['hatPedal', 'kickBeater', 'kickPedal', 'hat', 'snare', 'floor', 'tom2', 'tom1', 'kick', 'crashL', 'ride'];
 
 const VOICE_PIECE: Record<Voice, string> = {
   crashL: 'crashL',
@@ -205,6 +231,7 @@ const TINT: Record<string, RGB> = {
   floor: rgb(mix(mix(CORAL, PLUM, 0.45), WHITE, 0.25)),
   kick: rgb(CORAL),
   kickPedal: rgb(CORAL),
+  kickBeater: rgb(CORAL),
 };
 /** What names are at rest: white with a little of the plum in it. */
 const PALE: RGB = rgb(mix(PLUM, WHITE, 0.74));
@@ -313,6 +340,18 @@ function cut(img: HTMLImageElement): { base: HTMLCanvasElement; layers: Record<s
   bg.drawImage(img, 0, 0);
   bg.globalCompositeOperation = 'destination-out';
   bg.drawImage(taken, 0, 0);
+  for (const { into, clip, from, replace } of PATCH) {
+    const target = into === 'base' ? { x: 0, y: 0, img: base } : layers[into];
+    const g = target.img.getContext('2d') as CanvasRenderingContext2D;
+    g.save();
+    g.translate(-target.x, -target.y);
+    g.clip(pathOf(clip));
+    if (replace) g.clearRect(0, 0, W, H);
+    // Only into the hole: what is already there stays on top.
+    g.globalCompositeOperation = 'destination-over';
+    g.drawImage(img, -from[0], -from[1]);
+    g.restore();
+  }
   return { base, layers };
 }
 
@@ -348,6 +387,10 @@ export class Kit {
   private art: { base: HTMLCanvasElement; layers: Record<string, Layer> } | null = null;
   /** The painting has just arrived: one more frame is needed to show it. */
   private fresh = false;
+  /** Asked for less motion: no idle sway. */
+  still = false;
+  /** A small canvas for a cymbal's passing shine. */
+  private scratch: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
 
   constructor(private readonly audio: Audio) {
     this.pieces = DEFS.map((d, i) => ({
@@ -386,8 +429,8 @@ export class Kit {
 
   /** Fit the painting into a box, in CSS pixels. On a tall phone it stands at the bottom, near the metronome. */
   layout(x0: number, y0: number, x1: number, y1: number): void {
-    const s = Math.min((x1 - x0) / W, (y1 - y0) / H, MAX_SCALE);
-    const spare = y1 - y0 - H * s;
+    const s = Math.min((x1 - x0) / W, (y1 - y0 - FLOOR_GAP) / H, MAX_SCALE);
+    const spare = y1 - y0 - FLOOR_GAP - H * s;
     this.target = { s, ox: x0 + (x1 - x0 - W * s) / 2, oy: y0 + spare * 0.62 };
     if (!this.view) this.view = { ...this.target };
   }
@@ -397,7 +440,7 @@ export class Kit {
     const v = this.view;
     if (!v) return null;
     const pad = this.L.W * v.s * 0.04;
-    return { y: v.oy + (this.L.H - 6) * v.s, x0: v.ox - pad, x1: v.ox + this.L.W * v.s + pad };
+    return { y: v.oy + this.L.H * v.s + FLOOR_GAP * 0.55, x0: v.ox - pad, x1: v.ox + this.L.W * v.s + pad };
   }
 
   private screen(p: Piece): [number, number] {
@@ -434,6 +477,7 @@ export class Kit {
     const p = this.P[VOICE_PIECE[voice]];
     if (voice === 'kick') {
       this.P.kickPedal.hit = 1;
+      this.P.kickPedal.hitT = this.T;
       this.P.kickPedal.lum = Math.max(this.P.kickPedal.lum, vel * 0.7);
     }
     if (voice === 'hatO' && !this.hatHeld) p.flashOpen = 1;
@@ -680,8 +724,10 @@ export class Kit {
     ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.ox, dpr * v.oy);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // The bass drum's thump goes through the floor: the whole kit sits down a hair.
+    ctx.translate(0, 1.3 * this.press(this.P.kickPedal, 18));
     ctx.drawImage(this.art.base, 0, 0);
-    for (const p of this.pieces) if (!p.ghost) this.piece(p);
+    for (const p of this.pieces) if (!p.ghost && p.id !== 'kickPedal') this.piece(p);
     this.names();
     if (this.fine.matches) this.caps();
     ctx.restore();
@@ -706,26 +752,41 @@ export class Kit {
     return { tilt: env * 0.045 * Math.sin(a * freq), sq: 1 + env * 0.06 * Math.abs(Math.sin(a * freq * 1.3 + 0.8)) };
   }
 
+  /** A foot's stroke: quick down, back up. Ramps in over 30 ms, so the beater is seen to travel. */
+  private press(p: Piece, rate: number): number {
+    const a = this.T - p.hitT;
+    if (a < 0 || a > 1) return 0;
+    return Math.exp(-a * rate) * Math.min(1, a / 0.03);
+  }
+
+  /** The slow drift of a cymbal on its stand, even when nobody plays it. */
+  private idle(p: Piece, size: number): number {
+    return this.still ? 0 : size * Math.sin(this.T * 0.55 + p.phase) + size * 0.4 * Math.sin(this.T * 1.31 + p.phase * 2.3);
+  }
+
   /**
    * One piece: moved about its pivot, then lit. A drum swells a little and its head dips;
-   * the bass drum breathes out; a cymbal tips and settles; the hi-hat's top cymbal rises.
-   * Every motion only ever makes a piece bigger, so nothing behind it shows through.
+   * the bass drum breathes out and its beater swings; a cymbal tips and settles, and its
+   * neighbour answers; the hi-hat's top cymbal rises as the foot comes up. Every motion
+   * only ever makes a piece bigger, or uncovers a patch of painting, so no gap shows.
    */
   private piece(p: Piece): void {
     const layer = this.art?.layers[p.id];
-    if (!layer) return; // the bass drum pedal is part of the bass drum's layer
+    if (!layer) return;
     const { ctx } = this;
-    const paint = PAINT[p.id];
-    const [px, py] = paint.pivot;
+    const [px, py] = PAINT[p.id].pivot;
     const wake = this.wake(p);
+    const kickP = this.press(this.P.kickPedal, 16);
     let rot = 0;
     let sx = 1;
     let sy = 1;
     let lift = 0;
     let dip = 0;
+    let shine = 0;
     switch (p.kind) {
       case 'drum':
-        sx = sy = 1 + 0.024 * p.hit;
+        // The bass drum shakes the shells around it a little: the snare's wires most.
+        sx = sy = 1 + 0.024 * p.hit + (p.id === 'snare' ? 0.009 : 0.005) * kickP;
         dip = 2.2 * p.hit;
         break;
       case 'kick':
@@ -733,33 +794,26 @@ export class Kit {
         break;
       case 'cym': {
         const s = this.sway(p, 1.6, 7);
-        rot = s.tilt;
+        // One cymbal struck sets the other humming, a little.
+        const other = this.sway(this.P[p.id === 'ride' ? 'crashL' : 'ride'], 1.6, 7);
+        rot = s.tilt + 0.22 * other.tilt + this.idle(p, 0.004);
         sy = s.sq;
+        shine = p.amp * Math.exp(-(this.T - p.hitT) * 1.1);
         break;
       }
       case 'hat': {
         const s = this.sway(p, 3 + (1 - p.open) * 4, 9);
-        rot = s.tilt * 0.6;
+        rot = s.tilt * 0.6 + this.idle(p, 0.0025);
         lift = 11 * p.open;
+        shine = 0.6 * p.amp * Math.exp(-(this.T - p.hitT) * (2 + 5 * (1 - p.open)));
         break;
       }
+      case 'hatpedal':
+        // Toe down for the chick; toe up while the hi-hat is held open.
+        rot = -0.07 * this.press(p, 12) + 0.06 * this.P.hat.open;
+        break;
     }
-    // Lit from behind: a soft halo in the piece's colour while it rings.
-    if (wake > 0.01) {
-      const R = Math.max(layer.img.width, layer.img.height) * 0.62;
-      const cx = layer.x + layer.img.width / 2;
-      const cy = layer.y + layer.img.height / 2;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const halo = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R);
-      halo.addColorStop(0, glow(TINT[p.id], 0.16 * wake));
-      halo.addColorStop(1, glow(TINT[p.id], 0));
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
+    this.halo(p, layer, wake);
     if (lift > 0.3) {
       // The rod shows in the gap the top cymbal leaves.
       ctx.save();
@@ -776,16 +830,82 @@ export class Kit {
     ctx.rotate(rot);
     ctx.scale(sx, sy);
     ctx.translate(-px, -py);
-    ctx.drawImage(layer.img, layer.x, layer.y);
-    // Then its colour, laid over the paint while it rings.
-    const a = (p.kind === 'hatpedal' ? 0.25 : 0.42) * wake;
-    if (a > 0.004) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = a;
-      ctx.drawImage(layer.lit, layer.x, layer.y);
+    this.paint(layer, (p.kind === 'hatpedal' ? 0.25 : 0.42) * wake);
+    if (shine > 0.02) this.shine(layer, shine, this.T - p.hitT);
+    if (p.kind === 'kick') {
+      // Its pedal, inside its motion: the beater swings in to the head, the footboard goes down.
+      const kp = this.P.kickPedal;
+      const pw = 0.42 * Math.max(wake, this.wake(kp));
+      for (const [id, move] of [
+        ['kickPedal', (x: number, y: number) => (ctx.translate(x, y), ctx.rotate(0.05 * kickP), ctx.translate(-x, -y))],
+        ['kickBeater', (x: number, y: number) => (ctx.translate(x, y), ctx.scale(1 - 0.05 * kickP, 1 - 0.16 * kickP), ctx.translate(-x, -y))],
+      ] as const) {
+        const part = this.art?.layers[id];
+        if (!part) continue;
+        ctx.save();
+        move(...PAINT[id].pivot);
+        this.paint(part, pw);
+        ctx.restore();
+      }
     }
     ctx.restore();
     this.rings(p);
+  }
+
+  /** Lit from behind: a soft halo in the piece's colour while it rings. */
+  private halo(p: Piece, layer: Layer, wake: number): void {
+    if (wake <= 0.01) return;
+    const { ctx } = this;
+    const R = Math.max(layer.img.width, layer.img.height) * 0.62;
+    const cx = layer.x + layer.img.width / 2;
+    const cy = layer.y + layer.img.height / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R);
+    halo.addColorStop(0, glow(TINT[p.id], 0.16 * wake));
+    halo.addColorStop(1, glow(TINT[p.id], 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** A layer of the painting, then its colour laid over the paint while it rings. */
+  private paint(layer: Layer, lit: number): void {
+    const { ctx } = this;
+    ctx.drawImage(layer.img, layer.x, layer.y);
+    if (lit <= 0.004) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = lit;
+    ctx.drawImage(layer.lit, layer.x, layer.y);
+    ctx.restore();
+  }
+
+  /** Light running across a ringing cymbal, the way a stage light catches one as it moves. */
+  private shine(layer: Layer, amount: number, age: number): void {
+    const w = layer.img.width;
+    const h = layer.img.height;
+    if (!this.scratch || this.scratch[0].width < w || this.scratch[0].height < h) this.scratch = canvasOf(Math.max(w, 320), Math.max(h, 160));
+    const [c, g] = this.scratch;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, h);
+    g.drawImage(layer.img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    const x = w * (((age * 0.85) % 1.5) - 0.25);
+    const band = g.createLinearGradient(x - w * 0.16, 0, x + w * 0.16, h * 0.35);
+    band.addColorStop(0, 'rgba(255, 246, 214, 0)');
+    band.addColorStop(0.5, 'rgba(255, 246, 214, 1)');
+    band.addColorStop(1, 'rgba(255, 246, 214, 0)');
+    g.fillStyle = band;
+    g.fillRect(0, 0, w, h);
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.min(1, amount) * 0.38;
+    ctx.drawImage(c, 0, 0, w, h, layer.x, layer.y, w, h);
+    ctx.restore();
   }
 
   /** After a drum is hit, two soft rings spread across its head in its colour. */

@@ -4,7 +4,7 @@
 // visualizer is a fifth thing that takes the whole screen from any of them.
 
 import './style.css';
-import { Audio, LETTER_VOICE } from './audio';
+import { Audio, LETTER_VOICE, type Voice } from './audio';
 import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
 import { Kit, voiceColor } from './kit';
@@ -232,20 +232,25 @@ function onMic(o: Onset): void {
   const color = b === 'low' ? CORAL : b === 'mid' ? YELLOW : WHITE;
   const f = floor();
   const loudness = 0.35 + Math.min(1, o.peak * 2.5) * 0.65;
-  // The visualizer cannot tell a tom from a snare by ear, only low from middle from high.
-  if (viz) lights.hit(b === 'low' ? 'kick' : b === 'mid' ? 'snare' : 'hatC', loudness);
-  else room.ripple(f ? (f.x0 + f.x1) / 2 : innerWidth / 2, (f?.y ?? innerHeight * 0.68) - 60, color, loudness, T);
-  if (!session || !transport.playing) return;
-  if (o.time < transport.timeOf(0) + 0.3) session.countHits.push(o);
+  // The visualizer and the painted kit cannot tell a tom from a snare by ear, only low from middle from high.
+  const voice: Voice = b === 'low' ? 'kick' : b === 'mid' ? 'snare' : 'hatC';
   const lat = micLatency();
   // With the click on a speaker, the microphone hears it too. A sound that lands on a
   // click and is no louder than one is the click.
-  if (clickPeak > 0 && transport.opts.click) {
+  let isClick = false;
+  if (transport.playing && clickPeak > 0 && transport.opts.click) {
     const beat = transport.beatAt(o.time - lat);
     const grid = transport.opts.sub ? 2 : 1;
     const off = Math.abs(beat - Math.round(beat * grid) / grid) * transport.spb;
-    if (off < 0.025 && o.peak < clickPeak * 1.8) return;
+    isClick = off < 0.025 && o.peak < clickPeak * 1.8;
   }
+  if (viz) lights.hit(voice, loudness);
+  // Your real kit, heard: the painted one answers it. Not while the demo is playing it already.
+  else if (kit.visible && !isClick && !(transport.playing && transport.opts.demo)) kit.show(voice, loudness);
+  else room.ripple(f ? (f.x0 + f.x1) / 2 : innerWidth / 2, (f?.y ?? innerHeight * 0.68) - 60, color, loudness, T);
+  if (!session || !transport.playing) return;
+  if (o.time < transport.timeOf(0) + 0.3) session.countHits.push(o);
+  if (isClick) return;
   if (o.time - lat < transport.timeOf(0) - scorer.reach) return;
   onHit(o.time - lat);
 }
@@ -392,6 +397,8 @@ function frame(ms: number): void {
 
   if (ear.active) $('listen').style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
 
+  kit.still = calm.matches;
+  room.still = calm.matches;
   const kitMoving = kit.step(T, dt);
   const out = audio.scope();
   const mic = ear.active ? ear.scope() : null;
@@ -439,7 +446,7 @@ function layout(): void {
   if (wide) {
     // The kit has the right-hand column to itself, above the metronome (unless it is folded away).
     const r = $('kit').getBoundingClientRect();
-    if (r.width > 0) kit.layout(r.left + m, r.top + 58, r.right - m, bottom);
+    if (r.width > 0) kit.layout(r.left + m, r.top + 84, r.right - m, bottom);
   } else {
     const top = (parseFloat(cs.paddingTop) || 0) + 52;
     kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
@@ -460,14 +467,17 @@ function show(next: View): void {
   document.body.classList.toggle('wide', wide);
   const noBook = wide && !saved.bookOpen;
   const noKit = wide && !saved.kitOpen;
+  const noPage = wide && !saved.pageOpen;
   document.body.classList.toggle('nobook', noBook);
   document.body.classList.toggle('nokit', noKit);
+  document.body.classList.toggle('nopage', noPage);
+  deskGrid(noBook, noPage, noKit);
   kit.visible = !viz && (wide ? !noKit : next === 'kit');
   // With the kit folded away the keyboard still plays it, as in the visualiser.
   kit.keys = viz || noKit;
   if (!kit.visible) $('kit').removeAttribute('data-open');
   for (const b of document.querySelectorAll<HTMLElement>('#nav button')) b.setAttribute('aria-current', String(b.dataset.go === next));
-  renderFolds(noBook, noKit);
+  renderDeskbar();
   if (next === 'log') renderLog();
   if (next === 'book' || wide) renderBookProgress();
   layout();
@@ -478,28 +488,64 @@ function show(next: View): void {
  * The visualizer takes the whole screen. The kit is still there to be played, by keys,
  * MIDI, the demo or the microphone, and by touching the picture; it is just not drawn.
  */
-/** On a desk: fold the book or the kit column away, or bring it back. Both away is focus mode. */
-function setSides(book: boolean, kitOpen: boolean): void {
+/**
+ * On a desk: fold the book, the page or the kit away, or bring it back. Page alone is focus
+ * mode; kit alone is a practice pad. The page and the kit are never both away: hiding one
+ * when the other is already hidden brings the other back.
+ */
+function setSides(book: boolean, page: boolean, kitOpen: boolean, wasHiding?: 'page' | 'kit'): void {
+  if (!page && !kitOpen) {
+    if (wasHiding === 'page') kitOpen = true;
+    else page = true;
+  }
   saved.bookOpen = book;
+  saved.pageOpen = page;
   saved.kitOpen = kitOpen;
   show(view);
 }
 
-/**
- * The switches sit on the seams: the book's at the page's left edge, the kit's at its right.
- * A folded column leaves its switch at the edge of the screen, where it went.
- */
-function renderFolds(noBook: boolean, noKit: boolean): void {
-  const set = (id: string, folded: boolean, name: string, key: string, open: string, shut: string): void => {
-    const b = $(id);
-    b.hidden = !wide || viz;
-    b.textContent = folded ? shut : open;
-    b.setAttribute('aria-expanded', String(!folded));
-    b.setAttribute('aria-label', `${folded ? 'Show' : 'Hide'} the ${name}`);
-    b.title = `${folded ? 'Show' : 'Hide'} the ${name} (${key})`;
-  };
-  set('foldbook', noBook, 'book', '[', '‹', 'Book ›');
-  set('foldkit', noKit, 'kit', ']', '›', '‹ Kit');
+/** The desk's columns, from what is open. The metronome sits under the kit, or under the page when the kit is away. */
+function deskGrid(noBook: boolean, noPage: boolean, noKit: boolean): void {
+  const st = document.body.style;
+  if (!wide) {
+    st.gridTemplateColumns = st.gridTemplateRows = st.gridTemplateAreas = '';
+    return;
+  }
+  const cols: string[] = [];
+  const top: string[] = [];
+  const bottom: string[] = [];
+  if (!noBook) cols.push('clamp(300px, 24vw, 360px)'), top.push('book'), bottom.push('book');
+  if (!noPage) cols.push('minmax(0, 1fr)'), top.push('main'), bottom.push(noKit ? 'dock' : 'main');
+  if (!noKit) cols.push(noPage ? 'minmax(0, 1fr)' : 'minmax(380px, 34vw)'), top.push('kit'), bottom.push('dock');
+  st.gridTemplateColumns = cols.join(' ');
+  st.gridTemplateRows = 'auto minmax(0, 1fr) auto';
+  st.gridTemplateAreas = [cols.map(() => 'bar'), top, bottom].map((r) => `'${r.join(' ')}'`).join(' ');
+}
+
+/** The desk bar: each word is lit while its column is open. Book on the left, kit on the right, where they fold to. */
+function renderDeskbar(): void {
+  const bar = $('deskbar');
+  bar.hidden = !wide || viz;
+  const keys: Record<string, string> = { book: '[', kit: ']', page: '\\', log: '' };
+  for (const b of bar.querySelectorAll<HTMLElement>('[data-side]')) {
+    const side = b.dataset.side as 'book' | 'page' | 'kit' | 'log';
+    const on = side === 'log' ? saved.pageOpen && view === 'log' : side === 'page' ? saved.pageOpen && view !== 'log' : side === 'book' ? saved.bookOpen : saved.kitOpen;
+    b.setAttribute('aria-pressed', String(on));
+    const word = side === 'log' ? 'the log' : `the ${side}`;
+    b.title = side === 'log' ? (on ? 'Back to the page' : 'Show the log') : `${on ? 'Hide' : 'Show'} ${word}${keys[side] ? ` (${keys[side]})` : ''}`;
+  }
+}
+
+function deskSide(side: string): void {
+  const { bookOpen: b, pageOpen: p, kitOpen: k } = saved;
+  if (side === 'book') setSides(!b, p, k);
+  else if (side === 'kit') setSides(b, p, !k, 'kit');
+  else if (side === 'log') {
+    // The log takes the page's place; pressed again, the page comes back.
+    saved.pageOpen = true;
+    show(view === 'log' ? 'sheet' : 'log');
+  } else if (view === 'log') show('sheet');
+  else setSides(b, !p, k, 'page');
 }
 
 // ── full screen ───────────────────────────────────────────────────────────
@@ -575,7 +621,7 @@ function renderBook(): void {
     <header class="hero">
       <div class="cover" id="cover" aria-hidden="true">${cover
         .flat()
-        .map((c) => `<i style="background:${c}"></i>`)
+        .map((c) => `<i style="--c:${c}"></i>`)
         .join('')}</div>
       <p class="kicker">A drum kit practice room</p>
       <h1>Hit things.<br>On time.</h1>
@@ -588,9 +634,11 @@ function renderBook(): void {
     ${BOOK.sections
       .map(
         (sec) => `
-      <section class="sec" data-part="${sec.part}">
-        <p class="tag">${esc(sec.tag)}</p>
-        <h2>${sec.title}</h2>
+      <section class="sec${sec.part === 'show' ? ' quiet' : ''}" data-part="${sec.part}">
+        ${
+          // The show-off chapters are a set list, not lessons: a small label each, no big numbered heading.
+          sec.part === 'show' ? `<p class="tag">${sec.title}</p>` : `<p class="tag">${esc(sec.tag)}</p>\n        <h2>${sec.title}</h2>`
+        }
         <p class="intro">${sec.intro}</p>
         ${sec.items
           .map((it) =>
@@ -990,8 +1038,12 @@ function bind(): void {
   }
 
   // Blurred after a click, so Space and the kit's keys go to the music, not the switch.
-  $('foldbook').addEventListener('click', (e) => (setSides(!saved.bookOpen, saved.kitOpen), (e.currentTarget as HTMLElement).blur()));
-  $('foldkit').addEventListener('click', (e) => (setSides(saved.bookOpen, !saved.kitOpen), (e.currentTarget as HTMLElement).blur()));
+  $('deskbar').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-side]');
+    if (!b) return;
+    deskSide(b.dataset.side ?? '');
+    b.blur();
+  });
 
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
@@ -1098,12 +1150,12 @@ function bind(): void {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Escape' && viz) setViz(false);
-    else if (wide && !viz && e.code === 'BracketLeft') setSides(!saved.bookOpen, saved.kitOpen);
-    else if (wide && !viz && e.code === 'BracketRight') setSides(saved.bookOpen, !saved.kitOpen);
+    else if (wide && !viz && e.code === 'BracketLeft') deskSide('book');
+    else if (wide && !viz && e.code === 'BracketRight') deskSide('kit');
     else if (wide && !viz && e.code === 'Backslash') {
-      // Focus: fold both away; from there, bring both back.
-      const any = saved.bookOpen || saved.kitOpen;
-      setSides(!any, !any);
+      // Focus: just the page; from there, everything back.
+      const focus = saved.pageOpen && !saved.bookOpen && !saved.kitOpen;
+      setSides(focus, true, focus);
     }
     else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
