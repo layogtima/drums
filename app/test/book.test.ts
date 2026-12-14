@@ -5,8 +5,8 @@ import { isCleared, load, save, streak, type LogEntry, type Saved } from '../src
 
 describe('the book', () => {
   it('holds every exercise the booklet prints, and the show-off pieces', () => {
-    expect(EXERCISES.length).toBe(91);
-    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(91);
+    expect(EXERCISES.length).toBe(104);
+    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(104);
     expect(BOOK.sections.map((s) => s.part)).toContain('lab');
   });
 

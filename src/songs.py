@@ -8,6 +8,9 @@ cha-cha-cha ending) and written to sound bigger than it is to count.
 from content import ex
 
 END = 'c - -2 / b _ _2'      # one crash, bass drum under it, and let it ring
+HO = '-8 h8 -8 h8 -8 h8 -8 h8'   # the hi-hat only between the beats
+RO = '-8 r8 -8 r8 -8 r8 -8 r8'   # the same, on the ride
+DOWN = 'sb8 s8 sb8 s8 tb8 t8 fb8 f8'   # down the kit, bass drum still on every beat
 
 
 def pages():
@@ -276,5 +279,165 @@ def pages():
                     note='The ending that refuses to end. Hits, more hits, a roll round the whole kit, '
                          'four more hits, one last crash. Then bow.',
                     change='Hold the last crash until it is completely gone. Do not move before it is.'),
+             ]),
+        dict(tag='Show off 6', title='Dance floor.',
+             intro="Glitterball's relatives. The bass drum walks a straight line all night. "
+                   'Everything else dances round it.',
+             items=[
+                 ex('S26', 'Disco Nap', 3,
+                    f'{HO} / b b b b | {HO} / b b b b | '
+                    f'{HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | '
+                    'b b b b | b b b b | sb sb sb sb | >sb8 >sb8 >sb8 >sb8 >sb8 >sb8 >sb8 >sb8 | '
+                    f'c8 h8 -8 h8 -8 h8 -8 h8 / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | '
+                    f'{DOWN} | {END}',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, text='mf'), dict(bar=6, where='above', text='JUST THE FEET'), dict(bar=6, text='p'),
+                           dict(hairpin='<', **{'from': (8, 0.3), 'to': (9, 3.6)}), dict(bar=10, text='f')],
+                    note='The band drops out, the floor keeps moving, then everything comes back louder. '
+                         'Bars 7 and 8 are the nap. Stay awake for them.',
+                    change='Make the breakdown four bars. The comeback gets bigger.'),
+                 ex('S27', 'Roller Rink', 3,
+                    'h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b b b b | h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b b b b | '
+                    'h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | '
+                    'h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | '
+                    'h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | sb8 s8 s sb8 s8 s | '
+                    'c8 >r8 r8 >r8 r8 >r8 r8 >r8 / b sb b sb | r8 >r8 r8 >r8 r8 >r8 r8 >r8 / b sb b sb | '
+                    'r8 >r8 r8 >r8 r8 >r8 r8 >r8 / b sb b sb | r8 >r8 r8 >r8 r8 >r8 r8 >r8 / b sb b sb | '
+                    'h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | h8 >h8 h8 >h8 h8 >h8 h8 >h8 / b sb b sb | '
+                    f's8 s8 t8 t8 f8 f8 sb | {END}',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, where='above', text='LEAN ON THE &'), dict(bar=8, where='above', text='RIDE')],
+                    note='Every eighth on the hi-hat, but the ones between the beats lean harder. '
+                         'That lean is the whole groove. The feet do nothing clever.',
+                    change='Swap the lean: loud on the beat, soft on the &. Hear it go stiff.'),
+                 ex('S28', 'Last Bus Home', 3,
+                    f'{HO} / b b b b | {HO} / b b b b | {HO} / b kb b kb | {HO} / b kb b kb | '
+                    'h8*8 / b kb b kb | h8*8 / b kb b kb | h8*8 / b kb b kb | h8*8 / b kb b8 b8 kb | '
+                    f'{HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | sb8 s8 s8 s8 t8 t8 f8 f8 | '
+                    f'{HO} / b kb b kb | {HO} / b kb b kb | b b b b | b - -2',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, text='mp'), dict(bar=2, where='above', text='RIM CLICK'),
+                           dict(bar=8, text='f'), dict(bar=12, text='p'), dict(bar=15, where='above', text='GONE')],
+                    note='Late-night house. A rim click where the clap would be, a real snare only in the middle, '
+                         'and it fades out instead of crashing.',
+                    change='Leave the last bar out. Just stop. See if anyone notices.'),
+                 ex('S29', 'Glitter Again', 3,
+                    f'{HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | tb8 t8 tb8 t8 fb8 f8 fb8 f8 | '
+                    f'{HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | tb8 t8 tb8 t8 fb8 f8 fb8 f8 | '
+                    'c8 r8 r8*6 / b sb b sb | r8*8 / b sb b sb | r8*8 / b sb b sb | tb8 t8 tb8 t8 fb8 f8 fb8 f8 | '
+                    f'tb t8 t8 tb t8 t8 | fb f8 f8 fb f8 f8 | {DOWN} | {END}',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, where='above', text='THE SEQUEL'), dict(bar=12, where='above', text='TOMS'),
+                           dict(hairpin='<', **{'from': (12, 0.3), 'to': (14, 3.6)})],
+                    note='Glitterball, but every fourth bar the toms answer back. '
+                         'The bass drum stays on every beat through all of it, toms included.',
+                    change='Play Glitterball, then this, without stopping. That is a set.'),
+                 ex('S30', 'The Drop', 3,
+                    'b b b b | b b b b | b sb b sb | b sb b sb | '
+                    'sb8 s8 sb8 s8 sb8 s8 sb8 s8 | >sb8 >sb8 >sb8 >sb8 >sb8 >sb8 >sb8 >sb8 | - - - - | '
+                    f'c8 h8 -8 h8 -8 h8 -8 h8 / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | {DOWN} | {END}',
+                    when='full kit, 12 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, text='p'), dict(hairpin='<', **{'from': (2, 0.3), 'to': (5, 3.6)}),
+                           dict(bar=6, where='above', text='HOLD YOUR BREATH'), dict(bar=7, text='ff')],
+                    note='Six bars of getting louder, one bar of nothing, then everything at once. '
+                         'The silent bar is the hardest one in the book. Count it out loud.',
+                    change='Make the silent bar two bars. Watch who flinches.'),
+                 ex('S31', 'Saturday Ride', 3,
+                    'c8 r8 -8 r8 -8 r8 -8 r8 / b sb b sb | ' f'{RO} / b sb b sb | {RO} / b sb b sb | {RO} / b sb b8 b8 sb | '
+                    'c8 r8 -8 r8 -8 r8 -8 r8 / b sb b sb | ' f'{RO} / b sb b sb | {RO} / b sb b sb | {DOWN} | '
+                    'c8 r8 -8 r8 -8 r8 -8 r8 / b sb b sb | ' f'{RO} / b sb b sb | {RO} / b sb b sb | {RO} / b sb b8 b8 sb | '
+                    'c8 r8 -8 r8 -8 r8 -8 r8 / b sb b sb | ' f'{RO} / b sb b sb | >sb8 s8 s8 >sb8 s8 s8 >sb8 s8 | {END}',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, where='above', text='RIDE ON THE &'), dict(bar=0, text='f')],
+                    note='The ride between the beats, a crash every four bars. Bigger and shinier than the hi-hat, '
+                         'same steps underneath.',
+                    change='Hit the bell of the ride instead. Now it is a different club.'),
+             ]),
+        dict(tag='Show off 7', title='Soul.',
+             intro="Motor City's cousins. The snare plays every beat like a tambourine with a grudge. "
+                   'Even is everything.',
+             items=[
+                 ex('S32', 'Assembly Line', 3,
+                    's s s s | s s s s | '
+                    'h8*8 / sb sf sb sf | h8*8 / sb sf sb sf | h8*8 / sb sf sb sf | h8*8 / sb sf sb8 b8 sf | '
+                    'h8*8 / sb sf sb sf | s8 s8 s8 s8 f f | '
+                    'c r r r / sb sf sb sf | r r r r / sb sf sb sf | r r r r / sb sf sb sf | r r r r / sb sf sb8 b8 sf | '
+                    f'h8*8 / sb sf sb sf | h8*8 / sb sf sb sf | sf8 sf8 sf8 sf8 >sf >sf | {END}',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100),
+                    marks=[dict(bar=0, text='p'), dict(hairpin='<', **{'from': (0, 0.3), 'to': (1, 3.6)}),
+                           dict(bar=2, text='f'), dict(bar=2, where='above', text='+ FLOOR TOM ON 2 AND 4'),
+                           dict(bar=8, where='above', text='RIDE')],
+                    note='Snare on all four, and the floor tom joins it on 2 and 4 so the backbeat lands twice as wide. '
+                         'Every part arrives on time, every time. Hence the name.',
+                    change='Drop the floor tom for a bar, then bring it back. Feel the floor fall away.'),
+                 ex('S33', 'Early Shift', 3,
+                    'h8*8 / sb s8 b8 sb s8 b8 | h8*8 / sb s8 b8 sb s8 b8 | h8*8 / sb s8 b8 sb s8 b8 | '
+                    '>s8 s8 s8 >s8 s8 s8 >s8 s8 | '
+                    'c r r r / sb s8 b8 sb s8 b8 | r r r r / sb s8 b8 sb s8 b8 | r r r r / sb s8 b8 sb s8 b8 | '
+                    'r r r r / sb s8 b8 sb s8 s8 | '
+                    f'h8*8 / sb s8 b8 sb s8 b8 | h8*8 / sb s8 b8 sb s8 b8 | s8 s8 t8 t8 f8 f8 f8 f8 | {END}',
+                    when='full kit, 12 bars', tempos=(60, 70, 80, 90, 100),
+                    marks=[dict(bar=0, text='mf'), dict(bar=3, where='above', text='3 + 3 + 2'),
+                           dict(bar=4, where='above', text='RIDE')],
+                    note='Snare on every beat, and the bass drum sneaks in on the & of 2 and 4. '
+                         'Those little kicks are what makes people nod.',
+                    change='Move the sneaky kicks to the & of 1 and 3. Different nod.'),
+                 ex('S34', 'Stomp Box', 3,
+                    'b sf8 b8 b sf | b sf8 b8 b sf | '
+                    'h h h h / b sf8 b8 b sf | h h h h / b sf8 b8 b sf | h h h h / b sf8 b8 b sf | '
+                    'h h h h / b sf8 b8 b8 b8 sf | '
+                    'c h h h / b sf8 b8 b sf | h h h h / b sf8 b8 b sf | h h h h / b sf8 b8 b sf | '
+                    f'>sf - >sf - | sf8 sf8 sf8 sf8 f8 f8 f8 f8 | {END}',
+                    when='full kit, 12 bars', tempos=(60, 70, 80, 90, 100),
+                    marks=[dict(bar=0, text='f'), dict(bar=0, where='above', text='SNARE + FLOOR TOM'),
+                           dict(bar=9, where='above', text='STOP')],
+                    note='Snare and floor tom together on 2 and 4, as one fat hit. Quarter notes on the hi-hat, '
+                         'so the hands have room to land heavy.',
+                    change='Play it at 60. Heavier. Then heavier than that.'),
+                 ex('S35', 'Church Shoes', 3,
+                    '- h - h / b s b8 b8 s | - h - h / b s b8 b8 s | - h - h / b s b8 b8 s | - h - h / b s b8 b8 >s | '
+                    'h8*8 / b s b8 b8 s | h8*8 / b s b8 b8 s | h8*8 / b s b8 b8 s | s8 s8 t8 t8 f8 f8 >s | '
+                    'c8 r8 r8*6 / b s b8 b8 s | r8*8 / b s b8 b8 s | r8*8 / b s b8 b8 s | r8*8 / b s b8 b8 s8 s8 | '
+                    f'- h - h / b s b8 b8 s | - h - h / b s b8 b8 s | s8 s8 s8 s8 >sf >sf | {END}',
+                    when='full kit, 16 bars', tempos=(60, 70, 80, 90, 100),
+                    marks=[dict(bar=0, text='mf'), dict(bar=0, where='above', text='HI-HAT = TAMBOURINE'),
+                           dict(bar=8, text='f'), dict(bar=12, text='p')],
+                    note='The hi-hat plays only on 2 and 4, like a tambourine in the back row. '
+                         'Then the whole room stands up, then sits back down.',
+                    change='Clap on 2 and 4 instead of playing the hi-hat. Yes, with your hands full.'),
+                 ex('S36', 'Northern Floor', 3,
+                    '>sb >sb >sb >sb | sb8 s8 sb8 s8 sb8 s8 sb8 s8 | '
+                    'h8*8 / sb sb sb sb | h8*8 / sb sb sb sb | h8*8 / sb sb sb sb | h8*8 / sb sb sb8 s8 s8 s8 | '
+                    f'c8 r8 r8*6 / sb sb sb sb | r8*8 / sb sb sb sb | r8*8 / sb sb sb sb | {DOWN} | '
+                    f'>sb >sb >sb >sb | {END}',
+                    when='full kit, 12 bars', tempos=(60, 70, 80, 90, 100, 110),
+                    marks=[dict(bar=0, text='f'), dict(bar=2, where='above', text='EVERYTHING ON EVERY BEAT'),
+                           dict(bar=6, where='above', text='RIDE')],
+                    note='Bass drum and snare together on all four beats. Fast, flat out, built for '
+                         'dancing until the morning bus. Even is everything.',
+                    change='Push it up to 110. Keep every hit the same size at speed.'),
+                 ex('S37', 'Backbeat Choir', 3,
+                    'h h h h / b s b s | h h h h / b s b s | h c h c / b s b s | h c h c / b s b s | '
+                    'h8 h8 c h8 h8 c / b s b8 b8 s | h8 h8 c h8 h8 c / b s b8 b8 s | '
+                    f'>s >s >s8 >s8 >s8 >s8 | {END}',
+                    when='full kit, 8 bars', tempos=(60, 70, 80, 90, 100),
+                    marks=[dict(bar=0, text='mf'), dict(bar=2, text='f'), dict(bar=2, where='above', text='CRASH ON THE BACKBEAT')],
+                    note='The snare on 2 and 4 gets a crash on top of it, every time. '
+                         'Loud, happy, and over in eight bars.',
+                    change='Do it at a whisper. Crashes can be quiet. Ask a cymbal.'),
+                 ex('S38', 'Doors Close at Two', 3,
+                    'b b b b | b b b b | '
+                    f'{HO} / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | {DOWN} | '
+                    'c8 h8 h8*6 / b sb b sb | h8*8 / b sb b sb | '
+                    'c8 h8 h8*6 / sb s sb s | h8*8 / sb s8 b8 sb s | h8*8 / sb s8 b8 sb s | s8 s8 t8 t8 f f | '
+                    'c r r r / sb s sb s | r r r r / sb s8 b8 sb s | r r r r / sb s8 b8 sb s | s8 s8 s8 s8 t8 t8 f8 f8 | '
+                    f'c8 h8 -8 h8 -8 h8 -8 h8 / b sb b sb | {HO} / b sb b sb | {HO} / b sb b sb | {DOWN} | '
+                    f'c8 r8 r8*6 / b sb b sb | r8*8 / b sb b sb | >sb >sb >sb8 >sb8 >sb8 >sb8 | {END}',
+                    when='full kit, 24 bars', tempos=(60, 70, 80, 90, 100),
+                    marks=[dict(bar=0, where='above', text='DANCE FLOOR'), dict(bar=8, where='above', text='SOUL'),
+                           dict(bar=16, where='above', text='DANCE FLOOR AGAIN'), dict(bar=22, text='ff')],
+                    note='A whole night in 24 bars: the dance floor, a detour to Detroit, back to the floor, lights up. '
+                         'The fills are the doors. The tempo never moves.',
+                    change='Play it straight through twice. The second time, nobody is tired. Pretend.'),
              ]),
     ]
