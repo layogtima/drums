@@ -20,7 +20,8 @@
     "vizcheck": "node scripts/vizcheck.mjs",
     "verify": "pnpm build && pnpm test && pnpm smoke && pnpm vizcheck",
     "cf:check": "pnpm build && cf deploy ./dist --dry-run",
-    "cf:deploy": "pnpm verify && cf deploy ./dist"
+    "cf:deploy": "pnpm verify && cf deploy ./dist",
+    "bookshots": "node scripts/bookshots.mjs"
   },
   "devDependencies": {
     "cf": "1.0.0-rc.7",

@@ -136,6 +136,52 @@ table.log { border-collapse: collapse; width: 100%; }
 .blank svg { display: block; margin-top: 7mm; } .blank svg:first-child { margin-top: 1mm; }
 .smallprint { font-size: 7pt; color: var(--grey); line-height: 1.3; }
 
+/* ---------- the pointer to the app, in the bottom margin */
+.sheet > .app { position: absolute; bottom: calc(var(--bleed) + 5mm); font-size: 6.3pt; font-weight: 700;
+  letter-spacing: 0.2em; text-transform: uppercase; color: var(--plum); }
+.sheet.odd > .app { left: calc(var(--bleed) + 17mm); } .sheet.even > .app { left: calc(var(--bleed) + 13mm); }
+.sheet > .app i { font-style: normal; color: var(--coral); padding: 0 1mm; }
+
+/* ---------- the visualizer, full bleed */
+.full.photo { background: #120616; color: #fff; }
+.full.photo .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.full.photo .caption { position: absolute; left: 0; bottom: 0; }
+.full.photo .kicker { font-size: 8pt; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--yellow); }
+.full.photo .caption p { font-size: 34pt; font-weight: 800; line-height: 0.96; letter-spacing: -0.035em; margin: 3mm 0 0;
+  text-shadow: 0 0 6mm rgba(18, 6, 22, 0.8); }
+
+/* ---------- the companion */
+.companion { display: flex; gap: 10mm; align-items: flex-start; }
+.companion .code { flex: none; }
+.companion .code svg { display: block; margin: 0 0 0 -2mm; }
+.companion .url { font-size: 12pt; font-weight: 800; color: var(--purple); letter-spacing: -0.01em; margin-top: 1mm; }
+.companion .hint { font-size: 6.8pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--coral); margin-top: 1mm; }
+.companion .does { flex: 1; padding-top: 3mm; }
+.companion .does p { font-size: 10.5pt; line-height: 1.3; margin: 0 0 4.2mm; }
+.companion .does b { color: var(--purple); font-weight: 800; }
+.phones { display: flex; gap: 6mm; }
+.phones figure { flex: 1; margin: 0; min-width: 0; }
+.phones img { display: block; width: 100%; height: auto; border-radius: 4mm; }
+.phones figcaption { font-size: 8pt; line-height: 1.3; margin-top: 2.4mm; }
+.phones figcaption b { color: var(--purple); }
+
+/* ---------- colophon */
+.colophon { font-size: 8.4pt; }
+.colophon.thanks { max-width: 150mm; padding-top: 6mm; }
+.colophon.thanks .big { font-size: 60pt; line-height: 0.92; letter-spacing: -0.045em; margin: 0 0 5mm -0.6mm; color: var(--coral); }
+.colophon.thanks p { font-size: 12pt; line-height: 1.32; margin: 0; }
+.colophon .cols p { font-size: 8.8pt; }
+.colophon h3 { margin: 5mm 0 1.2mm; font-size: 7pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--coral); }
+.colophon .cols > div > h3:first-child { margin-top: 0; }
+.colophon p { margin: 0 0 1.6mm; }
+.colophon b { color: var(--purple); }
+.colophon .loud { font-size: 11pt; font-weight: 800; color: var(--purple); line-height: 1.2; letter-spacing: -0.01em; }
+
+/* ---------- back cover code */
+.back .qrback { position: absolute; right: 0; bottom: 0; text-align: right; }
+.back .qrback svg { display: block; margin-left: auto; }
+.back .qrback div { font-size: 6.8pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--coral); margin-top: 2mm; }
+
 .sheet[data-over] { outline: 2mm solid red; outline-offset: -2mm; }
 
 .group svg.music + svg.music { margin-top: 5mm; }

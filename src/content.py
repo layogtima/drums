@@ -4,9 +4,14 @@ Levels: 1 = playable today (quarter notes, quarter/half rests, snare / hi-hat / 
         2 = next step (three limbs together)
         3 = stretch (eighth notes, toms, cymbals, accents, dynamics, odd metres, improvising)
 """
+import qr
+
 TITLE = 'Hit things. On time. A drum kit practice book'
 TEMPOS = {1: (60, 70, 80, 90, 100), 2: (60, 70, 80, 90, 100), 3: (50, 60, 70, 80, 90)}
 PURPLE, PLUM, CORAL, YELLOW = '#421454', '#802C62', '#FF5B42', '#FFD749'
+SITE = 'drums.layogtima.com'
+URL = f'https://{SITE}'
+REPO = 'github.com/layogtima/drums'
 
 
 def ex(id, title, level, bars=None, **kw):
@@ -92,6 +97,7 @@ def pages(fmt):
 
     # ------------------------------------------------------------------ 3 how it works
     P.append(dict(tag='How it works', title='Read this once.', style='font-size:10pt',
+                  app='The app plays every line in this book',
                   intro='Then get on the stool.',
                   items=[
                       dict(kind='group', items=[
@@ -140,7 +146,7 @@ def pages(fmt):
 
     # ------------------------------------------------------------------ 4 warm-up 1
     rl = x4('R L R L')
-    P.append(dict(tag='Warm-up 1', title='Hands.',
+    P.append(dict(tag='Warm-up 1', title='Hands.', app='Hear this page',
                   intro='Snare or pad. Three stickings older than the drum kit itself. Every fill you will ever '
                         'play is made of them.',
                   items=[
@@ -188,7 +194,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 6 drills 1
-    P.append(dict(tag='Drills 1', title='Silence counts.',
+    P.append(dict(tag='Drills 1', title='Silence counts.', app='Hear this page',
                   intro='A rest is a note you play in the air. The count never stops and neither do your hands, '
                         'which is why the stickings skip.',
                   items=[
@@ -291,7 +297,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 11 go wild 1
-    P.append(dict(tag='Go wild 1', title='Start. Don’t stop.', pack=True, style='--gap:6mm',
+    P.append(dict(tag='Go wild 1', title='Start. Don’t stop.', app='Hear this page', pack=True, style='--gap:6mm',
                   intro='Two pieces. Learn four bars at a time, then play top to bottom, mistakes included. '
                         'Finishing is the skill.',
                   items=[
@@ -360,7 +366,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 13 lab 1
-    P.append(dict(tag='The lab 1', title='Somebody had to invent this.', stack=True,
+    P.append(dict(tag='The lab 1', title='Somebody had to invent this.', app='Hear this page', stack=True,
                   intro='The drum kit is about a hundred years old. Before that, every sound on it had its own '
                         'player. Five steps in how they all became your problem.',
                   items=[
@@ -543,17 +549,89 @@ def pages(fmt):
                       html('<p class="smallprint">Every exercise and piece in this book is original.</p>'),
                   ]))
 
-    # ------------------------------------------------------------------ 19 inside back
+    # ------------------------------------------------------------------ 19 two pieces from the app
+    # Tagged 'Encore' so the app's export skips it: these two already live in its Show off part.
+    from songs import pages as song_pages
+    show = {i['id']: i for sec in song_pages() for i in sec['items'] if i.get('id') in ('S3', 'S4')}
+    P.append(dict(tag='Encore', title='Two for the road.', pack=True, style='--gap:6mm',
+                  app='36 more like these, with sound',
+                  intro='Two of the thirty-eight show-off pieces from the app. One for the dance floor, one for Detroit. '
+                        'Learn one. Play it for someone.',
+                  items=[show['S3'], show['S4']]))
+
+    # ------------------------------------------------------------------ 20 the visualizer, full bleed
+    P.append(dict(full='photo', html=(
+        '<img class="shot" src="../src/assets/viz.jpg" alt="">'
+        '<div class="pad"><div class="caption">'
+        '<div class="kicker">The visualizer</div>'
+        '<p>Hit the bass drum.<br>Watch it breathe.</p></div></div>')))
+
+    # ------------------------------------------------------------------ 21 the companion app
+    phones = ''.join(
+        f'<figure><img src="../src/assets/phone-{name}.jpg" alt=""><figcaption><b>{title}</b> {line}</figcaption></figure>'
+        for name, title, line in (('page', 'The page.', 'Press play. Hear the line at your tempo.'),
+                                  ('kit', 'The kit.', 'Tap the drums. Their names light up.'),
+                                  ('book', 'The book.', 'Every line in here, and 38 more.')))
+    P.append(dict(tag='The app', title='The companion.', pack=True,
+                  intro='Everything in this book, with sound. Free. No account. Phone or laptop.',
+                  items=[html(
+                      f'<div class="companion"><div class="code">{qr.svg(URL, 52 if short else 58)}'
+                      f'<div class="url">{SITE}</div><div class="hint">Point a phone camera here</div></div>'
+                      '<div class="does">'
+                      '<p><b>Hear it.</b> Every line plays itself, at the tempo you pick.</p>'
+                      '<p><b>Play it.</b> A drum kit under your fingers. Or plug in a real electronic one.</p>'
+                      '<p><b>It listens.</b> Prop the phone by your kit. It tells you when you rush and when you drag, '
+                      'in plain words.</p>'
+                      '<p><b>It glows.</b> Turn on the visualizer and the kit turns into a living thing.</p>'
+                      '</div></div>'),
+                      html(f'<div class="phones">{phones}</div>')]))
+
+    # ------------------------------------------------------------------ 22 colophon
+    P.append(dict(tag='Small print', title='Who did what.',
+                  intro='Short version: a teacher, a learner, a machine, and a lot of hitting things.',
+                  items=[html(
+                      '<div class="colophon thanks"><p class="big">For Rahul.</p>'
+                      '<p>Drum teacher, and the reason these notes exist. Every page started as something he said '
+                      'at a lesson. <b>instagram.com/rahul.fl_</b></p></div>'), html(
+                      '<div class="colophon">'
+                      '<div class="cols">'
+                      '<div><h3>Yours to copy</h3>'
+                      '<p class="loud">Print it. Change it. Hand it out. More copies are welcome.</p>'
+                      '<p>The words and music are <b>CC BY-SA 4.0</b>: share and adapt them, even for money, as long '
+                      'as you credit this book and share what you make the same way. The programs that build the '
+                      'book and run the app are <b>GPL-3.0</b>.</p>'
+                      f'<p>Source files, the print-ready PDF and every change: <b>{REPO}</b></p>'
+                      '<h3>Made by</h3>'
+                      '<p><b>layogtima</b>, layogtima.com. First edition, 2026. Every exercise and piece is original.</p>'
+                      '<h3>Sounds in the app</h3>'
+                      '<p>The Wood kit is cut from the Versilian Community Sample Library (public domain, CC0). '
+                      'The drum machines come from the sample collections the Strudel live-coding project shares. '
+                      'Groundwork from nodewaves, by layogtima.</p>'
+                      '<h3>Type</h3>'
+                      '<p>Set in Avenir Next and Georgia. The typefaces belong to their makers and are not '
+                      'covered by this licence.</p></div>'
+                      '<div><h3>Made with AI. Checked by a human.</h3>'
+                      '<p>The code, the program that engraves the music, the layout, and the first draft of every '
+                      'exercise and sentence in this book and its app were generated by <b>Claude</b>, an AI model '
+                      'made by Anthropic, working to layogtima’s direction and corrections. Nearly all of the code '
+                      'is AI-written, and every change in the repository is co-signed by it.</p>'
+                      '<p>It is being audited by a human: layogtima is playing every line and reading every page, '
+                      'and fixes land in the repository.</p>'
+                      f'<p class="loud">Found a wrong note? Open an issue at {REPO}.</p></div>'
+                      '</div></div>')]))
+
+    # ------------------------------------------------------------------ 23 inside back
     P.append(dict(full='coral', html=(
         '<div class="pad"><div class="outro">'
         '<p>Now close<br>the book.</p>'
         '<p style="color:#fff;margin-top:7mm">Play something<br>that isn’t in it.</p>'
         '<p class="sm">You never needed permission. Have it anyway.</p></div></div>')))
 
-    # ------------------------------------------------------------------ 20 back cover
+    # ------------------------------------------------------------------ 24 back cover
     bar = [[PLUM, YELLOW, PLUM, YELLOW]]
     P.append(dict(full='purple back', html=(
         f'<div class="pad"><div class="top">{dots(bar, r=6, step=16)}</div>'
         '<div class="outro"><p class="big1">From<br>the top.</p>'
-        '<p class="sm">Hit things. On time.</p></div></div>')))
+        '<p class="sm">Hit things. On time.</p></div>'
+        f'<div class="qrback">{qr.svg(URL, 24)}<div>{SITE}</div></div></div>')))
     return P

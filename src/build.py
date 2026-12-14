@@ -103,8 +103,10 @@ def render_page(page, number, width):
             f'<div class="pn">{number}</div></header>')
     style = f' style="{page["style"]}"' if page.get('style') else ''
     pack = ' pack' if page.get('pack') else ''
+    # A quiet line in the bottom margin pointing at the companion app.
+    app = (f'<div class="app">{page["app"]} <i>·</i> {content.SITE}</div>' if page.get('app') else '')
     return (f'<section class="sheet {side}" data-page="{number}"{style}>'
-            f'{head}<div class="body{pack}">{body}</div></section>')
+            f'{head}<div class="body{pack}">{body}</div>{app}</section>')
 
 
 CHECK_JS = """<script>
@@ -154,6 +156,14 @@ def build(fmt):
     subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--no-pdf-header-footer',
                     f'--print-to-pdf={pdf}', hp.as_uri()], capture_output=True, text=True, timeout=180)
     print(f'[{fmt}] wrote {pdf.relative_to(ROOT)}')
+    # The finished PDF must have exactly the pages planned: a stray break would wreck the stapling.
+    info = subprocess.run(['pdfinfo', str(pdf)], capture_output=True, text=True).stdout
+    got = re.search(r'Pages:\s+(\d+)', info)
+    if got and int(got.group(1)) != len(pages):
+        print(f'[{fmt}] PAGE COUNT: planned {len(pages)}, the PDF has {got.group(1)}')
+        return False
+    if not got:
+        print(f'[{fmt}] pdfinfo not found: page count not checked')
     return not over
 
 
