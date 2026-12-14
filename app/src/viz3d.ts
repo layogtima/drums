@@ -3,10 +3,12 @@
 // In the middle floats a body of red jelly, tiled like a football with a flower in every
 // cell. Round it hangs a translucent membrane in soft lobes, round that a wall of rings
 // that just touch, and a bigger wall round that, and through all of it drift soft
-// bubbles. It is round, mostly: soft things stay soft, and only sharp sounds are allowed
-// to be sharp. A snare or a crash grows spikes out of the membrane, sixty-two of them, a
-// hi-hat a frost of fine needles, and they melt back into the round as the note dies.
-// The bass drum and the toms never spike. Round for thump, sharp for crack.
+// bubbles. Its heart is round; everything sharp is allowed to be very sharp. Even at rest
+// a small crown of thorns breathes on the membrane. A snare shoots sixty-two glass spikes
+// out of it and snaps the whole crown round a notch, a crash throws lances out towards the
+// walls and holds them while it rings, the toms raise shorter spikes, a hi-hat a frost of needles and turns the drifting
+// dots into four-pointed stars. All of it melts back as the note dies. Only the bass drum
+// stays round: a swell, a ring. Round for thump, sharp for crack.
 //
 // It breathes, slowly, and it has a heartbeat: lub-dub, at rest about once a second, and
 // in time with the metronome when that is running. Left alone that is all it does.
@@ -365,6 +367,9 @@ void main() {
   o = vec4(col, 1.0);
 }`;
 
+/** The needles grow from the spikes' sixty-two points turned a little, so they fall in between. */
+const NEEDLE_TURN = mulM(turn([0, 1, 0], 0.31), turn([1, 0, 0], 0.2));
+
 /** How the cell and its membrane are shaped: a sphere pushed out in soft lobes. */
 const SHAPE_GLSL = `
 uniform vec3 uAx6[6];
@@ -377,6 +382,9 @@ uniform float uR0, uShiver, uClock;
 uniform vec3 uAx15[15];
 // x: how far the spikes reach, y: how wide they are at the root (radians); z, w: the same for needles
 uniform vec4 uThorn;
+// how far a spike may reach before it would come near the camera: they slow as they near it
+uniform float uThornMax;
+const mat3 NEEDLE_TURN = mat3(${NEEDLE_TURN.map((n) => n.toFixed(6)).join(', ')});
 
 float p6(float x) { float y = x * x; return y * y * y; }
 // twelve round lobes, one at each corner of the icosahedron; zero on average
@@ -404,15 +412,36 @@ float height(vec3 d) {
 float radius(float h) { return uR0 * (1.0 + h / (1.0 + 0.8 * abs(h))); }
 // A cone round an axis, both ways along it: 1 on the axis, 0 at w radians away. Its tip is sharp.
 float cone(float c, float w) { return max(0.0, 1.0 - acos(min(abs(c), 1.0)) / w); }
+// A shard: the same, but three-bladed, like a crystal, so it is sharp from every side.
+float shard(vec3 d, vec3 a, float w) {
+  float c = dot(d, a);
+  float ang = acos(min(abs(c), 1.0));
+  if (ang >= w) return 0.0;
+  vec3 t = normalize(cross(a, abs(a.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 q = d - a * c;
+  float phi = atan(dot(q, cross(a, t)), dot(q, t)) * sign(c);
+  float blade = 0.42 + 0.58 * pow(abs(cos(1.5 * phi)), 2.0);
+  return max(0.0, 1.0 - ang / (w * blade));
+}
 // The kiki part: spikes from every corner, face and edge of the icosahedron, longest from the
 // corners, and needles from the same sixty-two points. Zero when nothing sharp is playing.
 float thorns(vec3 d) {
   if (uThorn.x + uThorn.z < 1e-4) return 0.0;
   float s = 0.0;
-  for (int i = 0; i < 6; i++) { float c = dot(d, uAx6[i]); s += uThorn.x * cone(c, uThorn.y) + uThorn.z * cone(c, uThorn.w); }
-  for (int i = 0; i < 10; i++) { float c = dot(d, uAx10[i]); s += 0.75 * uThorn.x * cone(c, uThorn.y * 0.85) + uThorn.z * cone(c, uThorn.w); }
-  for (int i = 0; i < 15; i++) { float c = dot(d, uAx15[i]); s += 0.55 * uThorn.x * cone(c, uThorn.y * 0.7) + 0.8 * uThorn.z * cone(c, uThorn.w); }
-  return s;
+  vec3 e = NEEDLE_TURN * d;
+  if (uThorn.x > 1e-4) {
+    for (int i = 0; i < 6; i++) s += uThorn.x * shard(d, uAx6[i], uThorn.y);
+    for (int i = 0; i < 10; i++) s += 0.75 * uThorn.x * shard(d, uAx10[i], uThorn.y * 0.85);
+    for (int i = 0; i < 15; i++) s += 0.55 * uThorn.x * shard(d, uAx15[i], uThorn.y * 0.7);
+  }
+  if (uThorn.z > 1e-4) {
+    for (int i = 0; i < 6; i++) s += uThorn.z * cone(dot(e, uAx6[i]), uThorn.w);
+    for (int i = 0; i < 10; i++) s += 0.8 * uThorn.z * cone(dot(e, uAx10[i]), uThorn.w);
+  }
+  // a soft ceiling: untouched until a tip nears the camera, then held short of it, still sharp
+  float m = max(uThornMax, 0.05);
+  float r = s / m;
+  return s / sqrt(sqrt(1.0 + r * r * r * r));
 }
 // The surface: the soft shape, with the spikes standing straight out of it.
 float surface(vec3 d) { return radius(height(d)) * (1.0 + thorns(d)); }
@@ -428,6 +457,7 @@ out vec3 vDir;
 out vec3 vN;
 out vec3 vP;
 out float vH;
+out float vTh;
 void main() {
   vec3 d = normalize(aDir);
   float h = height(d);
@@ -444,6 +474,7 @@ void main() {
   vN = uRot * n;
   vP = P;
   vH = h - uMode[0] + th;
+  vTh = th;
   gl_Position = uVP * vec4(P, 1.0);
 }`;
 
@@ -526,9 +557,10 @@ in vec3 vDir;
 in vec3 vN;
 in vec3 vP;
 in float vH;
+in float vTh;
 out vec4 o;
 uniform vec3 uCam, uCol, uTip;
-uniform float uGain;
+uniform float uGain, uShardGain;
 void main() {
   vec3 N = normalize(vN);
   vec3 rd = normalize(vP - uCam);
@@ -539,7 +571,14 @@ void main() {
   float ring = (1.0 - smoothstep(0.0, 1.4, cl)) * smoothstep(0.01, 0.05, vH);
   vec3 c = mix(uCol, uTip, smoothstep(0.02, 0.25, vH));
   float i = rim * 0.6 + ring * (0.25 + 0.55 * rim) + 0.025;
-  o = vec4(c * i * uGain, 1.0);
+  // On a shard the soft rings give way to glass: hard bright edges, a lit face, a white-hot tip.
+  float on = smoothstep(0.03, 0.12, vTh);
+  float edge = pow(1.0 - facing, 5.0);
+  float tip = smoothstep(0.35, 1.4, vTh);
+  // dark glass: what you see of a shard is its edges and its tip, not its face
+  float glass = 0.025 + 0.1 * facing * facing + 1.4 * edge;
+  vec3 shardCol = mix(uTip, vec3(1.0), 0.5 * tip) * (glass + 0.5 * tip) * uShardGain;
+  o = vec4(mix(c * i, shardCol, on) * uGain, 1.0);
 }`;
 
 /** A ring of the walls, drawn as a ribbon facing the camera: wider when near, soft at the edges. */
@@ -616,6 +655,7 @@ uniform vec3 uCol[5];
 uniform float uPerPx, uPuff, uLight, uTime, uDrift;
 out vec3 vCol;
 out float vKind;
+out float vSeed;
 void main() {
   // each bubble drifts slowly outward and comes round again
   float r = length(aPos);
@@ -626,13 +666,23 @@ void main() {
   gl_PointSize = clamp(0.09 * aMeta.w * (1.0 + 0.6 * uPuff) / (max(c.w, 0.05) * uPerPx), 2.0, 40.0);
   vCol = uCol[int(aMeta.y + 0.5)] * uLight * glint * clamp(4.5 / (c.w + 1.0), 0.25, 1.3) * smoothstep(0.2, 1.2, c.w);
   vKind = aMeta.x;
+  vSeed = aMeta.z;
 }`;
 
 const POINT_FS = `#version 300 es
 precision highp float;
 in vec3 vCol;
 in float vKind;
+in float vSeed;
+uniform float uSharp;
 out vec4 o;
+// A four-pointed star: two thin diamonds crossed, sharp at every tip.
+float star(vec2 p) {
+  vec2 a = abs(p);
+  float v = max(0.0, 1.0 - a.x / max(0.16 * (1.0 - a.y), 1e-3));
+  float h = max(0.0, 1.0 - a.y / max(0.16 * (1.0 - a.x), 1e-3));
+  return clamp(max(v, h) * 1.2, 0.0, 1.0) * step(a.y, 1.0) * step(a.x, 1.0);
+}
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r = length(p);
@@ -652,7 +702,14 @@ void main() {
     // a small round dot
     i = exp(-r * r * 6.0);
   }
-  o = vec4(vCol * i * smoothstep(1.0, 0.85, r), 1.0);
+  i *= smoothstep(1.0, 0.85, r);
+  // the small dots are always stars; the rest turn into stars when something sharp plays
+  float turnTo = vKind > 2.5 ? 1.0 : smoothstep(vSeed * 0.7, vSeed * 0.7 + 0.3, uSharp);
+  float twinkle = 0.8 + 0.2 * sin(vSeed * 60.0);
+  vec2 q = mat2(0.7071, 0.7071, -0.7071, 0.7071) * p;
+  float s = mix(star(p), star(q), step(0.5, fract(vSeed * 7.0)));
+  i = mix(i, s * twinkle * 1.1, turnTo);
+  o = vec4(vCol * i, 1.0);
 }`;
 
 /**
@@ -818,8 +875,17 @@ export class Deep implements Lights {
   private swellLag = 0;
   // the sharp part: spikes (snare, crash) and needles (hi-hat), and how wide the spikes are
   private spike = 0;
-  private spikeW = 0.15;
+  private spikeW = 0.12;
   private needle = 0;
+  // how much of the spikes' light has been let in yet: it follows them, a little behind
+  private spikeLit = 0;
+  private needleLit = 0;
+  // the crown snaps round a notch on each sharp hit
+  private twist = 0;
+  private twistTo = 0;
+  private sharp = 0;
+  // how puffed up the drifting dots are: quick to swell, never in a single frame
+  private puff = 0;
   // the sound
   private outEar = new Bands();
   private micEar = new Bands();
@@ -980,7 +1046,9 @@ export class Deep implements Lights {
       this.squash.v -= 1.4 * v;
       this.ripple(v * 0.35, 'ripple');
     } else if (g === G.snare) {
-      this.bloom.v += (voice === 'rim' ? 1.6 : 3.4) * v;
+      this.bloom.v += (voice === 'rim' ? 0.6 : 1.2) * v;
+      // a smaller, slower snap while long spikes are out, so they never sweep the screen
+      if (!this.still) this.twistTo += ((voice === 'rim' ? 0.06 : 0.16) * v) / (1 + 3 * this.note[G.crash]);
     } else if (g >= G.tom1 && g <= G.floor) {
       this.swell.v += 0.5 * v;
     } else if (g === G.crash) {
@@ -1084,13 +1152,26 @@ export class Deep implements Lights {
 
     // Spikes shoot out in a twentieth of a second, fast enough to read as a crack, slow
     // enough that the light they catch does not flash, and melt back as the note dies.
-    const crash = sh[G.crash] * sh[G.crash];
-    const spikeTo = (this.voiceOf[G.snare] === 'rim' ? 0.22 : 0.5) * sh[G.snare] + 0.85 * crash;
-    const needleTo = 0.2 * sh[G.hat] * (this.hatOpen ? 1.3 : 1) + 0.1 * sh[G.ride] + 0.08 * avg(9, 11);
-    const crashShare = Math.min(1, (0.85 * crash) / Math.max(spikeTo, 1e-3));
-    this.spike += (spikeTo - this.spike) * (spikeTo > this.spike ? ease(dt, 0.05 + 0.05 * crashShare) : 1);
-    this.needle += (needleTo - this.needle) * (needleTo > this.needle ? ease(dt, 0.04) : 1);
-    this.spikeW = 0.15 + 0.05 * Math.min(1, crash / Math.max(spikeTo, 1e-3)) * Math.min(1, crash * 4);
+    // a crash rings for seconds: its lances stay out while it rings and draw back slowly
+    const crash = sh[G.crash];
+    const toms = Math.max(sh[G.tom1], sh[G.tom2], sh[G.floor]);
+    const crown = this.still ? 0 : 0.16 + 0.04 * this.breath(0.15);
+    const spikeTo = crown + (this.voiceOf[G.snare] === 'rim' ? 0.7 : 2) * sh[G.snare] + 1.5 * crash + 0.8 * toms;
+    const needleTo = 0.9 * sh[G.hat] * (this.hatOpen ? 1.4 : 1) + 0.35 * sh[G.ride] + 0.2 * avg(9, 11);
+    const crashShare = Math.min(1, (1.5 * crash) / Math.max(spikeTo, 1e-3));
+    // Spikes shoot out in a few hundredths of a second; their light follows a little behind,
+    // so the shape cracks out at once and the brightness never jumps.
+    this.spike += (spikeTo - this.spike) * ease(dt, spikeTo > this.spike ? 0.025 + 0.035 * crashShare : 0.06);
+    this.needle += (needleTo - this.needle) * ease(dt, needleTo > this.needle ? 0.025 : 0.05);
+    this.spikeLit += (this.spike - this.spikeLit) * ease(dt, this.spike > this.spikeLit ? 0.1 + 0.25 * crashShare : 0.4);
+    this.needleLit += (this.needle - this.needleLit) * ease(dt, this.needle > this.needleLit ? 0.08 : 0.3);
+    this.spikeW = 0.13 + 0.04 * crashShare;
+    this.twist += (this.twistTo - this.twist) * ease(dt, 0.035 + 0.05 * Math.min(1, this.spike / 1.5));
+    // the drifting dots turn to stars when something sharp is played
+    const sharpTo = clamp(1.3 * sh[G.hat] + 0.8 * sh[G.snare] + 1.5 * crash + 0.5 * sh[G.ride], 0, 1);
+    this.sharp += (sharpTo - this.sharp) * ease(dt, sharpTo > this.sharp ? 0.08 : 0.3);
+    const puffTo = Math.max(sh[G.hat], 0.6 * avg(9, 11), 0.6 * this.sharp);
+    this.puff += (puffTo - this.puff) * ease(dt, puffTo > this.puff ? 0.07 : 0.2);
 
     // Awake when played, and for a few seconds after. Asleep it barely turns.
     const played = clamp(this.energy, 0, 1);
@@ -1260,7 +1341,8 @@ export class Deep implements Lights {
     // the membrane, and its spikes: the snare's, the crash's longer ones, the hi-hat's needles
     const inflate = Math.max(0, this.bloom.x);
     const { spike, needle } = this;
-    const thorn = this.still ? [0, 0.15, 0, 0.09] : [spike, this.spikeW, needle, 0.09];
+    const thorn = [spike, this.spikeW, needle, 0.075];
+    const crownRot = mulM(body, turn([0, 1, 0], this.twist));
     const skin = new Float32Array(8);
     skin[0] = 0.6 * this.swellLag + 0.04 * this.breath(0.1) * (this.still ? 0.4 : 1);
     skin[2] = 0.14 * b[2];
@@ -1269,12 +1351,19 @@ export class Deep implements Lights {
     skin[5] = 0.06 + 0.26 * avg(6, 8) + 0.25 * inflate;
     skin[6] = 0.08;
     u = this.use('skin');
-    this.shapeUniforms(u, VP, body, skin, SKIN, 0.012 * Math.max(b[8], b[9], b[10], b[11]), thorn);
+    // a tip may come six tenths of the way to the camera, and no nearer
+    const thornMax = Math.max(0.3, (0.6 * this.dist) / (SKIN * (1 + Math.max(0, skin[0]))) - 1);
+    this.shapeUniforms(u, VP, crownRot, skin, SKIN, 0.012 * Math.max(b[8], b[9], b[10], b[11]), thorn, thornMax);
     gl.uniform3fv(u.uCam, eye);
     gl.uniform3fv(u.uCol, look.skin);
     gl.uniform3fv(u.uTip, look.skinTip);
-    // spikes catch the light at their edges: they are kept no brighter than the round skin was
-    gl.uniform1f(u.uGain, ((0.85 + 0.1 * this.awake) * (1 + 0.25 * this.lumSkin)) / (1 + 0.6 * inflate) / (1 + 0.8 * spike + 0.6 * needle));
+    gl.uniform1f(u.uGain, ((0.85 + 0.1 * this.awake) * (1 + 0.25 * this.lumSkin)) / (1 + 0.6 * inflate));
+    // The shards' own light: while they shoot out it is held back by how far they have outrun
+    // it, and while they draw back it lags the other way, so a shrinking shard glows a little
+    // hotter. The round skin around them is left alone. Long shards are a little dimmer.
+    const shardOut = spike + needle;
+    const shardLit = this.spikeLit + this.needleLit;
+    gl.uniform1f(u.uShardGain, clamp(shardOut > 1e-3 ? shardLit / shardOut : 1, 0.3, 1.5) / (1 + 0.3 * spike));
     gl.drawElements(gl.TRIANGLES, this.meshCount, gl.UNSIGNED_SHORT, 0);
 
     // the walls
@@ -1314,7 +1403,8 @@ export class Deep implements Lights {
     gl.uniformMatrix3fv(u.uRot, false, field);
     gl.uniform3fv(u['uCol[0]'], look.bubbles.flat());
     gl.uniform1f(u.uPerPx, perPx);
-    gl.uniform1f(u.uPuff, Math.max(sh[G.hat], 0.6 * avg(9, 11)));
+    gl.uniform1f(u.uPuff, this.puff);
+    gl.uniform1f(u.uSharp, this.still ? 0 : this.sharp);
     gl.uniform1f(u.uLight, (0.75 + 0.1 * this.awake) * (1 + 0.25 * this.lumBubbles));
     gl.uniform1f(u.uTime, this.clock);
     gl.uniform1f(u.uDrift, this.drift);
@@ -1374,7 +1464,7 @@ export class Deep implements Lights {
   }
 
   /** The uniforms the cell and its membrane share: where they are, and how they are pushed. */
-  private shapeUniforms(u: Uniforms, VP: Float32Array, rot: M3, modes: Float32Array, r0: number, shiver: number, thorn = [0, 0.15, 0, 0.09]): void {
+  private shapeUniforms(u: Uniforms, VP: Float32Array, rot: M3, modes: Float32Array, r0: number, shiver: number, thorn = [0, 0.15, 0, 0.09], thornMax = 4): void {
     const gl = this.gl;
     gl.uniformMatrix4fv(u.uVP, false, VP);
     gl.uniformMatrix3fv(u.uRot, false, rot);
@@ -1382,6 +1472,7 @@ export class Deep implements Lights {
     gl.uniform3fv(u['uAx10[0]'], this.ax10);
     gl.uniform3fv(u['uAx15[0]'], this.ax15);
     gl.uniform4fv(u.uThorn, thorn);
+    gl.uniform1f(u.uThornMax, thornMax);
     gl.uniform4fv(u.uCal, this.cal);
     gl.uniform1fv(u['uMode[0]'], modes);
     gl.uniform1fv(u['uWave[0]'], this.wave);
