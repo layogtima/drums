@@ -590,7 +590,7 @@ def pages(fmt):
     P.append(dict(tag='Small print', title='Who did what.',
                   intro='A teacher, a learner, centuries of drummers, and a lot of hitting things.',
                   items=[html(
-                      '<div class="colophon thanks"><p class="big">Take a bow, Rahul.</p>'
+                      '<div class="colophon thanks"><p class="big">Dedicated to Rahul.</p>'
                       '<p>Teacher. The reason these notes exist. Every page began at a lesson. '
                       '<b>instagram.com/rahul.fl_</b></p></div>'), html(
                       '<div class="colophon">'
