@@ -27,6 +27,8 @@ pnpm phone      # builds, then serves over HTTPS to your Wi-Fi
 
 On a phone you see one view at a time. On a screen at least 1100 px wide the book, the page and the kit sit side by side: the book is a contents list on the left, the page (or the log) is in the middle, and the kit stands on the right with the metronome under it, always playable from the keyboard.
 
+**Focus.** The small chevron at the top of each seam folds that column away (`[` for the book, `]` for the kit, `\` for both). Its switch stays at the edge of the screen it went to, to bring it back. The metronome always stays, the keyboard still plays the folded kit, and the choice is remembered.
+
 The dock is the metronome: play, tempo (`−` and `+` move in fives; tap the number in time to set it by ear), **click**, **+ ands** (clicks the eighth notes too), **count in**, **demo** (the kit plays the written notes), and **listen**.
 
 Keys: `Space` plays and stops, `↑` `↓` change the tempo by one (`Shift` for five).

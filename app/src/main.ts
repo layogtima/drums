@@ -437,9 +437,9 @@ function layout(): void {
   const dockTop = $('dock').getBoundingClientRect().top;
   const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
   if (wide) {
-    // The kit has the right-hand column to itself, above the metronome.
+    // The kit has the right-hand column to itself, above the metronome (unless it is folded away).
     const r = $('kit').getBoundingClientRect();
-    kit.layout(r.left + m, r.top + 58, r.right - m, bottom);
+    if (r.width > 0) kit.layout(r.left + m, r.top + 58, r.right - m, bottom);
   } else {
     const top = (parseFloat(cs.paddingTop) || 0) + 52;
     kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
@@ -458,10 +458,16 @@ function show(next: View): void {
   persist();
   document.body.dataset.view = next;
   document.body.classList.toggle('wide', wide);
-  kit.visible = !viz && (wide || next === 'kit');
-  kit.keys = viz;
+  const noBook = wide && !saved.bookOpen;
+  const noKit = wide && !saved.kitOpen;
+  document.body.classList.toggle('nobook', noBook);
+  document.body.classList.toggle('nokit', noKit);
+  kit.visible = !viz && (wide ? !noKit : next === 'kit');
+  // With the kit folded away the keyboard still plays it, as in the visualiser.
+  kit.keys = viz || noKit;
   if (!kit.visible) $('kit').removeAttribute('data-open');
   for (const b of document.querySelectorAll<HTMLElement>('#nav button')) b.setAttribute('aria-current', String(b.dataset.go === next));
+  renderFolds(noBook, noKit);
   if (next === 'log') renderLog();
   if (next === 'book' || wide) renderBookProgress();
   layout();
@@ -472,6 +478,30 @@ function show(next: View): void {
  * The visualizer takes the whole screen. The kit is still there to be played, by keys,
  * MIDI, the demo or the microphone, and by touching the picture; it is just not drawn.
  */
+/** On a desk: fold the book or the kit column away, or bring it back. Both away is focus mode. */
+function setSides(book: boolean, kitOpen: boolean): void {
+  saved.bookOpen = book;
+  saved.kitOpen = kitOpen;
+  show(view);
+}
+
+/**
+ * The switches sit on the seams: the book's at the page's left edge, the kit's at its right.
+ * A folded column leaves its switch at the edge of the screen, where it went.
+ */
+function renderFolds(noBook: boolean, noKit: boolean): void {
+  const set = (id: string, folded: boolean, name: string, key: string, open: string, shut: string): void => {
+    const b = $(id);
+    b.hidden = !wide || viz;
+    b.textContent = folded ? shut : open;
+    b.setAttribute('aria-expanded', String(!folded));
+    b.setAttribute('aria-label', `${folded ? 'Show' : 'Hide'} the ${name}`);
+    b.title = `${folded ? 'Show' : 'Hide'} the ${name} (${key})`;
+  };
+  set('foldbook', noBook, 'book', '[', '‹', 'Book ›');
+  set('foldkit', noKit, 'kit', ']', '›', '‹ Kit');
+}
+
 // ── full screen ───────────────────────────────────────────────────────────
 // Where the browser can (not iPhone Safari: there, Add to Home Screen does the same).
 
@@ -959,6 +989,10 @@ function bind(): void {
     });
   }
 
+  // Blurred after a click, so Space and the kit's keys go to the music, not the switch.
+  $('foldbook').addEventListener('click', (e) => (setSides(!saved.bookOpen, saved.kitOpen), (e.currentTarget as HTMLElement).blur()));
+  $('foldkit').addEventListener('click', (e) => (setSides(saved.bookOpen, !saved.kitOpen), (e.currentTarget as HTMLElement).blur()));
+
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const go = t.closest<HTMLElement>('[data-go]');
@@ -1064,6 +1098,13 @@ function bind(): void {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Escape' && viz) setViz(false);
+    else if (wide && !viz && e.code === 'BracketLeft') setSides(!saved.bookOpen, saved.kitOpen);
+    else if (wide && !viz && e.code === 'BracketRight') setSides(saved.bookOpen, !saved.kitOpen);
+    else if (wide && !viz && e.code === 'Backslash') {
+      // Focus: fold both away; from there, bring both back.
+      const any = saved.bookOpen || saved.kitOpen;
+      setSides(!any, !any);
+    }
     else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       if (!e.repeat) transport.playing ? stop() : play();

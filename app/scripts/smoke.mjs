@@ -391,6 +391,34 @@ try {
     const off = await wide.evaluate(() => !document.fullscreenElement && document.querySelector('#nav .full').textContent === 'Full');
     check('full screen goes in and comes out', on && off);
   } else check('full screen goes in and comes out', false, 'no Full control on the desk');
+  // Folding the side columns away, and focus mode.
+  {
+    const pageW = () => wide.evaluate(() => document.getElementById('sheet').getBoundingClientRect().width);
+    const before = await pageW();
+    const edge = (id) => wide.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.right]; }, id);
+    const [bl] = await edge('foldbook');
+    await wide.locator('#foldbook').click();
+    await wide.waitForTimeout(150);
+    const noBook = await wide.evaluate(() => document.body.classList.contains('nobook') && !document.getElementById('book').offsetParent && document.getElementById('foldbook').getAttribute('aria-expanded') === 'false');
+    const [bl2] = await edge('foldbook');
+    check('the book folds away, its switch goes to the left edge, the page grows', noBook && bl2 < 40 && bl > 250 && (await pageW()) > before + 100);
+    await wide.keyboard.press('BracketRight');
+    await wide.waitForTimeout(150);
+    const [, kr] = await edge('foldkit');
+    check('the kit switch sits at the right edge', kr > (await wide.evaluate(() => innerWidth)) - 40);
+    check('] folds the kit away; the metronome stays', await wide.evaluate(() => document.body.classList.contains('nokit') && !document.getElementById('kit').offsetParent && !!document.getElementById('dock').offsetParent && !window.__hit.kit.visible));
+    await wide.screenshot({ path: `${SHOTS}/17-desk-focus.png` });
+    await wide.evaluate(() => { const k = window.__hit.kit; const f = k.onStrike; window.__struck = 0; k.onStrike = (...a) => { window.__struck++; f?.(...a); }; window.__unstrike = () => { k.onStrike = f; }; });
+    await wide.keyboard.press('KeyS');
+    await wide.waitForTimeout(50);
+    check('the keys still play the folded kit', (await wide.evaluate(() => (window.__unstrike(), window.__struck))) > 0);
+    await wide.reload();
+    await wide.waitForFunction(() => window.__hit);
+    check('focus mode is remembered', await wide.evaluate(() => document.body.classList.contains('nobook') && document.body.classList.contains('nokit')));
+    await wide.keyboard.press('Backslash');
+    await wide.waitForTimeout(150);
+    check('\\ brings both back', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nokit') && !!document.getElementById('book').offsetParent && !!document.getElementById('kit').offsetParent));
+  }
   await wide.locator('#viz').click();
   await wide.waitForTimeout(400);
   check('the visualizer has its own Full control', await wide.locator('#vizbar .full').isVisible());

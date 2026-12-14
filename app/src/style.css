@@ -1472,6 +1472,81 @@ body.wide #nav [data-go='kit'] {
   display: none;
 }
 
+/* The fold switches sit on the seams, at the top corners of the page. */
+.fold {
+  display: none;
+}
+
+body.wide .fold:not([hidden]) {
+  display: block;
+  grid-area: main;
+  align-self: start;
+  z-index: 3;
+  margin: 12px 10px;
+  padding: 4px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+body.wide .fold:hover {
+  color: var(--ink);
+}
+
+body.wide #foldbook {
+  justify-self: start;
+}
+
+body.wide #foldkit {
+  justify-self: end;
+}
+
+/* Open, they are a single quiet chevron. */
+body.wide .fold[aria-expanded='true'] {
+  font-size: 18px;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+/* Folded away: the page takes the room. The metronome always stays. */
+body.wide.nobook {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 34vw);
+  grid-template-areas:
+    'main kit'
+    'main dock'
+    'nav dock';
+}
+
+body.wide.nokit {
+  grid-template-columns: clamp(300px, 24vw, 360px) minmax(0, 1fr);
+  grid-template-areas:
+    'book main'
+    'book dock'
+    'nav dock';
+}
+
+/* Focus: just the page, with the metronome centred under it. */
+body.wide.nobook.nokit {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 440px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main main main'
+    'nav dock .';
+}
+
+body.wide.nobook #book,
+body.wide.nokit #kit {
+  display: none;
+}
+
+body.wide.nokit #dock {
+  width: 100%;
+  max-width: 440px;
+  justify-self: center;
+}
+
 body.wide #toast {
   top: 18px;
 }
