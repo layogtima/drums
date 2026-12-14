@@ -1,6 +1,6 @@
 # Hit things. On time.
 
-A phone-first practice room for the drum booklet in this folder: its 66 exercises as notation, twenty-five show-off pieces that are only here, a metronome, a drum kit to tap, and an ear that listens to you play and says whether you were late.
+A phone-first practice room for the drum booklet in this folder: its 66 exercises as notation, thirty-eight show-off pieces, a metronome, a drum kit to tap, and an ear that listens to you play and says whether you were late.
 
 It runs entirely in the browser. Nothing you play, write or log leaves the device; progress, notes and the log are kept in the browser's own storage. The one thing fetched from outside is the drum machine samples, and only when you pick a drum machine (see The kit's sound).
 
@@ -31,6 +31,10 @@ The dock is the metronome: play, tempo (`−` and `+` move in fives; tap the num
 
 Keys: `Space` plays and stops, `↑` `↓` change the tempo by one (`Shift` for five).
 
+**Full** (in the bar at the bottom, and in the visualizer) fills the screen; **Fit** goes back. It is hidden where the browser has no full screen: on an iPhone, Share, then Add to Home Screen does the same.
+
+At the foot of the book: **On paper.** downloads the printed booklet (A4 or US Letter), and **Who did what** opens the credits, the licence and the AI disclosure.
+
 ## The kit's sound
 
 The pill at the top of the kit (it shows the current kit's name) opens the sound picker.
@@ -49,28 +53,28 @@ Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd h
 
 ## What it looks like
 
-Dark, still, and drawn in fine lines only. No boxes, no glow, nothing that floats. Type, space, and one coral button.
+Dark, quiet, minimal: type, space, and one coral button. No boxes, nothing that floats.
 
-Each piece of the kit is its own edge: one pale line, breathing slowly, with a fainter line inside for a drum's skin or a cymbal's bell. Hit one and the edge answers first: it takes its colour, and a copy of it lifts off and travels out across the whole page, behind the notation and the book as well, with a few fainter echoes close behind it, the way a tape echo repeats a note. Drums send strong lines, the hi-hat faint ones, the metronome's click the faintest. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
+Each piece of the kit is a small cell of light, borrowed from the visualizer: a fine edge, a faint membrane inside it that is brighter towards the rim, a soft halo outside, and a small flower at the heart of each drum, all breathing slowly. Hit one and it fills with its colour, swells a little, soft rings spread across its head, and **its name appears** under it for a second and a half (all the names show together while the kit introduces itself, and on hover). A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
 
 ## The visualizer
 
-Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a scene in real depth, drawn on the graphics card, with a camera moving through it. Each part rests dim and wakes when its drum is hit:
+Tap **visualizer** at the top of the kit (Esc or **close** leaves it). It takes the whole screen and leaves only the metronome. It is a living cell in real depth, drawn on the graphics card: everything is round and soft, and nothing flashes.
 
-| Part | What it is | What wakes it |
+| Part | What it is | What moves it |
 |---|---|---|
-| The ball | A glass ball tiled like a football, a flower in every cell, and a second ball turning inside it | Bass drum: it swells, lights up and throws off a ring |
-| The corona | Sixty-two spikes strung with fine lines, the way string art is, with webs between them | Snare: the spikes shoot outward |
-| The cages | A football-shaped cage of dotted bands round the ball, and a bigger one round that | The three toms, one part each: they flash and their dots run |
-| The confetti | Stars, rings and crosses drifting outward through all of it | Hi-hat |
-| The rays | Fine lines straight out of the ball | Crash and ride |
+| The nucleus | A glass ball tiled with flowers, a second ball turning inside it | Bass drum: it swells and sends a soft ring out |
+| The membrane | A soft translucent skin round the nucleus, with rounded lobes and fine contour rings | Snare, and the sound itself: low notes swell its big lobes, high ones ripple its small ones |
+| The walls | Rings of soft beads, like the wall of a cell, round all of it | The three toms: a ripple crosses them |
+| The plankton | Soft discs and rings drifting outward | Hi-hat |
+| The tide | A slow wave of light moving outward through everything | Crash and ride |
 
-- **At rest** it is dim and all but still. It moves because it is played, and settles again a few seconds after the playing stops.
-- **The written notes** move it whenever the metronome is running, whether or not the demo is sounding them.
-- **The camera** circles slowly while it is played. Every beat rolls it a notch, every fourth bar moves it a stage closer (out beyond the cage, in among it, up against the spikes, and back), and a crash throws it inward.
-- **What drives it:** whatever plays the kit: the keyboard, a MIDI kit, the demo, or the microphone (press **listen** and play your real drums; by ear it can only tell low, middle and high, so that drives the ball, the corona and the confetti).
+- **It breathes.** A slow breath, about five seconds at rest, quicker when it is played. A heartbeat, lub-dub, in the nucleus: at its own resting pace when idle, locked to the metronome when it runs.
+- **Shaped by the sound.** It listens to what the kit plays (or to the microphone, when **listen** is on) in twelve bands from low to high, so a bass drum bulges it, a hi-hat frosts it, and an 808 looks different from the Wood kit. Written notes with the demo off still move it, each drum with its own typical shape.
+- **No strobe.** Every change has a soft attack and a long release, a hit can lift its part's light by about a quarter at most, and overall brightness can only change so fast from one frame to the next. `pnpm vizcheck` plays four hits a second into it and fails if anything counts as a flash (a rise and fall of a tenth of the brightness inside half a second).
+- **The camera** circles slowly, and moves a stage closer every fourth bar.
 - **Touch:** it is also an instrument. The middle is the bass drum, then the snare, then the toms, and the cymbals are at the edges.
-- **Colours:** the word at the top right swaps between **neon** (a red ball in a blue corona in a green cage) and **ours** (the booklet's four). It remembers.
+- **Colours:** the word at the top right swaps between **neon** and **ours** (the booklet's four). It remembers.
 - **Less motion:** with the system's reduce-motion setting on, it holds still between hits.
 
 It needs WebGL 2, which every current phone and desktop browser has. Where it is missing, the older flat kaleidoscope (`src/viz.ts`) is used instead. If frames come slowly it draws fewer pixels, down to half.
@@ -79,17 +83,19 @@ It needs WebGL 2, which every current phone and desktop browser has. Where it is
 
 ## Show off
 
-Twenty-five pieces written to be played for someone, in the Show off part of the book, in five chapters:
+Thirty-eight pieces written to be played for someone, in the Show off part of the book, in seven chapters:
 
 | Chapter | What is in it |
 |---|---|
-| Play it for someone. | A two-bar ending, stomp-and-clap, four on the floor, snare on all four |
+| Play it for someone. | A two-bar ending, stomp-and-clap, four on the floor (Glitterball), snare on all four (Motor City) |
 | Bigger than it looks. | Half-time, a surf beat, a solo with two bars left blank |
 | Ways in. Ways out. | A count-off, fills up and down the kit, a drumroll, stop time, the cha-cha-cha ending, a false ending |
 | Borrowed beats. | Three-then-two on the toms, boom bap, the train beat, a one-drop, a tom groove, a waltz, one in five |
 | The long ones. | A sixteen-bar build, a quiet/loud piece, a drums-only solo, a medley, and a big finish |
+| Dance floor. | Glitterball's relatives: a breakdown and comeback, leaning hi-hats, late-night house with a rim click, toms answering back, a silent bar before the drop, the ride on the & |
+| Soul. | Motor City's relatives: floor tom with the backbeat, sneaky bass drum pickups, snare and floor tom as one, a tambourine hi-hat, everything on every beat, a crash on every backbeat, and a 24-bar night that moves between the two |
 
-They use nothing beyond quarter and eighth notes. They are original, built on beats and habits that belong to everybody, and they live in `../src/songs.py`, so the printed booklet is unchanged.
+They use nothing beyond quarter and eighth notes. They are original, built on beats and habits that belong to everybody, and they live in `../src/songs.py`. Glitterball and Motor City are also printed on page 19 of the booklet.
 
 ## Listening
 
@@ -138,7 +144,7 @@ pnpm verify     # all three
 | `src/score.ts` | Matching hits to notes, pass statistics, and everything it says about them |
 | `src/onset.ts`, `src/onset-worklet.ts`, `src/listen.ts` | Hearing hits: the detector, its audio-thread wrapper, the microphone |
 | `src/kit.ts`, `src/room.ts` | The drum set and the room around it |
-| `src/viz3d.ts` | The visualizer: the scene, its shaders and its camera |
+| `src/viz3d.ts`, `src/bands.ts` | The visualizer: the scene, its shaders and its camera; the sound in twelve bands |
 | `src/viz.ts` | The flat visualizer, used where there is no WebGL 2 |
 | `src/kits.ts`, `src/wood.json` | Which sounds each kit has, and reading a kit out of a Strudel sample map |
 | `src/sheet.ts` | Notation, playhead, note colours |
@@ -148,21 +154,31 @@ Open the page with `?debug` for a `window.__hit` handle on the transport, scorer
 
 ## Deploy
 
-The built site is static, and goes to Cloudflare as an assets-only Worker with the `cf` CLI, set up in `cloudflare.config.ts` (Worker name `drums`, no custom domain yet).
+The built site is static, and goes to Cloudflare as an assets-only Worker with the `cf` CLI, set up in `cloudflare.config.ts`: Worker name `drums`, address **drums.layogtima.com** (the address the booklet's QR code points to; the `layogtima.com` zone has to be on the account that deploys). `pnpm build` copies the booklet PDFs from `../out/` into `dist/`, so build the booklet first if it has changed.
 
 ```sh
 pnpm cf:check   # builds, then a dry run: shows what would be uploaded, sends nothing
 pnpm cf:deploy  # runs every check, then deploys dist/
 ```
 
-Sign in once with `pnpm exec cf auth login`. To put it on a domain of your own, add `domains: ['…']` to `cloudflare.config.ts`; the zone has to be on the account that deploys. A deployed copy is on HTTPS, so the microphone works on a phone with no certificate warning.
+Sign in once with `pnpm exec cf auth login`. A deployed copy is on HTTPS, so the microphone works on a phone with no certificate warning.
+
+## Licence and credits
+
+The programs are GPL-3.0 (`LICENSE`); the words and music in `src/book.json` come from the booklet and are CC BY-SA 4.0. See `../LICENSE.md` for what covers what.
+
+- **Rahul** ([instagram.com/rahul.fl_](https://www.instagram.com/rahul.fl_/)): drum teacher, and the inspiration for the notes.
+- **layogtima** ([layogtima.com](https://layogtima.com)): author.
+- **Sounds:** the Versilian Community Sample Library (CC0) for the Wood kit; the Strudel project's shared drum machine samples, fetched at run time.
+
+**Made with AI, checked by a human.** Claude, an AI model by Anthropic, generated nearly all of this code, to layogtima's direction and corrections; every commit is co-signed by it. layogtima is auditing it by playing every line and reading every page. Found a wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
 
 ## Not done yet
 
 - It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
 - The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe. Its cost on a phone's battery has not been measured.
-- The visualizer was judged from still frames at phone and desktop sizes, not in motion. It draws 60 frames a second on an M1 Mac; how smoothly it runs on a real phone has not been measured.
+- The visualizer was judged from still frames and from measured brightness, not watched in motion. It draws 60 frames a second on an M1 Mac; how smoothly it runs on a real phone has not been measured.
 - The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
 - No offline mode: it needs the server each time it is opened.
 - The drum set page's 16-step sequencer was not carried over.
