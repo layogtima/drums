@@ -1,6 +1,27 @@
-# Hit things. On time.
+# How it works
 
-A phone-first practice room for the drum booklet in this folder: its 66 exercises as notation, thirty-eight show-off pieces, a metronome, a drum kit to tap, and an ear that listens to you play and says whether you were late.
+The long version, for the curious and for anyone who wants to change it. The short version is the [README](../README.md).
+
+The book and the app share one source: every exercise is written once, in `src/`.
+
+| Folder | What it is |
+|---|---|
+| `src/`, `out/` | The printed booklet. `src/` is its source (Python), `out/` the print-ready PDFs in A4 and US Letter. |
+| `app/` | The practice room: a phone-first web app with the book's notation, thirty-eight show-off pieces, a metronome, a drum kit to play, and an ear that listens to you and says whether you were late. |
+| `set/` | The stand-alone drum set page the app's kit grew out of. |
+| `docs/` | This page, and the pictures in the README (`app/scripts/readme-media.mjs` makes them). |
+
+## The booklet
+
+```sh
+python3 src/build.py        # needs Python 3, Google Chrome and poppler
+```
+
+Everything on the pages lives in `src/content.py`; the notation is drawn by `src/engrave.py`, a small engraver written for this book, and the QR code by `src/qr.py`. `src/songs.py` holds the show-off pieces; two of them are also printed on page 19. The app screenshots in `src/assets/` come from `pnpm bookshots` in `app/`. The build checks that every bar adds up, that nothing overflows its page, and that the result is 24 pages.
+
+# The app
+
+Everything below is about `app/`; run the commands there.
 
 It runs entirely in the browser. Nothing you play, write or log leaves the device; progress, notes and the log are kept in the browser's own storage. The one thing fetched from outside is the drum machine samples, and only when you pick a drum machine (see The kit's sound).
 
@@ -16,7 +37,7 @@ pnpm phone      # builds, then serves over HTTPS to your Wi-Fi
 
 `pnpm phone` prints an `https://…:5173` address to open on the phone. The certificate is self-signed, so the browser warns once; accept it. HTTPS is not optional: browsers only hand over the microphone on HTTPS or localhost.
 
-## The four views
+## The views
 
 | View | What is there |
 |---|---|
@@ -27,13 +48,13 @@ pnpm phone      # builds, then serves over HTTPS to your Wi-Fi
 
 On a phone you see one view at a time. On a screen at least 1100 px wide the book, the page and the kit sit side by side: the book is a contents list on the left, the page (or the log) is in the middle, and the kit stands on the right with the metronome under it, always playable from the keyboard.
 
-**Focus.** The small chevron at the top of each seam folds that column away (`[` for the book, `]` for the kit, `\` for both). Its switch stays at the edge of the screen it went to, to bring it back. The metronome always stays, the keyboard still plays the folded kit, and the choice is remembered.
+**The desk bar.** One quiet line across the top: **Book** at the left edge, **Page** and **Log** over the middle, **Full** and **Kit** at the right edge. Each switch sits over the column it opens or folds away, with a dot that is lit while it is showing. Fold the page and the kit takes the whole middle; the page and the kit are never both away. Keys: `[` the book, `]` the kit, `\` both (focus: just the page and the metronome). The keyboard still plays a folded kit, and the choice is remembered.
 
 The dock is the metronome: play, tempo (`−` and `+` move in fives; tap the number in time to set it by ear), **click**, **+ ands** (clicks the eighth notes too), **count in**, **demo** (the kit plays the written notes), and **listen**.
 
 Keys: `Space` plays and stops, `↑` `↓` change the tempo by one (`Shift` for five).
 
-**Full** (in the bar at the bottom, and in the visualiser) fills the screen; **Fit** goes back. It is hidden where the browser has no full screen: on an iPhone, Share, then Add to Home Screen does the same.
+**Full** (in the bar at the bottom on a phone, at the top right on a desk, and in the visualiser) fills the screen; **Fit** goes back. It is hidden where the browser has no full screen: on an iPhone, Share, then Add to Home Screen does the same.
 
 At the foot of the book: **On paper.** downloads the printed booklet (A4 or US Letter), and **Who did what** opens the credits, the licence and the AI disclosure.
 
@@ -55,11 +76,11 @@ Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd h
 
 ## What it looks like
 
-Dark, quiet, minimal: type, space, and one coral button. No boxes, nothing that floats.
+Dark, quiet, minimal: type, space, and one coral button. No boxes, nothing that floats. The kit is a watercolour, and the rest of the room borrows from it: the background is a faint wash on grained paper, every hit blooms in the paint behind the kit and fades, and the dots on the cover, the play button and the underline under the chosen tab have soft, painted edges (one SVG filter, `#wc` in `index.html`).
 
-The kit is a watercolour of a real five-piece kit, cut into layers: crash, ride, hi-hat (top cymbal on its own), snare, two toms, floor tom, bass drum with its pedal, and the hi-hat pedal. What is left over (stands, legs, the bottom hi-hat cymbal) stays still underneath. Hit a piece and it answers gently, the way the real one would: a drum swells and its head dips, a cymbal tips on its stand and settles, the hi-hat's top cymbal lifts with the pedal. It is lit in its own colour while it rings, soft rings spread across a drum's head, and **its name appears** beside it for a second and a half (all the names show together while the kit introduces itself, and on hover). Pieces only ever grow, never shrink, so no gap opens where one was cut out. The painting has one crash, so the second crash sound (K) plays on it too.
+The kit is a watercolour of a real five-piece kit, cut into layers: crash, ride, hi-hat (top cymbal on its own), snare, two toms, floor tom, bass drum with its pedal, the beater, both pedals' footboards, and the hi-hat pedal. What is left over (stands, legs, the bottom hi-hat cymbal) stays still underneath. Hit a piece and it answers gently, the way the real one would: a drum swells and its head dips, a cymbal tips on its stand and settles, the hi-hat's top cymbal lifts with the pedal. The feet move too: on a bass drum note the footboard goes down and the beater swings into the head, and the hi-hat pedal presses for a closed hi-hat or a pedal chick. A bass drum note shakes the whole kit a touch and the snare buzzes in sympathy; the cymbals drift slowly on their stands and catch a moving shine when struck. With the system's reduce-motion setting on, nothing drifts. With **listen** on (and the demo not playing), your real drums light the painted kit too: low, middle and high sounds play the bass drum, the snare and the hi-hat. It is lit in its own colour while it rings, soft rings spread across a drum's head, and **its name appears** beside it for a second and a half (all the names show together while the kit introduces itself, and on hover). Pieces only ever grow, never shrink, so no gap opens where one was cut out. The painting has one crash, so the second crash sound (K) plays on it too.
 
-The painting arrives as an SVG that holds a picture, not shapes. `python3 scripts/painted-kit.py kit.svg` turns it into `src/assets/kit-painted.webp`; `PAINT` in `src/kit.ts` says which part of it is which piece. A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
+The painting arrives as an SVG that holds a picture, not shapes. `python3 scripts/painted-kit.py kit.svg` turns it into `src/assets/kit-painted.webp`; `PAINT` in `src/kit.ts` says which part of it is which piece, `CLAIM` which piece gets a pixel two outlines share, and `PATCH` fills the holes left behind the moving parts with nearby paint. A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
 
 ## The visualiser
 
@@ -99,7 +120,7 @@ Thirty-eight pieces written to be played for someone, in the Show off part of th
 | Dance floor. | Glitterball's relatives: a breakdown and comeback, leaning hi-hats, late-night house with a rim click, toms answering back, a silent bar before the drop, the ride on the & |
 | Soul. | Motor City's relatives: floor tom with the backbeat, sneaky bass drum pickups, snare and floor tom as one, a tambourine hi-hat, everything on every beat, a crash on every backbeat, and a 24-bar night that moves between the two |
 
-They use nothing beyond quarter and eighth notes. They are original, built on beats and habits that belong to everybody, and they live in `../src/songs.py`. Glitterball and Motor City are also printed on page 19 of the booklet.
+They use nothing beyond quarter and eighth notes. They are original, built on beats and habits that belong to everybody, and they live in `src/songs.py`. Glitterball and Motor City are also printed on page 19 of the booklet.
 
 ## Listening
 
@@ -125,8 +146,8 @@ Hits on the on-screen kit and over MIDI are judged the same way, with no microph
 
 ## Where things come from
 
-- **The exercises** come from `../src/content.py`, the same source the printed booklet is built from, and the show-off pieces from `../src/songs.py`. `pnpm book` (or `python3 ../src/export_app.py`) rewrites `src/book.json`: each exercise as two-bars-a-line SVG from the booklet's own engraver, with every note tagged, plus the same music as timed events.
-- **The kit** is the drum set page in `../set`, ported to TypeScript: where everything stands, how it moves and how it is played. The look is new, and so are the sounds (above); the page's own nine samples are the Classic kit, in `public/sounds`.
+- **The exercises** come from `src/content.py`, the same source the printed booklet is built from, and the show-off pieces from `src/songs.py`. `pnpm book` (or `python3 ../src/export_app.py` from `app/`) rewrites `app/src/book.json`: each exercise as two-bars-a-line SVG from the booklet's own engraver, with every note tagged, plus the same music as timed events.
+- **The kit** is the drum set page in `set/`, ported to TypeScript: where everything stands, how it moves and how it is played. The look is new, and so are the sounds (above); the page's own nine samples are the Classic kit, in `public/sounds`.
 - **From nodewaves:** the toolchain and project layout, running the listener in an audio worklet, the three bands a hit is sorted by (`src/onset.ts`), the falling-sine recipe behind the click, and the speaker-face scope that became the kit's floor (`src/room.ts`). No nodewaves code is imported at run time.
 
 ## Develop
@@ -154,11 +175,13 @@ pnpm verify     # all three
 | `src/sheet.ts` | Notation, playhead, note colours |
 | `src/audio.ts`, `src/store.ts`, `src/data.ts` | Sound out, what is remembered, the book |
 
+`node scripts/readme-media.mjs` (after `pnpm build`; needs ffmpeg and poppler) remakes the README's banner, clips and stills in `docs/media/` (each clip also as an MP4, for sharing). Name some to make only those: `banner desk viz phone stills`.
+
 Open the page with `?debug` for a `window.__hit` handle on the transport, scorer, ear and kit.
 
 ## Deploy
 
-The built site is static, and goes to Cloudflare as an assets-only Worker with the `cf` CLI, set up in `cloudflare.config.ts`: Worker name `drums`, address **drums.layogtima.com** (the address the booklet's QR code points to; the `layogtima.com` zone has to be on the account that deploys). `pnpm build` copies the booklet PDFs from `../out/` into `dist/`, so build the booklet first if it has changed.
+The built site is static, and goes to Cloudflare as an assets-only Worker with the `cf` CLI, set up in `cloudflare.config.ts`: Worker name `drums`, address **drums.layogtima.com** (the address the booklet's QR code points to; the `layogtima.com` zone has to be on the account that deploys). `pnpm build` copies the booklet PDFs from `out/` into `dist/`, so build the booklet first if it has changed.
 
 ```sh
 pnpm cf:check   # builds, then a dry run: shows what would be uploaded, sends nothing
@@ -167,21 +190,15 @@ pnpm cf:deploy  # runs every check, then deploys dist/
 
 Sign in once with `pnpm exec cf auth login`. A deployed copy is on HTTPS, so the microphone works on a phone with no certificate warning.
 
-## Licence and credits
+## Licence
 
-The programs are GPL-3.0 (`LICENSE`); the words and music in `src/book.json` come from the booklet and are CC BY-SA 4.0. See `../LICENSE.md` for what covers what.
-
-- **Rahul** ([instagram.com/rahul.fl_](https://www.instagram.com/rahul.fl_/)): drum teacher, and the inspiration for the notes.
-- **layogtima** ([layogtima.com](https://layogtima.com)): author.
-- **Sounds:** the Versilian Community Sample Library (CC0) for the Wood kit; the Strudel project's shared drum machine samples, fetched at run time.
-
-**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
+The programs are GPL-3.0 (`app/LICENSE`); the words and music in `app/src/book.json` come from the booklet and are CC BY-SA 4.0. See [LICENSE.md](../LICENSE.md) for what covers what. Credits are in the [README](../README.md#thanks).
 
 ## Not done yet
 
 - It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
-- The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe. Its cost on a phone's battery has not been measured.
+- The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe and the paint can dry. Its cost on a phone's battery has not been measured.
 - The visualiser was judged from still frames and from measured brightness, not watched in motion. It draws 60 frames a second on an M1 Mac; how smoothly it runs on a real phone has not been measured.
 - The show-off pieces were checked by the engraver (every bar adds up) and read through for playability, not played.
 - No offline mode: it needs the server each time it is opened.
