@@ -132,6 +132,8 @@ export class Room {
   private tinted = new Map<string, HTMLCanvasElement>();
   /** The washed paper, for this size of screen. */
   private paper: HTMLCanvasElement | null = null;
+  /** A canvas of its own behind the stage: the paper is painted there once per size, not every frame. */
+  private backdrop: HTMLCanvasElement | null = null;
   /** Asked for less motion: blooms still land, but do not spread. */
   still = false;
   private size = '';
@@ -139,6 +141,29 @@ export class Room {
   /** Eased levels for the two scope lines. */
   private outEnv = 0;
   private micEnv = 0;
+
+  /** Give the paper its own canvas, behind the stage. The stage is then cleared, not repainted, each frame. */
+  mount(el: HTMLCanvasElement): void {
+    this.backdrop = el;
+    this.size = '';
+  }
+
+  /** The dark gradient and the washed paper, once, into the backdrop at a quarter size (it is all soft). */
+  private paintBackdrop(w: number, h: number): void {
+    const el = this.backdrop as HTMLCanvasElement;
+    const paper = this.wash(w, h);
+    el.width = paper.width;
+    el.height = paper.height;
+    const g = el.getContext('2d') as CanvasRenderingContext2D;
+    const dark = g.createLinearGradient(0, 0, 0, el.height);
+    dark.addColorStop(0, DEEP);
+    dark.addColorStop(1, ABYSS);
+    g.fillStyle = dark;
+    g.fillRect(0, 0, el.width, el.height);
+    g.globalAlpha = 0.5;
+    g.drawImage(paper, 0, 0);
+    g.globalAlpha = 1;
+  }
 
   /**
    * An edge leaves from (x, y), in CSS pixels. Give it the radii of the thing that was
@@ -215,16 +240,19 @@ export class Room {
       this.dark.addColorStop(0, DEEP);
       this.dark.addColorStop(1, ABYSS);
       this.paper = null;
+      if (this.backdrop) this.paintBackdrop(w, h);
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    ctx.fillStyle = this.dark as CanvasGradient;
-    ctx.fillRect(0, 0, w, h);
-    this.paper ??= this.wash(w, h);
-    ctx.globalAlpha = 0.5;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(this.paper, 0, 0, w, h);
-    ctx.globalAlpha = 1;
+    if (this.backdrop) ctx.clearRect(0, 0, w, h);
+    else {
+      ctx.fillStyle = this.dark as CanvasGradient;
+      ctx.fillRect(0, 0, w, h);
+      this.paper ??= this.wash(w, h);
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(this.paper, 0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
 
     // Pigment where things were struck: it spreads fast while wet, slows, and dries pale.
     this.blooms = this.blooms.filter((b) => now - b.t < BLOOM_LIFE);

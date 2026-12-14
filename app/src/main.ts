@@ -45,6 +45,7 @@ transport.listener = scorer;
 
 const canvas = $<HTMLCanvasElement>('stage');
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+room.mount($<HTMLCanvasElement>('paper'));
 let sheet: Sheet | null = null;
 let view: View = saved.view;
 /** A screen wide enough for the book, the page and the kit at once. */
@@ -413,6 +414,7 @@ function frame(ms: number): void {
   // but twenty times a second is plenty for that, and kinder to a phone's battery.
   // The visualizer never stops turning, unless it has been asked to hold still.
   const busy = dirty || kitMoving || room.active || loud || transport.playing || (viz && (!calm.matches || lights.energy > 0.01));
+  if (!viz) pace(dt, busy);
   if (busy || (!calm.matches && now - drawnAt > 0.05)) {
     dirty = false;
     drawnAt = now;
@@ -435,8 +437,39 @@ function pulseDot(i: number, color: string): void {
   room.ripple(r.left + r.width / 2, r.top + r.height / 2, color, i === 0 ? 0.3 : 0.18, T, r.width / 2, r.height / 2);
 }
 
+/**
+ * How sharp the stage is drawn, as a share of the screen's own pixel density. It starts at full and
+ * steps down by itself if frames come slowly while things move, then climbs back when they are quick again.
+ * The painting and the lines are soft, so a step down is hard to see; a stutter is not.
+ */
+const SHARP = [1, 0.85, 0.7, 0.55];
+let sharp = 0;
+let slowFor = 0;
+let quickFor = 0;
+
+function pace(dt: number, busy: boolean): void {
+  if (!busy || dt <= 0) return;
+  if (dt > 1 / 40) {
+    slowFor += dt;
+    quickFor = 0;
+  } else if (dt < 1 / 55) {
+    quickFor += dt;
+    slowFor = Math.max(0, slowFor - dt * 0.5);
+  }
+  if (slowFor > 0.6 && sharp < SHARP.length - 1 && Math.min(window.devicePixelRatio || 1, 2) * SHARP[sharp + 1] >= 0.9) {
+    sharp++;
+    slowFor = 0;
+    layout();
+  } else if (quickFor > 6 && sharp > 0) {
+    sharp--;
+    quickFor = 0;
+    layout();
+  }
+}
+
 function layout(): void {
-  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // Past two pixels to the point nobody can see the difference, and every frame pays for it.
+  dpr = Math.min(window.devicePixelRatio || 1, 2) * SHARP[sharp];
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   const cs = getComputedStyle($('safe'));

@@ -385,6 +385,11 @@ export class Kit {
   private ctx!: CanvasRenderingContext2D;
   /** The painting, once it has loaded and been cut apart. */
   private art: { base: HTMLCanvasElement; layers: Record<string, Layer> } | null = null;
+  /**
+   * The painting shrunk once to the size it is shown at. Shrinking 1084 pixels of paint to a phone's
+   * kit every frame is most of what drawing the kit costs; drawing a copy already the right size is not.
+   */
+  private sized: { k: number; base: HTMLCanvasElement; img: Map<Layer, HTMLCanvasElement>; lit: Map<Layer, HTMLCanvasElement> } | null = null;
   /** The painting has just arrived: one more frame is needed to show it. */
   private fresh = false;
   /** Asked for less motion: no idle sway. */
@@ -716,17 +721,45 @@ export class Kit {
     return active;
   }
 
+  /** Keep the shrunk copies at the scale the kit is drawn at (set by its resting size, not mid-move). */
+  private fit(k: number): void {
+    const art = this.art;
+    if (!art) return;
+    if (k >= 0.9) {
+      this.sized = null;
+      return;
+    }
+    k = Math.max(0.2, Math.round(k * 20) / 20);
+    if (this.sized && Math.abs(this.sized.k - k) / k < 0.1) return;
+    const shrink = (c: HTMLCanvasElement): HTMLCanvasElement => {
+      const [out, g] = canvasOf(c.width * k, c.height * k);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, out.width, out.height);
+      return out;
+    };
+    const img = new Map<Layer, HTMLCanvasElement>();
+    const lit = new Map<Layer, HTMLCanvasElement>();
+    for (const layer of Object.values(art.layers)) {
+      img.set(layer, shrink(layer.img));
+      lit.set(layer, shrink(layer.lit));
+    }
+    this.sized = { k, base: shrink(art.base), img, lit };
+  }
+
   draw(ctx: CanvasRenderingContext2D, dpr: number): void {
     const v = this.view;
     if (!v || !this.art) return;
+    this.fit(dpr * (this.target?.s ?? v.s));
     this.ctx = ctx;
     ctx.save();
     ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.ox, dpr * v.oy);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = this.sized ? 'medium' : 'high';
     // The bass drum's thump goes through the floor: the whole kit sits down a hair.
     ctx.translate(0, 1.3 * this.press(this.P.kickPedal, 18));
-    ctx.drawImage(this.art.base, 0, 0);
+    const base = this.art.base;
+    ctx.drawImage(this.sized?.base ?? base, 0, 0, base.width, base.height);
     for (const p of this.pieces) if (!p.ghost && p.id !== 'kickPedal') this.piece(p);
     this.names();
     if (this.fine.matches) this.caps();
@@ -874,24 +907,26 @@ export class Kit {
   /** A layer of the painting, then its colour laid over the paint while it rings. */
   private paint(layer: Layer, lit: number): void {
     const { ctx } = this;
-    ctx.drawImage(layer.img, layer.x, layer.y);
+    const { width: w, height: h } = layer.img;
+    ctx.drawImage(this.sized?.img.get(layer) ?? layer.img, layer.x, layer.y, w, h);
     if (lit <= 0.004) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = lit;
-    ctx.drawImage(layer.lit, layer.x, layer.y);
+    ctx.drawImage(this.sized?.lit.get(layer) ?? layer.lit, layer.x, layer.y, w, h);
     ctx.restore();
   }
 
   /** Light running across a ringing cymbal, the way a stage light catches one as it moves. */
   private shine(layer: Layer, amount: number, age: number): void {
-    const w = layer.img.width;
-    const h = layer.img.height;
+    const src = this.sized?.img.get(layer) ?? layer.img;
+    const w = src.width;
+    const h = src.height;
     if (!this.scratch || this.scratch[0].width < w || this.scratch[0].height < h) this.scratch = canvasOf(Math.max(w, 320), Math.max(h, 160));
     const [c, g] = this.scratch;
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, w, h);
-    g.drawImage(layer.img, 0, 0);
+    g.drawImage(src, 0, 0);
     g.globalCompositeOperation = 'source-in';
     const x = w * (((age * 0.85) % 1.5) - 0.25);
     const band = g.createLinearGradient(x - w * 0.16, 0, x + w * 0.16, h * 0.35);
@@ -904,7 +939,7 @@ export class Kit {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, amount) * 0.38;
-    ctx.drawImage(c, 0, 0, w, h, layer.x, layer.y, w, h);
+    ctx.drawImage(c, 0, 0, w, h, layer.x, layer.y, layer.img.width, layer.img.height);
     ctx.restore();
   }
 

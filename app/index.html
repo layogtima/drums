@@ -23,13 +23,7 @@
     <link rel="manifest" href="./site.webmanifest" />
   </head>
   <body data-view="book">
-    <!-- Watercolour edges: anything filtered through this gets the soft, uneven rim of a brush mark. -->
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
-      <filter id="wc" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="n" />
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </svg>
+    <canvas id="paper" aria-hidden="true"></canvas>
     <canvas id="stage" aria-label="Drum kit"></canvas>
     <canvas id="deep" aria-hidden="true"></canvas>
     <div id="safe"></div>

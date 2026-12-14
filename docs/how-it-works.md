@@ -175,6 +175,10 @@ pnpm verify     # all three
 | `src/sheet.ts` | Notation, playhead, note colours |
 | `src/audio.ts`, `src/store.ts`, `src/data.ts` | Sound out, what is remembered, the book |
 
+`pnpm perf` (after `pnpm build`) measures frames per second and what each draw costs, at rest and while drums are hit, at desk and phone sizes.
+
+**Keeping it quick.** The paper behind everything is painted once per screen size into its own canvas (`#paper`), so the stage is only cleared each frame. The painting is shrunk once to the size it is shown at, rather than every frame. The painted edges on the dots, the play button and the underlines are fixed shapes used as masks (`--drop1` to `--drop3` and `--brush` in `style.css`), not a live filter. The stage is drawn at no more than two pixels per point, and if frames come slowly while things move it lowers its own resolution a step at a time, then climbs back once they are quick again.
+
 `node scripts/readme-media.mjs` (after `pnpm build`; needs ffmpeg and poppler) remakes the README's banner, clips and stills in `docs/media/` (each clip also as an MP4, for sharing). Name some to make only those: `banner desk viz phone stills`.
 
 Open the page with `?debug` for a `window.__hit` handle on the transport, scorer, ear and kit.
