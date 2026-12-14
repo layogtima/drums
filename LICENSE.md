@@ -19,6 +19,7 @@ This repository holds two kinds of thing, under two copyleft licences.
 - **The drum machine sounds** are not in this repository. The app fetches them at run time from the sample collections the Strudel project shares; they keep their own terms.
 - **The nine "Classic" samples** (`app/public/sounds/*.wav`, `set/sounds/`) are not covered: where they came from is not recorded here.
 - **The typefaces** (Avenir Next, Georgia) are not included and belong to their makers. The PDFs embed subsets of them, as fonts in any PDF are.
+- **The painted kit** (`app/src/assets/kit-painted.webp`) was made by layogtima with Canva's AI image tool; the file's content credentials say so. It is not covered by the licences above.
 - **`references/`** is not part of the repository.
 
 ## Credits
@@ -28,7 +29,7 @@ This repository holds two kinds of thing, under two copyleft licences.
 
 ## Made with AI, checked by a human
 
-AI wrote nearly all the code and the first draft of every line, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
+AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
 
 ## Borrowed from
 

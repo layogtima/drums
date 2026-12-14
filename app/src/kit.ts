@@ -1,20 +1,47 @@
-// The drum set, drawn on a canvas and played by touch, keys or MIDI. Where everything
-// stands and how it is played come from the stand-alone drum set page (../set). What it
-// looks like comes from the visualizer: each piece is a small cell of light. A fine edge,
-// a faint membrane inside it that is brighter towards the rim, a soft halo outside, and a
-// small flower at its heart, all breathing slowly, each in its own time. Strike one and it
-// fills with its colour, swells a little, soft rings spread across its head, its name
-// appears, and the room lifts a copy of its edge off and sends it out across the page
-// (see room.ts). Nothing floats, nothing flashes.
+// The drum set: a watercolour of a real kit, cut into layers and played by touch, keys or
+// MIDI. The picture arrives as one transparent image (scripts/painted-kit.py); PAINT below
+// says which part of it is which piece, and the kit cuts itself apart when it loads. What
+// is left over (stands, legs, the bottom hi-hat cymbal) stays still underneath.
+//
+// Struck, a piece answers as the real thing would, only gently: a drum swells and dips a
+// little, a cymbal tips on its stand and settles, the hi-hat's top cymbal lifts with the
+// foot. Each piece is lit in its own colour from the palette while it rings, its name
+// appears, and the room lifts a copy of its edge off and sends it across the page (room.ts).
+// Pieces only ever grow, never shrink, so no gap opens where a piece was cut out.
 
 import type { Audio, Voice } from './audio';
-import { CORAL, PLUM, WHITE, YELLOW, clamp, glow, lerp, mix, rgb, type RGB } from './palette';
+import { CORAL, PLUM, PURPLE, WHITE, YELLOW, clamp, glow, mix, rgb, type RGB } from './palette';
+import paintedUrl from './assets/kit-painted.webp';
 
 type Kind = 'cym' | 'kick' | 'pedal' | 'drum' | 'hat' | 'hatpedal';
 
 /** How long a piece's name stays after it is played, then how long it takes to go. */
 const NAME_HOLD = 1.2;
 const NAME_FADE = 0.6;
+
+/** The painting, in its own pixels. */
+const W = 1084;
+const H = 742;
+/** Never drawn larger than this many CSS pixels per painting pixel: past it, it blurs. */
+const MAX_SCALE = 1.25;
+const TAU = Math.PI * 2;
+
+/** A region of the painting: a polygon (x, y, x, y…) or an ellipse (cx, cy, rx, ry, tilt). */
+type Prim = { poly: number[] } | { ell: [number, number, number, number, number] };
+/** Built in order on a blank mask: add a region, or take one away. */
+type Op = ['+' | '-', Prim];
+
+interface Paint {
+  /** Which pixels are this piece. Pieces nearer the front claim theirs first. */
+  mask: Op[];
+  /** The point it moves about: a drum's head, a cymbal's mount. */
+  pivot: [number, number];
+  /** Where its name goes, and its key's letter. */
+  label: [number, number];
+  cap?: [number, number];
+  /** Names that sit on the bass drum's pale head are written dark. */
+  dark?: boolean;
+}
 
 interface Piece {
   id: string;
@@ -24,9 +51,10 @@ interface Piece {
   cap?: string;
   /** What a drummer calls it. */
   name?: string;
-  /** Petals in the small flower at its heart; none for cymbals, which have a bell. */
-  petals?: number;
   bell?: boolean;
+  /** Not drawn: another piece stands in for it (the right crash plays on the one painted crash). */
+  ghost?: boolean;
+  /** For playing it: a drum's head, a cymbal's disc, the bass drum's front head, a pedal's box. */
   x: number;
   y: number;
   rx: number;
@@ -36,8 +64,6 @@ interface Piece {
   w: number;
   h: number;
   tilt: number;
-  gapC: number;
-  gapO: number;
   hit: number;
   hitT: number;
   amp: number;
@@ -50,71 +76,92 @@ interface Piece {
   phase: number;
 }
 
-type Geo = Partial<Pick<Piece, 'x' | 'y' | 'rx' | 'd' | 'w' | 'h' | 'tilt'>>;
-interface Layout {
-  W: number;
-  H: number;
-  p: Record<string, Geo>;
-}
+type Geo = Partial<Pick<Piece, 'x' | 'y' | 'rx' | 'ry' | 'r' | 'd' | 'w' | 'h' | 'tilt'>>;
 
 // Draw order is back to front; hit-testing walks it in reverse.
-const DEFS: Pick<Piece, 'id' | 'kind' | 'voice' | 'keys' | 'cap' | 'name' | 'petals' | 'bell'>[] = [
+const DEFS: Pick<Piece, 'id' | 'kind' | 'voice' | 'keys' | 'cap' | 'name' | 'bell' | 'ghost'>[] = [
   { id: 'ride', kind: 'cym', voice: 'ride', keys: ['KeyL', 'KeyO'], cap: 'L', name: 'Ride', bell: true },
-  { id: 'crashR', kind: 'cym', voice: 'crashR', keys: ['KeyK', 'KeyI'], cap: 'K', name: 'Crash' },
   { id: 'crashL', kind: 'cym', voice: 'crashL', keys: ['KeyQ', 'KeyW'], cap: 'Q', name: 'Crash' },
-  { id: 'kick', kind: 'kick', voice: 'kick', keys: ['KeyB', 'KeyV', 'KeyN'], cap: 'B', name: 'Bass drum', petals: 8 },
-  { id: 'kickPedal', kind: 'pedal', voice: 'kick' },
-  { id: 'tom1', kind: 'drum', voice: 'tom1', keys: ['KeyD'], cap: 'D', name: 'High tom', petals: 5 },
-  { id: 'tom2', kind: 'drum', voice: 'tom2', keys: ['KeyF', 'KeyG'], cap: 'F', name: 'Mid tom', petals: 5 },
+  { id: 'crashR', kind: 'cym', voice: 'crashR', keys: ['KeyK', 'KeyI'], ghost: true },
+  { id: 'kick', kind: 'kick', voice: 'kick', keys: ['KeyB', 'KeyV', 'KeyN'], cap: 'B', name: 'Bass drum' },
+  { id: 'tom1', kind: 'drum', voice: 'tom1', keys: ['KeyD'], cap: 'D', name: 'High tom' },
+  { id: 'tom2', kind: 'drum', voice: 'tom2', keys: ['KeyF', 'KeyG'], cap: 'F', name: 'Mid tom' },
+  { id: 'floor', kind: 'drum', voice: 'floor', keys: ['KeyJ', 'KeyH'], cap: 'J', name: 'Floor tom' },
+  { id: 'snare', kind: 'drum', voice: 'snare', keys: ['KeyS'], cap: 'S', name: 'Snare' },
   { id: 'hat', kind: 'hat', voice: 'hatC', keys: ['KeyA'], cap: 'A', name: 'Hi-hat' },
-  { id: 'floor', kind: 'drum', voice: 'floor', keys: ['KeyJ', 'KeyH'], cap: 'J', name: 'Floor tom', petals: 5 },
-  { id: 'snare', kind: 'drum', voice: 'snare', keys: ['KeyS'], cap: 'S', name: 'Snare', petals: 6 },
+  { id: 'kickPedal', kind: 'pedal', voice: 'kick' },
   { id: 'hatPedal', kind: 'hatpedal', keys: ['KeyZ', 'ShiftLeft'], cap: 'Z', name: 'Hi-hat pedal' },
 ];
 
-const LAND: Layout = {
-  W: 1000,
-  H: 660,
-  p: {
-    crashL: { x: 250, y: 95, rx: 125, tilt: -0.1 },
-    crashR: { x: 668, y: 92, rx: 126, tilt: 0.08 },
-    ride: { x: 884, y: 168, rx: 108, tilt: 0.13 },
-    hat: { x: 100, y: 258, rx: 96 },
-    tom1: { x: 395, y: 238, rx: 82, d: 58 },
-    tom2: { x: 585, y: 238, rx: 82, d: 58 },
-    snare: { x: 262, y: 382, rx: 102, d: 46 },
-    floor: { x: 735, y: 385, rx: 110, d: 92 },
-    kick: { x: 490, y: 450, rx: 140 },
-    kickPedal: { x: 490, y: 618, w: 72, h: 62 },
-    hatPedal: { x: 100, y: 618, w: 66, h: 62 },
+/** Where each piece is in the painting, for playing it. Measured off the picture. */
+const GEO: Record<string, Geo> = {
+  ride: { x: 873, y: 80, rx: 146, ry: 34, tilt: -0.23 },
+  crashL: { x: 268, y: 60, rx: 136, ry: 36, tilt: 0.26 },
+  crashR: { x: 268, y: 60, rx: 136, ry: 36, tilt: 0.26 },
+  kick: { x: 541, y: 496, r: 151 },
+  tom1: { x: 485, y: 158, rx: 82, ry: 39, d: 104 },
+  tom2: { x: 666, y: 168, rx: 90, ry: 38, d: 119 },
+  floor: { x: 830, y: 322, rx: 126, ry: 40, d: 230 },
+  snare: { x: 319, y: 297, rx: 112, ry: 28, d: 106 },
+  hat: { x: 122, y: 218, rx: 121, ry: 30 },
+  kickPedal: { x: 512, y: 640, w: 110, h: 170 },
+  hatPedal: { x: 166, y: 670, w: 120, h: 140 },
+};
+
+/** The hi-hat pair as painted, and its top cymbal alone: the crescent between them stays still. */
+const HAT_PAIR: Prim = { ell: [122, 224, 122, 29, 0] };
+const HAT_TOP: Prim = { ell: [122, 215, 122, 27, 0] };
+/** The hi-hat's centre rod, drawn into the gap when the top cymbal lifts. */
+const HAT_ROD = { x: 122, y: 240 };
+
+const PAINT: Record<string, Paint> = {
+  ride: { mask: [['+', { ell: [873, 79, 152, 46, -0.23] }]], pivot: [873, 82], label: [1000, 140], cap: [930, 70] },
+  crashL: { mask: [['+', { ell: [268, 60, 142, 46, 0.26] }]], pivot: [268, 62], label: [338, 136], cap: [210, 52] },
+  kick: {
+    mask: [
+      ['+', { ell: [541, 496, 160, 160, 0] }],
+      ['+', { poly: [440, 340, 505, 302, 600, 292, 705, 288, 712, 300, 712, 560, 640, 640, 560, 500] }],
+      // Its pedal moves and lights with it: cut apart, the head behind the beater would show a seam.
+      ['+', { poly: [438, 742, 440, 650, 486, 602, 493, 505, 540, 494, 585, 498, 588, 610, 566, 700, 540, 742] }],
+    ],
+    pivot: [541, 496],
+    label: [541, 430],
+    cap: [541, 470],
+    dark: true,
+  },
+  tom1: { mask: [['+', { poly: [401, 108, 572, 108, 572, 306, 401, 306] }]], pivot: [485, 158], label: [485, 96], cap: [485, 158] },
+  tom2: { mask: [['+', { poly: [572, 126, 758, 126, 758, 332, 572, 332] }]], pivot: [666, 168], label: [666, 106], cap: [666, 168] },
+  floor: {
+    mask: [['+', { poly: [700, 276, 960, 276, 960, 600, 712, 600, 712, 520, 700, 500] }]],
+    pivot: [830, 322],
+    label: [872, 262],
+    cap: [830, 322],
+  },
+  snare: { mask: [['+', { poly: [203, 262, 436, 262, 436, 436, 203, 436] }]], pivot: [319, 297], label: [319, 246], cap: [319, 297] },
+  hat: {
+    mask: [
+      ['+', { poly: [0, 190, 106, 190, 106, 74, 142, 74, 142, 190, 248, 190, 248, 256, 0, 256] }],
+      ['-', HAT_PAIR],
+      ['+', HAT_TOP],
+    ],
+    pivot: [122, 215],
+    label: [52, 270],
+    cap: [60, 214],
+  },
+  hatPedal: {
+    mask: [['+', { poly: [100, 580, 128, 574, 152, 600, 212, 688, 214, 742, 150, 742, 106, 702] }]],
+    pivot: [160, 700],
+    label: [160, 742],
+    cap: [150, 655],
   },
 };
 
-const PORT: Layout = {
-  W: 600,
-  H: 1000,
-  p: {
-    crashL: { x: 160, y: 100, rx: 132, tilt: -0.1 },
-    crashR: { x: 448, y: 82, rx: 124, tilt: 0.08 },
-    ride: { x: 508, y: 452, rx: 88, tilt: 0.13 },
-    hat: { x: 96, y: 300, rx: 92 },
-    tom1: { x: 258, y: 288, rx: 76, d: 54 },
-    tom2: { x: 418, y: 288, rx: 76, d: 54 },
-    snare: { x: 168, y: 508, rx: 112, d: 48 },
-    floor: { x: 440, y: 640, rx: 120, d: 98 },
-    kick: { x: 258, y: 776, rx: 150 },
-    kickPedal: { x: 258, y: 958, w: 76, h: 62 },
-    hatPedal: { x: 70, y: 958, w: 66, h: 62 },
-  },
-};
-
-const PERSP = 0.42; // drum heads seen from the throne: squashed circles
-const CYM = 0.24; // cymbals: much flatter
-const TAU = Math.PI * 2;
+/** Claimed front to back: a nearer piece takes the pixels it shares with one behind it. */
+const CLAIM = ['hatPedal', 'hat', 'snare', 'floor', 'tom2', 'tom1', 'kick', 'crashL', 'ride'];
 
 const VOICE_PIECE: Record<Voice, string> = {
   crashL: 'crashL',
-  crashR: 'crashR',
+  crashR: 'crashL',
   ride: 'ride',
   rideBell: 'ride',
   hatO: 'hat',
@@ -142,7 +189,7 @@ const GM: Record<number, Voice> = {
 // Anything else (keyboards, pad grids) folds into one kit per octave.
 const OCTAVE: Voice[] = ['kick', 'hatPedal', 'snare', 'hatC', 'tom1', 'tom2', 'hatO', 'floor', 'ride', 'crashL', 'rideBell', 'crashR'];
 
-const INTRO = ['hat', 'crashL', 'snare', 'tom1', 'tom2', 'kick', 'floor', 'crashR', 'ride'];
+const INTRO = ['hat', 'crashL', 'snare', 'tom1', 'tom2', 'kick', 'floor', 'ride'];
 
 // Each piece has its own light, shown only when it is struck: the palette's two bright
 // colours, and mixes of the four.
@@ -159,8 +206,9 @@ const TINT: Record<string, RGB> = {
   kick: rgb(CORAL),
   kickPedal: rgb(CORAL),
 };
-/** What everything is at rest: white with a little of the plum in it. */
+/** What names are at rest: white with a little of the plum in it. */
 const PALE: RGB = rgb(mix(PLUM, WHITE, 0.74));
+const INK: RGB = rgb(PURPLE);
 
 const blend = (a: RGB, b: RGB, t: number): RGB => {
   const k = clamp(t, 0, 1);
@@ -173,9 +221,104 @@ export function voiceColor(voice: Voice): string {
   return `rgb(${r},${g},${b})`;
 }
 
+/** One cut-out piece of the painting, and the same shape filled with its light. */
+interface Layer {
+  x: number;
+  y: number;
+  img: HTMLCanvasElement;
+  lit: HTMLCanvasElement;
+}
+
+function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w));
+  c.height = Math.max(1, Math.ceil(h));
+  return [c, c.getContext('2d') as CanvasRenderingContext2D];
+}
+
+function pathOf(p: Prim): Path2D {
+  const path = new Path2D();
+  if ('ell' in p) {
+    const [cx, cy, rx, ry, t] = p.ell;
+    path.ellipse(cx, cy, rx, ry, t, 0, TAU);
+  } else {
+    path.moveTo(p.poly[0], p.poly[1]);
+    for (let i = 2; i < p.poly.length; i += 2) path.lineTo(p.poly[i], p.poly[i + 1]);
+    path.closePath();
+  }
+  return path;
+}
+
+/** A piece's mask, over the whole painting. */
+function maskOf(ops: Op[]): HTMLCanvasElement {
+  const [c, g] = canvasOf(W, H);
+  for (const [sign, prim] of ops) {
+    g.globalCompositeOperation = sign === '+' ? 'source-over' : 'destination-out';
+    g.fillStyle = '#000';
+    g.fill(pathOf(prim));
+  }
+  return c;
+}
+
+/** Where a mask has anything, to keep each layer's canvas small. */
+function boundsOf(ops: Op[]): [number, number, number, number] {
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const [sign, prim] of ops) {
+    if (sign === '-') continue;
+    let bx0: number, by0: number, bx1: number, by1: number;
+    if ('ell' in prim) {
+      const [cx, cy, rx, ry, t] = prim.ell;
+      const ex = Math.hypot(rx * Math.cos(t), ry * Math.sin(t));
+      const ey = Math.hypot(rx * Math.sin(t), ry * Math.cos(t));
+      [bx0, by0, bx1, by1] = [cx - ex, cy - ey, cx + ex, cy + ey];
+    } else {
+      const xs = prim.poly.filter((_, i) => i % 2 === 0);
+      const ys = prim.poly.filter((_, i) => i % 2 === 1);
+      [bx0, by0, bx1, by1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    }
+    x0 = Math.min(x0, bx0);
+    y0 = Math.min(y0, by0);
+    x1 = Math.max(x1, bx1);
+    y1 = Math.max(y1, by1);
+  }
+  x0 = clamp(Math.floor(x0) - 2, 0, W);
+  y0 = clamp(Math.floor(y0) - 2, 0, H);
+  return [x0, y0, clamp(Math.ceil(x1) + 2, 0, W) - x0, clamp(Math.ceil(y1) + 2, 0, H) - y0];
+}
+
+/** Cut the painting into its pieces, front to back, and what is left over. */
+function cut(img: HTMLImageElement): { base: HTMLCanvasElement; layers: Record<string, Layer> } {
+  const layers: Record<string, Layer> = {};
+  const [taken, tg] = canvasOf(W, H);
+  for (const id of CLAIM) {
+    const ops = PAINT[id].mask;
+    const mask = maskOf(ops);
+    const [bx, by, bw, bh] = boundsOf(ops);
+    const [c, g] = canvasOf(bw, bh);
+    g.drawImage(mask, -bx, -by);
+    g.globalCompositeOperation = 'source-in';
+    g.drawImage(img, -bx, -by);
+    // What a nearer piece already took is not this one's.
+    g.globalCompositeOperation = 'destination-out';
+    g.drawImage(taken, -bx, -by);
+    tg.drawImage(mask, 0, 0);
+    const [lit, lg] = canvasOf(bw, bh);
+    lg.drawImage(c, 0, 0);
+    lg.globalCompositeOperation = 'source-in';
+    lg.fillStyle = glow(TINT[id], 1);
+    lg.fillRect(0, 0, bw, bh);
+    layers[id] = { x: bx, y: by, img: c, lit };
+  }
+  const [base, bg] = canvasOf(W, H);
+  bg.drawImage(img, 0, 0);
+  bg.globalCompositeOperation = 'destination-out';
+  bg.drawImage(taken, 0, 0);
+  return { base, layers };
+}
+
 export class Kit {
   visible = false;
-  /** The keyboard plays the kit even while it is not shown (the visualizer). */
+  /** The keyboard plays the kit even while it is not shown (the visualiser, or folded away). */
   keys = false;
   /** A hit by a person: touch, key or MIDI. Not the demo. */
   onHit: ((voice: Voice, vel: number) => void) | null = null;
@@ -186,9 +329,7 @@ export class Kit {
 
   private pieces: Piece[];
   private P: Record<string, Piece>;
-  private L: { W: number; H: number } = { W: LAND.W, H: LAND.H };
-  private base: Layout | null = null;
-  private ky = 1;
+  private L = { W, H };
   private view: { s: number; ox: number; oy: number } | null = null;
   private target: { s: number; ox: number; oy: number } | null = null;
   private T = 0;
@@ -203,16 +344,32 @@ export class Kit {
   private keymap: Record<string, Piece> = {};
   private fine = matchMedia('(hover: hover) and (pointer: fine)');
   private ctx!: CanvasRenderingContext2D;
+  /** The painting, once it has loaded and been cut apart. */
+  private art: { base: HTMLCanvasElement; layers: Record<string, Layer> } | null = null;
+  /** The painting has just arrived: one more frame is needed to show it. */
+  private fresh = false;
 
   constructor(private readonly audio: Audio) {
     this.pieces = DEFS.map((d, i) => ({
       ...d,
-      x: 0, y: 0, rx: 0, ry: 0, r: 0, d: 0, w: 0, h: 0, tilt: 0, gapC: 0, gapO: 0,
+      x: 0, y: 0, rx: 0, ry: 0, r: 0, d: 0, w: 0, h: 0, tilt: 0,
       hit: 0, hitT: -9, amp: 0, glow: 0, open: 0, flashOpen: 0,
       lum: 0, phase: i * 1.7,
+      ...GEO[d.id],
     }));
     this.P = Object.fromEntries(this.pieces.map((p) => [p.id, p]));
     for (const p of this.pieces) for (const k of p.keys ?? []) this.keymap[k] = p;
+    if (typeof Image !== 'undefined') {
+      const img = new Image();
+      img.src = paintedUrl;
+      img
+        .decode()
+        .then(() => {
+          this.art = cut(img);
+          this.fresh = true;
+        })
+        .catch(() => {});
+    }
     if ('requestMIDIAccess' in navigator) {
       this.midiState = 'off';
       // Already allowed once? Plug straight in, no prompt.
@@ -227,41 +384,12 @@ export class Kit {
 
   // ── layout ────────────────────────────────────────────────────────────────
 
-  /** Fit the kit into a box, in CSS pixels. */
+  /** Fit the painting into a box, in CSS pixels. On a tall phone it stands at the bottom, near the metronome. */
   layout(x0: number, y0: number, x1: number, y1: number): void {
-    const portrait = y1 - y0 > (x1 - x0) * 1.05;
-    const lay = portrait ? PORT : LAND;
-    // Tall phones stretch the gaps (never the drums); the kick and pedals stay on the floor.
-    let ky = 1;
-    if (portrait) {
-      const s0 = Math.min((x1 - x0) / lay.W, (y1 - y0) / lay.H, 1.9);
-      ky = clamp((y1 - y0) / (lay.H * s0), 1, 1.32);
-    }
-    if (lay !== this.base || Math.abs(ky - this.ky) > 0.005) this.apply(lay, ky);
-    const s = Math.min((x1 - x0) / this.L.W, (y1 - y0) / this.L.H, 1.9);
-    this.target = { s, ox: x0 + (x1 - x0 - this.L.W * s) / 2, oy: y0 + (y1 - y0 - this.L.H * s) / 2 };
+    const s = Math.min((x1 - x0) / W, (y1 - y0) / H, MAX_SCALE);
+    const spare = y1 - y0 - H * s;
+    this.target = { s, ox: x0 + (x1 - x0 - W * s) / 2, oy: y0 + spare * 0.62 };
     if (!this.view) this.view = { ...this.target };
-  }
-
-  private apply(lay: Layout, ky: number): void {
-    this.base = lay;
-    this.ky = ky;
-    this.L = { W: lay.W, H: lay.H * ky };
-    const drop = (ky - 1) * lay.H;
-    for (const p of this.pieces) {
-      const g = lay.p[p.id];
-      Object.assign(p, g);
-      const planted = p.kind === 'kick' || p.kind === 'pedal' || p.kind === 'hatpedal';
-      p.y = planted ? (g.y ?? 0) + drop : (g.y ?? 0) * ky;
-      if (p.kind === 'drum') p.ry = p.rx * PERSP;
-      if (p.kind === 'cym' || p.kind === 'hat') p.ry = p.rx * CYM;
-      if (p.kind === 'hat') {
-        p.gapC = p.rx * 0.07;
-        p.gapO = p.rx * 0.27;
-      }
-      if (p.kind === 'kick') p.r = p.rx;
-      p.tilt = g.tilt ?? 0;
-    }
   }
 
   /** Where the floor is on screen, in CSS pixels: its height, and how far it runs. */
@@ -294,6 +422,7 @@ export class Kit {
   show(voice: Voice, vel: number): void {
     if (voice === 'hatPedal') {
       this.P.hatPedal.hit = 1;
+      this.P.hatPedal.lum = Math.max(this.P.hatPedal.lum, 0.6);
       this.P.hatPedal.hitT = this.T;
       const h = this.P.hat;
       h.hitT = this.T;
@@ -303,7 +432,10 @@ export class Kit {
       return;
     }
     const p = this.P[VOICE_PIECE[voice]];
-    if (voice === 'kick') this.P.kickPedal.hit = 1;
+    if (voice === 'kick') {
+      this.P.kickPedal.hit = 1;
+      this.P.kickPedal.lum = Math.max(this.P.kickPedal.lum, vel * 0.7);
+    }
     if (voice === 'hatO' && !this.hatHeld) p.flashOpen = 1;
     this.animate(p, vel);
     this.onStrike?.(...this.outline(p), voice, vel);
@@ -347,8 +479,9 @@ export class Kit {
   // ── input ─────────────────────────────────────────────────────────────────
 
   private hitTest(p: Piece, x: number, y: number, pad: number): { n: number; vel: number; bell?: boolean } | null {
-    const dx = x - p.x;
-    const dy = y - p.y;
+    if (p.ghost) return null;
+    let dx = x - p.x;
+    let dy = y - p.y;
     switch (p.kind) {
       case 'drum': {
         const n = Math.hypot(dx / (p.rx + pad), dy / (p.ry + pad));
@@ -362,14 +495,17 @@ export class Kit {
       }
       case 'cym':
       case 'hat': {
-        const hry = Math.max(p.ry * 2.3, p.rx * 0.5);
-        const cy = p.kind === 'hat' ? dy - p.gapO * 0.4 : dy;
-        const n = Math.hypot(dx / (p.rx + pad), cy / (hry + pad));
+        // Into the cymbal's own tilt, then a generous oval: cymbals are thin targets.
+        const c = Math.cos(-p.tilt);
+        const s = Math.sin(-p.tilt);
+        [dx, dy] = [dx * c - dy * s, dx * s + dy * c];
+        const hry = p.ry * 1.9;
+        const n = Math.hypot(dx / (p.rx + pad), dy / (hry + pad));
         if (n > 1) return null;
-        return { n, vel: 0.95 - 0.25 * n, bell: Math.abs(dx) < p.rx * 0.2 && Math.abs(cy) < hry * 0.4 };
+        return { n, vel: 0.95 - 0.25 * n, bell: Math.abs(dx) < p.rx * 0.2 && Math.abs(dy) < hry * 0.5 };
       }
       default:
-        return Math.abs(dx) <= p.w * 0.6 + pad && Math.abs(dy) <= p.h * 0.6 + pad ? { n: 0, vel: 0.95 } : null;
+        return Math.abs(dx) <= p.w / 2 + pad && Math.abs(dy) <= p.h / 2 + pad ? { n: 0, vel: 0.95 } : null;
     }
   }
 
@@ -489,7 +625,8 @@ export class Kit {
   /** Advance the motion. Returns whether anything is still moving. */
   step(now: number, dt: number): boolean {
     this.T = now;
-    let active = false;
+    let active = this.fresh;
+    this.fresh = false;
     if (this.view && this.target) {
       const k = 1 - Math.exp(-dt * 14);
       for (const key of ['s', 'ox', 'oy'] as const) {
@@ -537,34 +674,20 @@ export class Kit {
 
   draw(ctx: CanvasRenderingContext2D, dpr: number): void {
     const v = this.view;
-    if (!v) return;
+    if (!v || !this.art) return;
     this.ctx = ctx;
     ctx.save();
     ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.ox, dpr * v.oy);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const { kick, hat } = this.P;
-    for (const p of this.pieces) {
-      switch (p.kind) {
-        case 'drum': this.drawDrum(p); break;
-        case 'kick': this.drawKick(p); break;
-        case 'cym': this.drawCym(p); break;
-        case 'hat': this.drawHat(p); break;
-        case 'pedal': this.pedal(p, this.hue(p, Math.max(this.wake(kick), p.hit)), Math.max(kick.hit, p.hit), 0); break;
-        case 'hatpedal': this.pedal(p, this.hue(p, Math.max(this.wake(hat) * 0.6, p.hit)), p.hit, hat.open); break;
-      }
-    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this.art.base, 0, 0);
+    for (const p of this.pieces) if (!p.ghost) this.piece(p);
     this.names();
     if (this.fine.matches) this.caps();
     ctx.restore();
   }
 
-  // ── line ──────────────────────────────────────────────────────────────────
-
-  /** A slow breath, each piece in its own time. */
-  private breath(p: Piece): number {
-    return 0.86 + 0.14 * Math.sin(this.T * 0.5 + p.phase);
-  }
+  // ── the pieces ────────────────────────────────────────────────────────────
 
   /** How awake a piece is: nothing at rest, everything just after it is struck. */
   private wake(p: Piece): number {
@@ -576,138 +699,116 @@ export class Kit {
     return blend(PALE, TINT[p.id], 0.1 + 0.9 * wake);
   }
 
-  /** Stroke the current path as one fine line. No glow around it. */
-  private line(c: RGB, a: number, w = 1): void {
-    if (a <= 0.004) return;
-    const { ctx } = this;
-    ctx.strokeStyle = glow(c, a);
-    ctx.lineWidth = this.px(w);
-    ctx.stroke();
-  }
-
-  /** An ellipse, as a line. */
-  private oval(x: number, y: number, rx: number, ry: number, tilt: number, c: RGB, a: number, w = 1): void {
-    if (rx <= 0 || ry <= 0) return;
-    const { ctx } = this;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, tilt, 0, TAU);
-    this.line(c, a, w);
-  }
-
-  // ── the pieces ────────────────────────────────────────────────────────────
-
-  /**
-   * Every piece is its edge and little else. Struck, the edge is what answers: it takes
-   * its colour, thickens for a moment, and the room lifts a copy of it off and carries
-   * it away (see room.ts).
-   */
-  private edge(p: Piece, x: number, y: number, rx: number, ry: number, tilt: number, inner: number): void {
-    const wake = this.wake(p);
-    const c = this.hue(p, wake);
-    const b = this.breath(p);
-    // Struck, it swells a little, the way the visualizer's cell does.
-    const k = 1 + 0.035 * p.hit + 0.012 * (b - 0.86) / 0.14;
-    rx *= k;
-    ry *= k;
-    this.glowCell(p, x, y, rx, ry, tilt, c, b, wake);
-    const a = 0.3 * b + 0.55 * wake;
-    this.oval(x, y, rx, ry, tilt, c, a, 1 + 1.1 * p.hit);
-    // A second, fainter line inside: the skin of a drum, the bell of a cymbal.
-    if (inner > 0) this.oval(x, y, rx * inner, ry * inner, tilt, c, a * 0.34, 0.8);
-    if (p.petals) this.flower(p, x, y, rx, ry, c, b, wake);
-  }
-
-  /** The light of a piece: a halo outside its edge, and a membrane inside it, brightest at the rim. */
-  private glowCell(p: Piece, x: number, y: number, rx: number, ry: number, tilt: number, c: RGB, b: number, wake: number): void {
-    const { ctx } = this;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    ctx.scale(1, ry / rx);
-    const halo = ctx.createRadialGradient(0, 0, rx * 0.92, 0, 0, rx * 1.32);
-    halo.addColorStop(0, glow(c, 0.035 * b + 0.16 * wake));
-    halo.addColorStop(1, glow(c, 0));
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx * 1.32, 0, TAU);
-    ctx.fill();
-    const skin = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    skin.addColorStop(0, glow(c, 0.015 + 0.1 * wake));
-    skin.addColorStop(0.65, glow(c, 0.02 + 0.07 * wake));
-    skin.addColorStop(1, glow(c, 0.07 * b + 0.22 * wake));
-    ctx.fillStyle = skin;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-    // After a hit, two soft rings spread from the middle of the head to its edge.
-    const age = this.T - p.hitT;
-    if (age >= 0 && age < 1.1 && p.amp > 0) {
-      for (const lag of [0, 0.16]) {
-        const t = (age - lag) / 0.9;
-        if (t <= 0 || t >= 1) continue;
-        const e = 1 - (1 - t) * (1 - t);
-        this.oval(x, y, rx * (0.12 + 0.86 * e), ry * (0.12 + 0.86 * e), tilt, c, (1 - t) * 0.42 * p.amp * (lag ? 0.6 : 1), 0.9);
-      }
-    }
-  }
-
-  /** A small flower at the heart of a drum, like the cells of the visualizer's ball. */
-  private flower(p: Piece, x: number, y: number, rx: number, ry: number, c: RGB, b: number, wake: number): void {
-    const n = p.petals ?? 0;
-    const a = 0.1 * b + 0.42 * wake;
-    if (a <= 0.004) return;
-    const { ctx } = this;
-    const sq = ry / rx;
-    const turn = p.phase + this.T * 0.05;
-    const reach = rx * (0.13 + 0.03 * p.hit);
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const ang = turn + (i * TAU) / n;
-      const px = x + Math.cos(ang) * reach;
-      const py = y + Math.sin(ang) * reach * sq;
-      ctx.moveTo(px + rx * 0.085, py);
-      ctx.ellipse(px, py, rx * 0.085, rx * 0.085 * sq, 0, 0, TAU);
-    }
-    this.line(c, a, 0.8);
-    this.oval(x, y, rx * 0.035, rx * 0.035 * sq, 0, c, a * 1.2, 0.8);
-  }
-
-  private drawDrum(p: Piece): void {
-    this.edge(p, p.x, p.y + p.hit * p.ry * 0.05, p.rx, p.ry, 0, 0.84);
-  }
-
-  private drawKick(p: Piece): void {
-    const r = p.r * (1 + p.hit * 0.012);
-    this.edge(p, p.x, p.y, r, r, 0, 0.84);
-  }
-
-  /** A pedal: a small oval on the floor that dips when it is pressed. */
-  private pedal(p: Piece, c: RGB, press: number, lift: number): void {
-    const rx = p.w * 0.4;
-    const ry = rx * PERSP;
-    this.oval(p.x, p.y + (press * 0.35 - lift * 0.7) * ry, rx, ry, 0, c, 0.3 * this.breath(p) + 0.6 * press, 1 + press);
-  }
-
   /** A struck cymbal tips and settles: slowly, and not for long. */
   private sway(p: Piece, damp: number, freq: number): { tilt: number; sq: number } {
     const a = this.T - p.hitT;
     const env = p.amp * Math.exp(-a * damp);
-    return { tilt: env * 0.05 * Math.sin(a * freq), sq: 1 + env * 0.16 * Math.sin(a * freq * 1.3 + 0.8) };
+    return { tilt: env * 0.045 * Math.sin(a * freq), sq: 1 + env * 0.06 * Math.abs(Math.sin(a * freq * 1.3 + 0.8)) };
   }
 
-  private drawCym(p: Piece): void {
-    const s = this.sway(p, 1.6, 7);
-    this.edge(p, p.x, p.y, p.rx, p.ry * s.sq, p.tilt + s.tilt, 0.12);
+  /**
+   * One piece: moved about its pivot, then lit. A drum swells a little and its head dips;
+   * the bass drum breathes out; a cymbal tips and settles; the hi-hat's top cymbal rises.
+   * Every motion only ever makes a piece bigger, so nothing behind it shows through.
+   */
+  private piece(p: Piece): void {
+    const layer = this.art?.layers[p.id];
+    if (!layer) return; // the bass drum pedal is part of the bass drum's layer
+    const { ctx } = this;
+    const paint = PAINT[p.id];
+    const [px, py] = paint.pivot;
+    const wake = this.wake(p);
+    let rot = 0;
+    let sx = 1;
+    let sy = 1;
+    let lift = 0;
+    let dip = 0;
+    switch (p.kind) {
+      case 'drum':
+        sx = sy = 1 + 0.024 * p.hit;
+        dip = 2.2 * p.hit;
+        break;
+      case 'kick':
+        sx = sy = 1 + 0.016 * p.hit;
+        break;
+      case 'cym': {
+        const s = this.sway(p, 1.6, 7);
+        rot = s.tilt;
+        sy = s.sq;
+        break;
+      }
+      case 'hat': {
+        const s = this.sway(p, 3 + (1 - p.open) * 4, 9);
+        rot = s.tilt * 0.6;
+        lift = 11 * p.open;
+        break;
+      }
+    }
+    // Lit from behind: a soft halo in the piece's colour while it rings.
+    if (wake > 0.01) {
+      const R = Math.max(layer.img.width, layer.img.height) * 0.62;
+      const cx = layer.x + layer.img.width / 2;
+      const cy = layer.y + layer.img.height / 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const halo = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R);
+      halo.addColorStop(0, glow(TINT[p.id], 0.16 * wake));
+      halo.addColorStop(1, glow(TINT[p.id], 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (lift > 0.3) {
+      // The rod shows in the gap the top cymbal leaves.
+      ctx.save();
+      ctx.strokeStyle = 'rgba(206, 204, 212, 0.9)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(HAT_ROD.x, HAT_ROD.y - lift - 6);
+      ctx.lineTo(HAT_ROD.x, HAT_ROD.y + 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(px, py + dip - lift);
+    ctx.rotate(rot);
+    ctx.scale(sx, sy);
+    ctx.translate(-px, -py);
+    ctx.drawImage(layer.img, layer.x, layer.y);
+    // Then its colour, laid over the paint while it rings.
+    const a = (p.kind === 'hatpedal' ? 0.25 : 0.42) * wake;
+    if (a > 0.004) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a;
+      ctx.drawImage(layer.lit, layer.x, layer.y);
+    }
+    ctx.restore();
+    this.rings(p);
   }
 
-  /** The hi-hat: two edges that part when the pedal lifts. */
-  private drawHat(p: Piece): void {
-    const gap = lerp(p.gapC, p.gapO, p.open);
-    const s = this.sway(p, 3 + (1 - p.open) * 4, 9);
-    this.oval(p.x, p.y + gap, p.rx * 0.99, p.ry, 0, this.hue(p), (0.2 * this.breath(p) + 0.3 * this.wake(p)) * (0.6 + 0.4 * p.open), 0.8);
-    this.edge(p, p.x, p.y, p.rx, p.ry * s.sq, s.tilt * 0.6, 0.12);
+  /** After a drum is hit, two soft rings spread across its head in its colour. */
+  private rings(p: Piece): void {
+    if (p.kind !== 'drum' && p.kind !== 'kick') return;
+    const age = this.T - p.hitT;
+    if (age < 0 || age >= 1.1 || p.amp <= 0) return;
+    const { ctx } = this;
+    const rx = p.r || p.rx;
+    const ry = p.r || p.ry;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const lag of [0, 0.16]) {
+      const t = (age - lag) / 0.9;
+      if (t <= 0 || t >= 1) continue;
+      const e = 1 - (1 - t) * (1 - t);
+      ctx.strokeStyle = glow(TINT[p.id], (1 - t) * 0.55 * p.amp * (lag ? 0.6 : 1));
+      ctx.lineWidth = this.px(1.2);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 2.2 * p.hit, rx * (0.12 + 0.86 * e), ry * (0.12 + 0.86 * e), 0, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** A piece's edge as the screen sees it: centre and radii, in CSS pixels. */
@@ -715,7 +816,7 @@ export class Kit {
     const s = this.view?.s ?? 1;
     const [x, y] = this.screen(p);
     const rx = p.r || p.rx || p.w * 0.4;
-    const ry = p.r || p.ry || p.w * 0.4 * PERSP;
+    const ry = p.r || p.ry || p.w * 0.16;
     return [x, y, rx * s, ry * s];
   }
 
@@ -729,21 +830,21 @@ export class Kit {
     return clamp(Math.max(played, p.glow, first, this.hover === p ? 1 : 0), 0, 1);
   }
 
-  /** Each piece's name, just under its edge, while it is being played. */
+  /** Each piece's name, beside it in the painting, while it is being played. */
   private names(): void {
     const { ctx } = this;
     ctx.font = `700 ${this.px(9)}px "Avenir Next", system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
+    ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${this.px(1.6)}px`;
     for (const p of this.pieces) {
-      if (!p.name) continue;
+      if (!p.name || p.ghost) continue;
       const a = this.nameAlpha(p);
       if (a <= 0.01) continue;
-      const c = this.hue(p, Math.max(this.wake(p), 0.5));
-      ctx.fillStyle = glow(c, a * 0.9);
-      const below = p.r || p.ry || p.w * 0.4 * PERSP;
-      ctx.fillText(p.name.toUpperCase(), p.x, p.y + below + this.px(8));
+      const paint = PAINT[p.id];
+      const c = paint.dark ? INK : this.hue(p, Math.max(this.wake(p), 0.5));
+      ctx.fillStyle = glow(c, a * (paint.dark ? 0.8 : 0.9));
+      ctx.fillText(p.name.toUpperCase(), paint.label[0], paint.label[1]);
     }
     if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
   }
@@ -752,14 +853,20 @@ export class Kit {
 
   private caps(): void {
     const { ctx } = this;
-    ctx.font = `600 ${this.px(10)}px "Avenir Next", system-ui, sans-serif`;
+    ctx.font = `700 ${this.px(10)}px "Avenir Next", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const p of this.pieces) {
-      if (!p.cap) continue;
-      ctx.fillStyle = `rgba(255,255,255,${this.hover === p ? 0.85 : 0.36 + 0.4 * p.lum})`;
-      const side = p.kind === 'cym' || p.kind === 'hat';
-      ctx.fillText(p.cap, p.x + (side ? p.rx * 0.5 : 0), p.y);
+      const at = PAINT[p.id]?.cap;
+      if (!p.cap || !at) continue;
+      const a = this.hover === p ? 0.95 : 0.5 + 0.4 * p.lum;
+      // A small dark disc under the letter, so it reads on cream heads and gold cymbals alike.
+      ctx.fillStyle = `rgba(21, 6, 25, ${a * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(at[0], at[1], this.px(9), 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.fillText(p.id === 'crashL' ? 'Q' : p.cap, at[0], at[1] + this.px(0.5));
     }
   }
 }

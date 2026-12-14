@@ -57,7 +57,9 @@ Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd h
 
 Dark, quiet, minimal: type, space, and one coral button. No boxes, nothing that floats.
 
-Each piece of the kit is a small cell of light, borrowed from the visualiser: a fine edge, a faint membrane inside it that is brighter towards the rim, a soft halo outside, and a small flower at the heart of each drum, all breathing slowly. Hit one and it fills with its colour, swells a little, soft rings spread across its head, and **its name appears** under it for a second and a half (all the names show together while the kit introduces itself, and on hover). A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
+The kit is a watercolour of a real five-piece kit, cut into layers: crash, ride, hi-hat (top cymbal on its own), snare, two toms, floor tom, bass drum with its pedal, and the hi-hat pedal. What is left over (stands, legs, the bottom hi-hat cymbal) stays still underneath. Hit a piece and it answers gently, the way the real one would: a drum swells and its head dips, a cymbal tips on its stand and settles, the hi-hat's top cymbal lifts with the pedal. It is lit in its own colour while it rings, soft rings spread across a drum's head, and **its name appears** beside it for a second and a half (all the names show together while the kit introduces itself, and on hover). Pieces only ever grow, never shrink, so no gap opens where one was cut out. The painting has one crash, so the second crash sound (K) plays on it too.
+
+The painting arrives as an SVG that holds a picture, not shapes. `python3 scripts/painted-kit.py kit.svg` turns it into `src/assets/kit-painted.webp`; `PAINT` in `src/kit.ts` says which part of it is which piece. A copy of its edge lifts off and travels out across the whole page with a few fainter echoes behind it, the way a tape echo repeats a note. The floor under the kit is one line that takes the shape of the sound (coral) and of the microphone (yellow).
 
 ## The visualiser
 
@@ -173,7 +175,7 @@ The programs are GPL-3.0 (`LICENSE`); the words and music in `src/book.json` com
 - **layogtima** ([layogtima.com](https://layogtima.com)): author.
 - **Sounds:** the Versilian Community Sample Library (CC0) for the Wood kit; the Strudel project's shared drum machine samples, fetched at run time.
 
-**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
+**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
 
 ## Not done yet
 

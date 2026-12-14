@@ -151,6 +151,18 @@ try {
     if (kitId !== 'wood') await page.waitForTimeout(250);
   }
   check('the acoustic kit goes live', kitId === 'wood', kitId);
+  // The painted kit: it is cut into its pieces, and touching a painted drum plays that drum.
+  check('the painting is cut into its pieces', await hit(() => !!window.__hit.kit.art && Object.keys(window.__hit.kit.art.layers).length >= 9));
+  for (const id of ['snare', 'kick', 'crashL', 'floor']) {
+    const at = await page.evaluate((id) => {
+      const k = window.__hit.kit, p = k.P[id], v = k.view;
+      return [v.ox + p.x * v.s, v.oy + p.y * v.s];
+    }, id);
+    const before = await page.evaluate((id) => window.__hit.kit.P[id].hitT, id);
+    await page.touchscreen.tap(at[0], at[1]);
+    await page.waitForTimeout(60);
+    check(`touching the painted ${id} plays it`, (await page.evaluate((id) => window.__hit.kit.P[id].hitT, id)) > before);
+  }
   await page.locator('#play').tap();
   check('stops', !(await hit(() => window.__hit.transport.playing)));
   await page.locator('[data-opt="demo"]').tap();
