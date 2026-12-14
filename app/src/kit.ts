@@ -1,14 +1,20 @@
 // The drum set, drawn on a canvas and played by touch, keys or MIDI. Where everything
 // stands and how it is played come from the stand-alone drum set page (../set). What it
-// looks like does not: here the kit is drawn in fine lines and nothing else. Each piece
-// is its own edge, pale, breathing slowly. Strike one and the edge answers first: it
-// takes its colour, and the room lifts a copy of it off and sends it out across the page,
-// with a few fainter echoes behind (see room.ts). No glow, no haze, nothing that floats.
+// looks like comes from the visualizer: each piece is a small cell of light. A fine edge,
+// a faint membrane inside it that is brighter towards the rim, a soft halo outside, and a
+// small flower at its heart, all breathing slowly, each in its own time. Strike one and it
+// fills with its colour, swells a little, soft rings spread across its head, its name
+// appears, and the room lifts a copy of its edge off and sends it out across the page
+// (see room.ts). Nothing floats, nothing flashes.
 
 import type { Audio, Voice } from './audio';
 import { CORAL, PLUM, WHITE, YELLOW, clamp, glow, lerp, mix, rgb, type RGB } from './palette';
 
 type Kind = 'cym' | 'kick' | 'pedal' | 'drum' | 'hat' | 'hatpedal';
+
+/** How long a piece's name stays after it is played, then how long it takes to go. */
+const NAME_HOLD = 1.2;
+const NAME_FADE = 0.6;
 
 interface Piece {
   id: string;
@@ -16,6 +22,10 @@ interface Piece {
   voice?: Voice;
   keys?: string[];
   cap?: string;
+  /** What a drummer calls it. */
+  name?: string;
+  /** Petals in the small flower at its heart; none for cymbals, which have a bell. */
+  petals?: number;
   bell?: boolean;
   x: number;
   y: number;
@@ -48,18 +58,18 @@ interface Layout {
 }
 
 // Draw order is back to front; hit-testing walks it in reverse.
-const DEFS: Pick<Piece, 'id' | 'kind' | 'voice' | 'keys' | 'cap' | 'bell'>[] = [
-  { id: 'ride', kind: 'cym', voice: 'ride', keys: ['KeyL', 'KeyO'], cap: 'L', bell: true },
-  { id: 'crashR', kind: 'cym', voice: 'crashR', keys: ['KeyK', 'KeyI'], cap: 'K' },
-  { id: 'crashL', kind: 'cym', voice: 'crashL', keys: ['KeyQ', 'KeyW'], cap: 'Q' },
-  { id: 'kick', kind: 'kick', voice: 'kick', keys: ['KeyB', 'KeyV', 'KeyN'], cap: 'B' },
+const DEFS: Pick<Piece, 'id' | 'kind' | 'voice' | 'keys' | 'cap' | 'name' | 'petals' | 'bell'>[] = [
+  { id: 'ride', kind: 'cym', voice: 'ride', keys: ['KeyL', 'KeyO'], cap: 'L', name: 'Ride', bell: true },
+  { id: 'crashR', kind: 'cym', voice: 'crashR', keys: ['KeyK', 'KeyI'], cap: 'K', name: 'Crash' },
+  { id: 'crashL', kind: 'cym', voice: 'crashL', keys: ['KeyQ', 'KeyW'], cap: 'Q', name: 'Crash' },
+  { id: 'kick', kind: 'kick', voice: 'kick', keys: ['KeyB', 'KeyV', 'KeyN'], cap: 'B', name: 'Bass drum', petals: 8 },
   { id: 'kickPedal', kind: 'pedal', voice: 'kick' },
-  { id: 'tom1', kind: 'drum', voice: 'tom1', keys: ['KeyD'], cap: 'D' },
-  { id: 'tom2', kind: 'drum', voice: 'tom2', keys: ['KeyF', 'KeyG'], cap: 'F' },
-  { id: 'hat', kind: 'hat', voice: 'hatC', keys: ['KeyA'], cap: 'A' },
-  { id: 'floor', kind: 'drum', voice: 'floor', keys: ['KeyJ', 'KeyH'], cap: 'J' },
-  { id: 'snare', kind: 'drum', voice: 'snare', keys: ['KeyS'], cap: 'S' },
-  { id: 'hatPedal', kind: 'hatpedal', keys: ['KeyZ', 'ShiftLeft'], cap: 'Z' },
+  { id: 'tom1', kind: 'drum', voice: 'tom1', keys: ['KeyD'], cap: 'D', name: 'High tom', petals: 5 },
+  { id: 'tom2', kind: 'drum', voice: 'tom2', keys: ['KeyF', 'KeyG'], cap: 'F', name: 'Mid tom', petals: 5 },
+  { id: 'hat', kind: 'hat', voice: 'hatC', keys: ['KeyA'], cap: 'A', name: 'Hi-hat' },
+  { id: 'floor', kind: 'drum', voice: 'floor', keys: ['KeyJ', 'KeyH'], cap: 'J', name: 'Floor tom', petals: 5 },
+  { id: 'snare', kind: 'drum', voice: 'snare', keys: ['KeyS'], cap: 'S', name: 'Snare', petals: 6 },
+  { id: 'hatPedal', kind: 'hatpedal', keys: ['KeyZ', 'ShiftLeft'], cap: 'Z', name: 'Hi-hat pedal' },
 ];
 
 const LAND: Layout = {
@@ -284,6 +294,7 @@ export class Kit {
   show(voice: Voice, vel: number): void {
     if (voice === 'hatPedal') {
       this.P.hatPedal.hit = 1;
+      this.P.hatPedal.hitT = this.T;
       const h = this.P.hat;
       h.hitT = this.T;
       h.amp = 0.35;
@@ -543,6 +554,7 @@ export class Kit {
         case 'hatpedal': this.pedal(p, this.hue(p, Math.max(this.wake(hat) * 0.6, p.hit)), p.hit, hat.open); break;
       }
     }
+    this.names();
     if (this.fine.matches) this.caps();
     ctx.restore();
   }
@@ -592,10 +604,74 @@ export class Kit {
   private edge(p: Piece, x: number, y: number, rx: number, ry: number, tilt: number, inner: number): void {
     const wake = this.wake(p);
     const c = this.hue(p, wake);
-    const a = 0.34 * this.breath(p) + 0.6 * wake;
-    this.oval(x, y, rx, ry, tilt, c, a, 1 + 1.3 * p.hit);
+    const b = this.breath(p);
+    // Struck, it swells a little, the way the visualizer's cell does.
+    const k = 1 + 0.035 * p.hit + 0.012 * (b - 0.86) / 0.14;
+    rx *= k;
+    ry *= k;
+    this.glowCell(p, x, y, rx, ry, tilt, c, b, wake);
+    const a = 0.3 * b + 0.55 * wake;
+    this.oval(x, y, rx, ry, tilt, c, a, 1 + 1.1 * p.hit);
     // A second, fainter line inside: the skin of a drum, the bell of a cymbal.
-    if (inner > 0) this.oval(x, y, rx * inner, ry * inner, tilt, c, a * 0.38, 0.8);
+    if (inner > 0) this.oval(x, y, rx * inner, ry * inner, tilt, c, a * 0.34, 0.8);
+    if (p.petals) this.flower(p, x, y, rx, ry, c, b, wake);
+  }
+
+  /** The light of a piece: a halo outside its edge, and a membrane inside it, brightest at the rim. */
+  private glowCell(p: Piece, x: number, y: number, rx: number, ry: number, tilt: number, c: RGB, b: number, wake: number): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.scale(1, ry / rx);
+    const halo = ctx.createRadialGradient(0, 0, rx * 0.92, 0, 0, rx * 1.32);
+    halo.addColorStop(0, glow(c, 0.035 * b + 0.16 * wake));
+    halo.addColorStop(1, glow(c, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx * 1.32, 0, TAU);
+    ctx.fill();
+    const skin = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    skin.addColorStop(0, glow(c, 0.015 + 0.1 * wake));
+    skin.addColorStop(0.65, glow(c, 0.02 + 0.07 * wake));
+    skin.addColorStop(1, glow(c, 0.07 * b + 0.22 * wake));
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // After a hit, two soft rings spread from the middle of the head to its edge.
+    const age = this.T - p.hitT;
+    if (age >= 0 && age < 1.1 && p.amp > 0) {
+      for (const lag of [0, 0.16]) {
+        const t = (age - lag) / 0.9;
+        if (t <= 0 || t >= 1) continue;
+        const e = 1 - (1 - t) * (1 - t);
+        this.oval(x, y, rx * (0.12 + 0.86 * e), ry * (0.12 + 0.86 * e), tilt, c, (1 - t) * 0.42 * p.amp * (lag ? 0.6 : 1), 0.9);
+      }
+    }
+  }
+
+  /** A small flower at the heart of a drum, like the cells of the visualizer's ball. */
+  private flower(p: Piece, x: number, y: number, rx: number, ry: number, c: RGB, b: number, wake: number): void {
+    const n = p.petals ?? 0;
+    const a = 0.1 * b + 0.42 * wake;
+    if (a <= 0.004) return;
+    const { ctx } = this;
+    const sq = ry / rx;
+    const turn = p.phase + this.T * 0.05;
+    const reach = rx * (0.13 + 0.03 * p.hit);
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const ang = turn + (i * TAU) / n;
+      const px = x + Math.cos(ang) * reach;
+      const py = y + Math.sin(ang) * reach * sq;
+      ctx.moveTo(px + rx * 0.085, py);
+      ctx.ellipse(px, py, rx * 0.085, rx * 0.085 * sq, 0, 0, TAU);
+    }
+    this.line(c, a, 0.8);
+    this.oval(x, y, rx * 0.035, rx * 0.035 * sq, 0, c, a * 1.2, 0.8);
   }
 
   private drawDrum(p: Piece): void {
@@ -641,6 +717,35 @@ export class Kit {
     const rx = p.r || p.rx || p.w * 0.4;
     const ry = p.r || p.ry || p.w * 0.4 * PERSP;
     return [x, y, rx * s, ry * s];
+  }
+
+  // ── names ─────────────────────────────────────────────────────────────────
+
+  /** How much of a piece's name shows: while it is played and a moment after, and in the opening sweep. */
+  private nameAlpha(p: Piece): number {
+    const since = this.T - p.hitT;
+    const played = since < NAME_HOLD ? 1 : since < NAME_HOLD + NAME_FADE ? 1 - (since - NAME_HOLD) / NAME_FADE : 0;
+    const first = this.everHit ? 0 : 0.42;
+    return clamp(Math.max(played, p.glow, first, this.hover === p ? 1 : 0), 0, 1);
+  }
+
+  /** Each piece's name, just under its edge, while it is being played. */
+  private names(): void {
+    const { ctx } = this;
+    ctx.font = `700 ${this.px(9)}px "Avenir Next", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${this.px(1.6)}px`;
+    for (const p of this.pieces) {
+      if (!p.name) continue;
+      const a = this.nameAlpha(p);
+      if (a <= 0.01) continue;
+      const c = this.hue(p, Math.max(this.wake(p), 0.5));
+      ctx.fillStyle = glow(c, a * 0.9);
+      const below = p.r || p.ry || p.w * 0.4 * PERSP;
+      ctx.fillText(p.name.toUpperCase(), p.x, p.y + below + this.px(8));
+    }
+    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
   }
 
   // ── which key plays what, where there is a keyboard ───────────────────────

@@ -98,8 +98,8 @@ export class Room {
         // The echoes fall a little further behind as they travel.
         const grow = gone - behind * gap * (1 + age * 0.7);
         if (grow <= 0) return;
-        ctx.strokeStyle = glow(r.color, 0.7 * faint * fade);
-        ctx.lineWidth = i === 0 ? 1.1 : 0.8;
+        ctx.strokeStyle = glow(r.color, 0.5 * faint * fade);
+        ctx.lineWidth = i === 0 ? 0.9 : 0.7;
         ctx.beginPath();
         ctx.ellipse(r.x, r.y, r.rx + grow, r.ry + grow, 0, 0, TAU);
         ctx.stroke();
