@@ -311,7 +311,7 @@ def pages(fmt):
                                 dict(hairpin='<', **{'from': (12, 0.3), 'to': (14, 3.6)}), dict(bar=15, text='f')],
                          note='Alternate hands, right first. Line 3 whispers. Line 4 grows.'),
                       ex('G2', 'Small Hours', 3,
-                         'h h h h / -1 | h h h h / -2 s s | c h h h / b s b s | h h h h / b s b8 b8 s | '
+                         'h h h h / -2 -2 | h h h h / -2 s s | c h h h / b s b s | h h h h / b s b8 b8 s | '
                          'h h h h / b s b s | h h h h / b s b8 b8 s | h h h h / b s b s | s8 s8 s8 s8 t8 t8 f8 f8 | '
                          'c r r r / b s b s | r r r r / b s b8 b8 s | r r r r / b - s - | r r r r / b - s s | '
                          'c8 h8 h8*6 / b s b s | h8*8 / b s b8 b8 s | s8 s8 t8 t8 f8 f8 f8 f8 | c - -2 / b _ _2',
@@ -494,7 +494,7 @@ def pages(fmt):
         ('1812', 'Charles Ashworth prints a drum manual and calls the exercises “rudiments”.', 'X1'),
         ('late 1800s', 'Double drumming: one player, two drums, no pedal.', 'X2'),
         ('1909', 'William F. Ludwig patents the first bass drum pedal to sell widely. Chicago.', 'W9'),
-        ('1910s–20s', '“Trap” kits pile woodblocks, cowbells and Chinese tom-toms around one drummer. Baby '
+        ('1910s–20s', '“Trap” kits pile woodblocks, cowbells and Chinese <span style="white-space:nowrap">tom-toms</span> around one drummer. Baby '
                       'Dodds of New Orleans becomes one of the first great kit players.', 'W14'),
         ('c. 1926', 'The floor-level “low-boy” cymbals rise to stick height. Hello, hi-hat.', 'W10'),
         ('1930s', 'Jo Jones, with Count Basie, moves the time from bass drum to hi-hat.', 'X4'),
@@ -611,8 +611,8 @@ def pages(fmt):
                       '<p>Swiss and Basel drum corps. Charles Ashworth. William F. Ludwig. Baby Dodds and the '
                       'New Orleans second line. Jo Jones. Gene Krupa. Kenny Clarke. Earl Palmer. Bo Diddley. '
                       'Joe Morello. Clyde Stubblefield. Gregory Coleman. Earl Young. Steve Reich.</p>'
-                      '<p>Afro-Cuban clave. Carnatic konnakol. Brazilian samba. Japanese taiko. Detroit soul. '
-                      'Disco.</p>'
+                      '<p>Afro-Cuban clave. Carnatic konnakol. Brazilian samba. Japanese taiko. '
+                      'Carlton Barrett and Jamaican reggae. Detroit soul. Disco.</p>'
                       '<h3>Made with AI. Checked by a human.</h3>'
                       '<p>AI wrote nearly all the code and the first draft of every line, to layogtima’s direction. '
                       'layogtima plays every line, reads every page and signs off every fix.</p>'

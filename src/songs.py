@@ -140,7 +140,7 @@ def pages():
                          'The last one gets the crash.',
                     change='Play it after G1. Play it after everything.'),
                  ex('S13', 'False Ending', 3,
-                    's8 s8 t8 t8 f8 f8 f8 f8 | c - -2 / b _ _2 | -1 | s8 s8 t8 t8 f8 f8 f8 f8 | >c - >c - / >b _ >b _ | c - -2 / b _ _2',
+                    's8 s8 t8 t8 f8 f8 f8 f8 | c - -2 / b _ _2 | -2 -2 | s8 s8 t8 t8 f8 f8 f8 f8 | >c - >c - / >b _ >b _ | c - -2 / b _ _2',
                     when='6 bars',
                     marks=[dict(bar=2, where='above', text='WAIT')],
                     note='End it. Wait a whole bar. End it again, bigger. Works once per audience.',

@@ -192,7 +192,11 @@ def render_system(bars, time, width, first, opts, labels):
                 if ev['rest']:
                     if ev['hidden']:
                         continue
-                    centre = 6 if (bar['two'] and ev['kind'] == 'u') else 0
+                    # An upper-voice rest sits above the staff, unless the lower voice is silent at the
+                    # same moment (a hidden rest of the same length): then it is one shared rest, mid-staff.
+                    shared = any(o is not voice and any(e['rest'] and e['hidden'] and e['t'] == ev['t'] and
+                                                        e['dur'] == ev['dur'] for e in o) for o in bar['voices'])
+                    centre = 6 if (bar['two'] and ev['kind'] == 'u' and not shared) else 0
                     if ev['n'] == 4:
                         body.append(quarter_rest(x, Y(centre)))
                     elif ev['n'] == 8:

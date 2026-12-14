@@ -9,6 +9,9 @@ mkdirSync(OUT, { recursive: true });
 const server = await preview({ preview: { port: 4333, strictPort: false }, logLevel: 'silent' });
 const url = `${server.resolvedUrls.local[0]}?debug`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+// Pass names to take only some: node scripts/bookshots.mjs phone-kit phone-page
+const only = process.argv.slice(2);
+const want = (name) => !only.length || only.includes(name);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(viewport, scale, phone = false) {
@@ -22,7 +25,7 @@ const save = async (page, name) => (await page.evaluate(() => document.activeEle
 
 try {
   // 1. The visualizer, tall, in the booklet's own colours, with nothing else on screen.
-  {
+  if (want('viz')) {
     const page = await open({ width: 720, height: 1020 }, 3);
     await page.locator('#nav button[data-go="kit"]').click();
     await page.locator('#viz').click();
@@ -42,7 +45,7 @@ try {
   }
 
   // 2. Phone: the kit being played, names showing.
-  {
+  if (want('phone-kit')) {
     const page = await open({ width: 390, height: 844 }, 3, true);
     await page.locator('#nav button[data-go="kit"]').click();
     await wait(600);
@@ -55,7 +58,7 @@ try {
   }
 
   // 3. Phone: a page of music, Glitterball.
-  {
+  if (want('phone-page')) {
     const page = await open({ width: 390, height: 844 }, 3, true);
     await page.locator('#parts [data-part="show"]').click();
     await page.locator('#book .row[data-id="S3"]').click();
@@ -65,7 +68,7 @@ try {
   }
 
   // 4. Phone: the book, the list of everything.
-  {
+  if (want('phone-book')) {
     const page = await open({ width: 390, height: 844 }, 3, true);
     await wait(500);
     await save(page, 'phone-book');
