@@ -5,6 +5,7 @@
 // frame, picks a loudness layer from how hard it was struck, and never plays the same take
 // twice running. Which samples those are is the business of ./kits.
 
+import type { Heard } from './bands';
 import { filesOf, layerFor, localBank, KITS, type Bank, type KitDef, type Part, type Voice } from './kits';
 
 export type { Voice } from './kits';
@@ -36,6 +37,10 @@ export class Audio {
   private room: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private scopeBuf = new Float32Array(2048);
+  /** A second ear on the kit alone, without the click, for the visualizer to take its shape from. */
+  private tap: AnalyserNode | null = null;
+  private tapFreq = new Uint8Array(1024);
+  private tapWave = new Float32Array(2048);
   /** Files on their way down, and files ready to play. */
   private raw = new Map<string, Promise<ArrayBuffer>>();
   private buffers = new Map<string, AudioBuffer>();
@@ -108,6 +113,12 @@ export class Audio {
     this.kitBus = ctx.createGain();
     this.kitBus.gain.value = this.kitLevel;
     this.kitBus.connect(this.out);
+    this.tap = ctx.createAnalyser();
+    this.tap.fftSize = 2048;
+    this.tap.smoothingTimeConstant = 0;
+    this.tap.minDecibels = -90;
+    this.tap.maxDecibels = -20;
+    this.kitBus.connect(this.tap).connect(mute);
     this.clickBus = ctx.createGain();
     this.clickBus.gain.value = this.clickLevel;
     this.clickBus.connect(this.out);
@@ -350,5 +361,13 @@ export class Audio {
     let peak = 0;
     for (const v of this.scopeBuf) peak = Math.max(peak, Math.abs(v));
     return { data: this.scopeBuf, peak };
+  }
+
+  /** What the kit alone sounds like right now, band by band; null whenever scope() is. */
+  spectrum(): Heard | null {
+    if (!this.tap || !this.ctx || !this.running || this.ctx.currentTime > this.quietAt) return null;
+    this.tap.getByteFrequencyData(this.tapFreq);
+    this.tap.getFloatTimeDomainData(this.tapWave);
+    return { freq: this.tapFreq, wave: this.tapWave, hz: this.ctx.sampleRate / this.tap.fftSize };
   }
 }

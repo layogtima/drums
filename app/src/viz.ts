@@ -15,6 +15,7 @@
 //
 // It is also an instrument: touch a layer and its drum plays (see `voiceAt`).
 
+import type { Heard } from './bands';
 import type { Voice } from './audio';
 import { ABYSS, CORAL, PLUM, PURPLE, WHITE, YELLOW, clamp, glow, mix, rgb, type RGB } from './palette';
 
@@ -118,6 +119,8 @@ export interface Lights {
   /** The colours it was modelled on (true), or the booklet's four (false). */
   neon: boolean;
   readonly energy: number;
+  /** What is sounding: the kit, and the microphone when it is listening. */
+  hear(out: Heard | null, mic: Heard | null): void;
   place(x0: number, y0: number, x1: number, y1: number): void;
   hit(voice: Voice, vel: number): void;
   beat(first: boolean): void;
@@ -130,6 +133,9 @@ export class Viz implements Lights {
   still = false;
   level = 0;
   neon = false;
+
+  /** The flat one does not take its shape from the sound. */
+  hear(): void {}
 
   private cells = football();
   private seeds = confetti();

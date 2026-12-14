@@ -32,6 +32,8 @@ const kit = new Kit(audio);
 /** The flat visualizer, until the deep one has been opened and found to work. */
 let lights: Lights = new Viz();
 let deep: boolean | null = null;
+/** For tests: stop the frame loop driving the visualizer, so a script can step it frame by frame. */
+let frozen = false;
 const ear = new Ear();
 const scorer = new Scorer();
 
@@ -395,7 +397,10 @@ function frame(ms: number): void {
   const mic = ear.active ? ear.scope() : null;
   lights.still = calm.matches;
   lights.level = Math.max(out?.peak ?? 0, mic?.peak ?? 0);
-  if (viz) lights.step(dt);
+  if (viz && !frozen) {
+    lights.hear(audio.spectrum(), ear.active ? ear.spectrum() : null);
+    lights.step(dt);
+  }
   const loud = (out?.peak ?? 0) > 0.002 || (mic?.peak ?? 0) > 0.004;
   // Something happening is drawn every frame. Nothing happening still drifts and breathes,
   // but twenty times a second is plenty for that, and kinder to a phone's battery.
@@ -405,8 +410,9 @@ function frame(ms: number): void {
     dirty = false;
     drawnAt = now;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (viz) lights.draw(ctx, innerWidth, innerHeight, dpr);
-    else {
+    if (viz) {
+      if (!frozen) lights.draw(ctx, innerWidth, innerHeight, dpr);
+    } else {
       room.draw(ctx, innerWidth, innerHeight, T, floor(), out, mic);
       if (kit.visible) kit.draw(ctx, dpr);
     }
@@ -1083,5 +1089,5 @@ void chooseKit(saved.kit, false);
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts }) } });
+  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, set frozen(on: boolean) { frozen = on; }, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts }) } });
 }

@@ -3,6 +3,7 @@
 // automatic gain) is asked to stand down, because all three smear a drum hit.
 
 import type { Audio } from './audio';
+import type { Heard } from './bands';
 import type { Onset } from './onset';
 import workletUrl from './onset-worklet.ts?worker&url';
 
@@ -19,6 +20,7 @@ export class Ear {
   private node: AudioWorkletNode | null = null;
   private analyser: AnalyserNode | null = null;
   private buf = new Float32Array(1024);
+  private freq = new Uint8Array(512);
   private loaded = false;
 
   static get supported(): boolean {
@@ -55,6 +57,9 @@ export class Ear {
     };
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 1024;
+    this.analyser.smoothingTimeConstant = 0;
+    this.analyser.minDecibels = -90;
+    this.analyser.maxDecibels = -20;
     // The worklet's output is silence; wiring it to the speakers only keeps it running.
     const mute = ctx.createGain();
     mute.gain.value = 0;
@@ -87,5 +92,13 @@ export class Ear {
     let peak = 0;
     for (const v of this.buf) peak = Math.max(peak, Math.abs(v));
     return { data: this.buf, peak };
+  }
+
+  /** What the microphone hears right now, band by band. */
+  spectrum(): Heard | null {
+    if (!this.analyser) return null;
+    this.analyser.getByteFrequencyData(this.freq);
+    this.analyser.getFloatTimeDomainData(this.buf);
+    return { freq: this.freq, wave: this.buf, hz: this.analyser.context.sampleRate / this.analyser.fftSize };
   }
 }

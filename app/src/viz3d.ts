@@ -1,28 +1,32 @@
-// The visualizer, in depth. A real scene on the graphics card, not a drawing of one.
+// The visualizer, in depth: a living cell, drawn on the graphics card.
 //
-// In the middle hangs a glass ball tiled like a football, a flower in every cell, with a
-// second ball of flowers turning the other way inside it. Out of it, in every direction,
-// grow spikes strung with fine lines. Round that is a cage of dotted bands, and a bigger
-// one round that, and through all of it drifts confetti. A camera circles the lot and,
-// when a cymbal crashes, dives in through the cage.
+// In the middle floats a body of red jelly, tiled like a football with a flower in every
+// cell. Round it hangs a translucent membrane in soft lobes, round that a wall of rings
+// that just touch, and a bigger wall round that, and through all of it drift soft
+// bubbles. Nothing in it is sharp.
 //
-//   the ball     bass drum: it swells, lights from inside, and throws off a ring
-//   the spikes   snare: they shoot outward and burn white at the tips
-//   the cages    the three toms, one part each: they flash, and their dots run
-//   the confetti hi-hat
-//   the rays     crash and ride, and the crash sends the camera in
+// It breathes, slowly, and it has a heartbeat: lub-dub, at rest about once a second, and
+// in time with the metronome when that is running. Left alone that is all it does.
 //
-// Left alone it all but stops: dim, and barely turning. It moves because it is played,
-// and it settles again a few seconds after the playing stops.
+// Played, it takes its shape from the sound itself: the kit's spectrum, twelve bands from
+// thump to hiss, pushes out lobes of matching size. Low sounds swell and squash the body,
+// the middle blooms the membrane, the top shivers it. A wooden kick and an 808 kick do not
+// make the same shape.
 //
-// Everything is light added to light. The picture is then left to linger and drift
-// outward (so moving things leave trails), blurred into a glow, and streaked from the
-// centre, which is most of why it looks like something seen through a prism.
+//   the body       bass drum: it swells and squashes, and throws off a slow wide ripple
+//   the membrane   snare: its lobes bloom
+//   the walls      the three toms, one ring set each: the rings widen and their beads run
+//   the bubbles    hi-hat: they puff up and drift outward
+//   the sky        crash and ride: a slow tide of light, and the crash draws the camera in
 //
-// No library: this is WebGL 2 and about six small programs. If the browser has no WebGL 2
-// the flat visualizer in viz.ts is used instead.
+// A note changes shape at once and light only slowly and only a little, so it never
+// flashes. Brightening is also held to a few steps a frame at the very end.
+//
+// No library: WebGL 2 and eight small programs. Without WebGL 2, the flat visualizer in
+// viz.ts is used instead.
 
 import type { Voice } from './audio';
+import { BANDS, Bands, type Heard, VOICE_BANDS, WAVE } from './bands';
 import { clamp } from './palette';
 import type { Lights } from './viz';
 
@@ -40,7 +44,6 @@ const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
 const norm = (a: V3): V3 => mul(a, 1 / (len(a) || 1));
-const mix3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** A turn about an axis, as a 3×3 matrix (column by column). */
 function turn(axis: V3, angle: number): M3 {
@@ -58,7 +61,6 @@ function mulM(a: M3, b: M3): M3 {
 }
 
 const apply = (m: M3, v: V3): V3 => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
-const transpose = (m: M3): M3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 
 /** A cheap, repeatable random number. */
 function hash(n: number): number {
@@ -74,6 +76,9 @@ function frame(d: V3, toward: V3): [V3, V3] {
   return [t1, cross(d, t1)];
 }
 
+/** Seconds-based easing toward a value, the same at any frame rate. */
+const ease = (dt: number, tau: number): number => 1 - Math.exp(-dt / tau);
+
 // ── the solid everything is built on ─────────────────────────────────────────
 
 interface Solid {
@@ -81,10 +86,8 @@ interface Solid {
   V: V3[];
   /** The middles of its 20 faces. */
   F: V3[];
-  /** Its 30 edges, as pairs of corners. */
-  E: [number, number][];
-  /** For each corner, its five neighbours, in order round it. */
-  ring: number[][];
+  /** Its 20 faces, as corner triples. */
+  T: [number, number, number][];
 }
 
 function icosahedron(): Solid {
@@ -101,21 +104,20 @@ function icosahedron(): Solid {
   }
   const edge = len(sub(V[0], V[2]));
   const near = (i: number, j: number): boolean => Math.abs(len(sub(V[i], V[j])) - edge) < 0.01;
-  const E: [number, number][] = [];
   const F: V3[] = [];
+  const T: [number, number, number][] = [];
   for (let i = 0; i < 12; i++) {
     for (let j = i + 1; j < 12; j++) {
       if (!near(i, j)) continue;
-      E.push([i, j]);
-      for (let k = j + 1; k < 12; k++) if (near(j, k) && near(i, k)) F.push(norm(add(add(V[i], V[j]), V[k])));
+      for (let k = j + 1; k < 12; k++) {
+        if (near(j, k) && near(i, k)) {
+          F.push(norm(add(add(V[i], V[j]), V[k])));
+          T.push([i, j, k]);
+        }
+      }
     }
   }
-  const ring = V.map((v, i) => {
-    const around = V.map((_, j) => j).filter((j) => j !== i && near(i, j));
-    const [t1, t2] = frame(v, V[around[0]]);
-    return around.sort((a, b) => Math.atan2(dot(V[a], t2), dot(V[a], t1)) - Math.atan2(dot(V[b], t2), dot(V[b], t1)));
-  });
-  return { V, F, E, ring };
+  return { V, F, T };
 }
 
 /** The sixty turns that leave an icosahedron looking the same. */
@@ -132,16 +134,105 @@ function symmetries(s: Solid): M3[] {
   return found;
 }
 
-// ── layers of line ───────────────────────────────────────────────────────────
+/** One of each pair of opposite directions: a lobe at one end is a lobe at the other. */
+const halve = (ds: V3[]): V3[] => ds.filter((d, i) => !ds.slice(0, i).some((e) => dot(d, e) < -0.999));
 
-const L = { spikeV: 0, spikeF: 1, spikeE: 2, needle: 3, cagePent: 4, cageHex: 5, outer: 6, ray: 7, web: 8 } as const;
-const LAYERS = 9;
-/** Which turning frame a thing belongs to: the ball's, the cage's, or the confetti's. */
-const FRAME = { ball: 0, cage: 1, field: 2 } as const;
-const BALL = 1;
+/** A sphere of evenly spread points, made by splitting each face of the icosahedron in four, `level` times. */
+function icosphere(s: Solid, level: number): { pos: Float32Array; idx: Uint16Array } {
+  const pts: V3[] = s.V.map((v) => [...v] as V3);
+  let tris = s.T.map(([a, b, c]) => {
+    // the same way round every time, outward
+    const n = cross(sub(s.V[b], s.V[a]), sub(s.V[c], s.V[a]));
+    return dot(n, s.V[a]) > 0 ? [a, b, c] : [a, c, b];
+  });
+  for (let l = 0; l < level; l++) {
+    const mid = new Map<string, number>();
+    const half = (a: number, b: number): number => {
+      const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+      let m = mid.get(key);
+      if (m === undefined) {
+        m = pts.length;
+        pts.push(norm(add(pts[a], pts[b])));
+        mid.set(key, m);
+      }
+      return m;
+    };
+    const next: number[][] = [];
+    for (const [a, b, c] of tris) {
+      const ab = half(a, b);
+      const bc = half(b, c);
+      const ca = half(c, a);
+      next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+    }
+    tris = next;
+  }
+  return { pos: new Float32Array(pts.flat()), idx: new Uint16Array(tris.flat()) };
+}
+
+// ── the walls: rings that just touch ─────────────────────────────────────────
+
+const L = { wallV: 0, wallF: 1, outer: 2, innerV: 3, innerF: 4 } as const;
+const LAYERS = 5;
+const BODY = 1;
+const SKIN = 1.42;
 const CAGE = 2.9;
-const OUTER = 6.8;
+const OUTER = 6.4;
 const LINE = 19; // numbers per line
+const DEG = Math.PI / 180;
+
+/**
+ * Every ring in the walls, as short straight pieces: nineteen numbers each. Round each
+ * corner of the icosahedron and each face sits a circle, sized so neighbours just touch;
+ * a bigger set of twelve sits further out. When its layer grows, a ring widens.
+ */
+function buildWalls(s: Solid): Float32Array {
+  const out: number[] = [];
+  const ring = (c: V3, angle: number, R: number, layer: number, width: number, dots: number, segs: number): void => {
+    const [t1, t2] = frame(c, c[2] > 0.9 || c[2] < -0.9 ? [1, 0, 0] : [0, 0, 1]);
+    const at = (k: number): { p: V3; g: V3 } => {
+      const a = (k / segs) * TAU;
+      const u = add(mul(t1, Math.cos(a)), mul(t2, Math.sin(a)));
+      const p = mul(add(mul(c, Math.cos(angle)), mul(u, Math.sin(angle))), R);
+      // which way it moves as the ring widens: along the sphere, away from the centre
+      const g = mul(add(mul(c, -Math.sin(angle)), mul(u, Math.cos(angle))), R * angle);
+      return { p, g };
+    };
+    for (let k = 0; k < segs; k++) {
+      const A = at(k);
+      const B = at(k + 1);
+      out.push(...A.p, ...B.p, ...A.g, ...B.g, layer, dots, hash(out.length), width, 1, k / segs, 1 / segs);
+    }
+  };
+  // 20.9° round each face and 16.5° round each corner: every neighbour just touches.
+  s.V.forEach((v) => {
+    ring(v, 16.5 * DEG, CAGE, L.wallV, 3.2, 9, 40);
+    ring(v, 16.5 * 0.6 * DEG, CAGE, L.innerV, 1.4, 0, 32);
+  });
+  s.F.forEach((f) => {
+    ring(f, 20.9 * DEG, CAGE, L.wallF, 3.2, 11, 44);
+    ring(f, 20.9 * 0.6 * DEG, CAGE, L.innerF, 1.4, 0, 32);
+  });
+  s.V.forEach((v) => ring(v, 31.7 * DEG, OUTER, L.outer, 3.4, 17, 64));
+  return new Float32Array(out);
+}
+
+/** Bubbles: thirty, each seen sixty times over. Seven numbers each. */
+function buildBubbles(sym: M3[]): Float32Array {
+  const out: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    const a = hash(i * 3 + 1) * TAU;
+    const c = hash(i * 3 + 2) * 2 - 1;
+    const r = 1.8 + hash(i * 5 + 3) ** 1.4 * 6;
+    const p: V3 = mul([Math.sqrt(1 - c * c) * Math.cos(a), Math.sqrt(1 - c * c) * Math.sin(a), c], r);
+    const kind = Math.floor(hash(i * 7 + 4) * 4);
+    const color = Math.floor(hash(i * 11 + 5) * 5);
+    const size = 0.7 + hash(i * 13 + 6) ** 2 * 1.4;
+    for (const m of sym) out.push(...apply(m, p), kind, color, hash(i * 17 + out.length), size);
+  }
+  return new Float32Array(out);
+}
+
+// ── colours ──────────────────────────────────────────────────────────────────
 
 interface Look {
   fill: V3;
@@ -149,180 +240,77 @@ interface Look {
   rim: V3;
   core: V3;
   halo: V3;
-  shock: V3;
+  ripple: V3;
+  tide: V3;
   sky: [V3, V3];
-  layers: V3[];
-  confetti: V3[];
+  skin: V3;
+  skinTip: V3;
+  walls: V3[];
+  bubbles: V3[];
 }
 
-/** The colours of the thing it was modelled on: a red ball in a blue corona in a green cage. */
+/** The colours of the thing it was modelled on: a red cell in a blue membrane in a green wall. */
 const NEON: Look = {
-  fill: [1.0, 0.03, 0.14],
-  line: [1.0, 0.5, 0.62],
-  rim: [1.0, 0.3, 0.55],
-  core: [1.0, 0.45, 0.35],
-  halo: [1.0, 0.1, 0.3],
-  shock: [0.35, 0.75, 1.0],
+  fill: [1.0, 0.04, 0.15],
+  line: [1.0, 0.55, 0.66],
+  rim: [1.0, 0.32, 0.55],
+  core: [1.0, 0.5, 0.38],
+  halo: [0.9, 0.08, 0.3],
+  ripple: [0.35, 0.6, 1.0],
+  tide: [0.25, 0.45, 1.0],
   sky: [
     [0.002, 0.002, 0.012],
     [0.012, 0.008, 0.07],
   ],
-  layers: [
-    [0.12, 0.38, 1.0],
-    [0.15, 0.8, 1.0],
-    [0.7, 0.9, 1.0],
-    [0.42, 0.26, 1.0],
+  skin: [0.1, 0.32, 1.0],
+  skinTip: [0.3, 0.85, 1.0],
+  walls: [
     [0.15, 1.0, 0.42],
     [0.08, 0.9, 0.7],
-    [0.5, 1.0, 0.2],
-    [0.75, 0.93, 1.0],
-    [0.1, 0.55, 1.0],
+    [0.45, 1.0, 0.25],
+    [0.1, 0.65, 0.35],
+    [0.05, 0.55, 0.5],
   ],
-  confetti: [
-    [1.0, 0.2, 0.5],
-    [1.0, 0.85, 0.2],
-    [0.3, 1.0, 0.5],
-    [0.3, 0.8, 1.0],
-    [1.0, 0.5, 0.15],
+  bubbles: [
+    [1.0, 0.25, 0.5],
+    [1.0, 0.8, 0.3],
+    [0.35, 1.0, 0.55],
+    [0.35, 0.75, 1.0],
+    [1.0, 0.5, 0.25],
   ],
 };
 
 /** The booklet's four: coral, yellow, plum and purple, lifted into light. */
 const HOUSE: Look = {
   fill: [1.0, 0.24, 0.14],
-  line: [1.0, 0.7, 0.55],
+  line: [1.0, 0.72, 0.58],
   rim: [1.0, 0.45, 0.4],
-  core: [1.0, 0.6, 0.3],
-  halo: [0.75, 0.2, 0.42],
-  shock: [1.0, 0.84, 0.29],
+  core: [1.0, 0.62, 0.32],
+  halo: [0.7, 0.18, 0.4],
+  ripple: [1.0, 0.75, 0.3],
+  tide: [0.6, 0.25, 0.7],
   sky: [
     [0.012, 0.003, 0.016],
     [0.05, 0.012, 0.07],
   ],
   // Yellow is far brighter to the eye than the blue it stands in for, so it is held back.
-  layers: [
-    [0.62, 0.5, 0.14],
-    [0.66, 0.36, 0.12],
-    [0.7, 0.62, 0.4],
-    [0.6, 0.2, 0.46],
-    [0.9, 0.3, 0.62],
-    [0.66, 0.22, 0.56],
+  skin: [0.6, 0.45, 0.12],
+  skinTip: [0.9, 0.62, 0.22],
+  walls: [
+    [0.88, 0.3, 0.62],
+    [0.66, 0.22, 0.58],
     [0.5, 0.22, 0.72],
-    [0.8, 0.7, 0.5],
-    [0.5, 0.3, 0.1],
+    [0.55, 0.18, 0.42],
+    [0.45, 0.15, 0.45],
   ],
-  confetti: [
+  bubbles: [
     [1.0, 0.36, 0.26],
     [1.0, 0.84, 0.29],
     [0.92, 0.5, 0.8],
-    [1.0, 1.0, 1.0],
+    [1.0, 0.95, 0.9],
     [1.0, 0.6, 0.27],
   ],
 };
-
-/** Every line in the scene: nineteen numbers each. */
-function buildLines(s: Solid): Float32Array {
-  const out: number[] = [];
-  /** a, b: ends. da, db: which way each end moves when its layer grows, and how far. */
-  const seg = (a: V3, b: V3, layer: number, fr: number, width: number, dots = 0, da: V3 = [0, 0, 0], db: V3 = [0, 0, 0]): void => {
-    out.push(...a, ...b, ...da, ...db, layer, dots, hash(out.length), width, fr, 0, 0);
-  };
-  const onBall = (d: V3, t1: V3, t2: V3, spread: number, around: number, r: number): V3 =>
-    mul(norm(add(mul(d, Math.cos(spread)), mul(add(mul(t1, Math.cos(around)), mul(t2, Math.sin(around))), Math.sin(spread)))), r);
-
-  // A spike: a ring of points on the ball, a tip above it, and between each pair of
-  // neighbours on the ring the strings of string art, which draw a curve out of
-  // straight lines. When the layer grows, the tip leaves and takes the strings with it.
-  const spike = (d: V3, toward: V3, layer: number, sides: number, spread: number, tip: number, strings: number, twist = 0): void => {
-    const [t1, t2] = frame(d, toward);
-    const T = mul(d, tip);
-    const base: V3[] = [];
-    for (let i = 0; i < sides; i++) base.push(onBall(d, t1, t2, spread, twist + (i * TAU) / sides, BALL * 1.01));
-    for (let i = 0; i < sides; i++) {
-      const A = base[i];
-      const B = base[(i + 1) % sides];
-      for (let m = 0; m <= strings; m++) {
-        const u = m / strings;
-        seg(mix3(A, T, u), mix3(T, B, u), layer, FRAME.ball, 1, 0, mul(d, u), mul(d, 1 - u));
-      }
-    }
-  };
-  const TIP = { v: 2.05, f: 1.74, e: 1.5 };
-  s.V.forEach((d, i) => spike(d, s.V[s.ring[i][0]], L.spikeV, 5, 0.34, TIP.v, 11));
-  s.F.forEach((d) => {
-    const nearest = s.V.reduce((best, v) => (dot(v, d) > dot(best, d) ? v : best), s.V[0]);
-    spike(d, nearest, L.spikeF, 6, 0.3, TIP.f, 8);
-  });
-  const mids = s.E.map(([i, j]) => norm(add(s.V[i], s.V[j])));
-  s.E.forEach(([i], k) => spike(mids[k], s.V[i], L.spikeE, 4, 0.2, TIP.e, 7, TAU / 8));
-
-  // Webs: between every spike and its neighbours, strings from low on one to high on
-  // the other. They are what makes it a corona and not a ball with pins in it.
-  const web = (a: V3, tipA: number, b: V3, tipB: number, strings: number): void => {
-    for (let m = 0; m <= strings; m++) {
-      const u = 0.22 + (0.78 * m) / strings;
-      const v = 1.22 - u;
-      const ra = BALL + (tipA - BALL) * u;
-      const rb = BALL + (tipB - BALL) * v;
-      seg(mul(a, ra), mul(b, rb), L.web, FRAME.ball, 0.8, 0, mul(a, u), mul(b, v));
-    }
-  };
-  const close = (a: V3, b: V3, cos: number): boolean => dot(a, b) > cos;
-  s.F.forEach((f) => {
-    s.V.forEach((v) => close(f, v, 0.78) && web(v, TIP.v, f, TIP.f, 10));
-    mids.forEach((e) => close(f, e, 0.92) && web(f, TIP.f, e, TIP.e, 8));
-  });
-  s.E.forEach(([i, j], k) => {
-    web(s.V[i], TIP.v, mids[k], TIP.e, 8);
-    web(s.V[j], TIP.v, mids[k], TIP.e, 8);
-  });
-
-  // The corners of the football: a third of the way along each edge, from each end.
-  const corner = (i: number, j: number): V3 => norm(mix3(s.V[i], s.V[j], 1 / 3));
-  for (const [i, j] of s.E) {
-    for (const [a, b] of [
-      [i, j],
-      [j, i],
-    ]) {
-      const d = corner(a, b);
-      // needles: nothing until the snare, then they are the longest thing there
-      seg(mul(d, BALL * 1.04), mul(d, 1.5), L.needle, FRAME.ball, 0.7, 0, [0, 0, 0], d);
-    }
-    // the cage: the edges between two hexagons
-    seg(mul(corner(i, j), CAGE), mul(corner(j, i), CAGE), L.cageHex, FRAME.cage, 3, 7);
-    // the outer cage: the icosahedron itself
-    seg(mul(s.V[i], OUTER), mul(s.V[j], OUTER), L.outer, FRAME.cage, 3, 23);
-  }
-  s.V.forEach((v, i) => {
-    const r = s.ring[i];
-    for (let k = 0; k < 5; k++) {
-      // the cage: the pentagon round each corner
-      seg(mul(corner(i, r[k]), CAGE), mul(corner(i, r[(k + 1) % 5]), CAGE), L.cagePent, FRAME.cage, 3, 7);
-      // and a strut from it out to the outer cage, so the two are one thing
-      seg(mul(corner(i, r[k]), CAGE), mul(v, OUTER), L.outer, FRAME.cage, 1.5, 17);
-    }
-  });
-
-  // rays: straight out of the ball through everything
-  for (const d of [...s.V, ...s.F, ...mids]) seg(mul(d, BALL), mul(d, 11), L.ray, FRAME.ball, 0.45);
-  return new Float32Array(out);
-}
-
-/** Confetti: a few dozen flecks, each seen sixty times over. Seven numbers a fleck. */
-function buildConfetti(sym: M3[]): Float32Array {
-  const out: number[] = [];
-  for (let i = 0; i < 44; i++) {
-    const a = hash(i * 3 + 1) * TAU;
-    const c = hash(i * 3 + 2) * 2 - 1;
-    const r = 1.7 + hash(i * 5 + 3) ** 1.4 * 6.3;
-    const p: V3 = mul([Math.sqrt(1 - c * c) * Math.cos(a), Math.sqrt(1 - c * c) * Math.sin(a), c], r);
-    const kind = Math.floor(hash(i * 7 + 4) * 4);
-    const color = Math.floor(hash(i * 11 + 5) * 5);
-    const size = 0.7 + hash(i * 13 + 6) ** 2 * 1.5;
-    for (const m of sym) out.push(...apply(m, p), kind, color, hash(i * 17 + out.length), size);
-  }
-  return new Float32Array(out);
-}
 
 // ── the programs ─────────────────────────────────────────────────────────────
 
@@ -334,22 +322,17 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-/** The ball and the dark behind it: every pixel casts one ray and asks what it met. */
-const BALL_FS = `#version 300 es
+/** The dark behind everything: a little cloud, the cell's halo, ripples and the tide. */
+const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 o;
 uniform vec3 uCam, uRight, uUp, uFwd;
 uniform vec2 uTan, uShift;
-uniform mat4 uVP;
-uniform mat3 uBall, uInner;
-uniform vec3 uV[12];
-uniform vec3 uF[20];
-uniform float uR, uKick, uHat, uAwake, uLevel, uTime;
-uniform vec3 uFill, uLine, uRim, uCore, uHalo, uShock, uSky0, uSky1;
-uniform vec4 uShockR, uShockA;
-
-float line(float x, float w) { x /= w; return exp(-x * x); }
+uniform float uR, uHalo, uTide, uTime;
+uniform vec3 uHaloCol, uTideCol, uSky0, uSky1;
+uniform vec4 uRipR, uRipA;
+uniform vec3 uRipCol[4];
 
 float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -359,24 +342,119 @@ float noise(vec3 x) {
              mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+void main() {
+  vec2 ndc = vUv * 2.0 - 1.0 - uShift;
+  vec3 rd = normalize(uFwd + uRight * (ndc.x * uTan.x) + uUp * (ndc.y * uTan.y));
+  float along = max(0.0, -dot(uCam, rd));
+  float miss = length(uCam + rd * along);
+  float cloud = noise(rd * 2.3 + vec3(0.0, uTime * 0.02, 0.0)) * 0.6 + noise(rd * 5.1 - vec3(uTime * 0.015)) * 0.4;
+  vec3 col = uSky0 + uSky1 * cloud * cloud;
+  float off = max(0.0, miss - uR);
+  col += uHaloCol * (exp(-off * 2.2) * uHalo + exp(-off * 0.55) * 0.05);
+  // the tide: a slow band of light wandering through the dark
+  float tide = smoothstep(0.45, 0.85, noise(rd * 1.6 + vec3(0.0, uTime * 0.05, uTime * 0.03)));
+  col += uTideCol * tide * uTide;
+  // ripples: wide and soft, like a stone dropped in syrup
+  for (int i = 0; i < 4; i++) {
+    float x = (miss - uRipR[i]) / (0.3 + 0.1 * uRipR[i]);
+    col += uRipCol[i] * exp(-x * x) * uRipA[i];
+  }
+  o = vec4(col, 1.0);
+}`;
+
+/** How the cell and its membrane are shaped: a sphere pushed out in soft lobes. */
+const SHAPE_GLSL = `
+uniform vec3 uAx6[6];
+uniform vec3 uAx10[10];
+uniform vec4 uCal;
+uniform float uMode[8];
+uniform float uWave[${WAVE}];
+uniform vec3 uAxis;
+uniform float uR0, uShiver, uClock;
+
+float p6(float x) { float y = x * x; return y * y * y; }
+// twelve round lobes, one at each corner of the icosahedron; zero on average
+float twelve(vec3 d) { float s = 0.0; for (int i = 0; i < 6; i++) s += p6(dot(d, uAx6[i])); return (s - uCal.x) * uCal.y; }
+// twenty smaller ones, one in the middle of each face
+float twenty(vec3 d) { float s = 0.0; for (int i = 0; i < 10; i++) { float y = p6(dot(d, uAx10[i])); s += y * y; } return (s - uCal.z) * uCal.w; }
+float waveAt(float c) {
+  float x = (c * 0.5 + 0.5) * ${WAVE - 1}.0;
+  int k = int(floor(x));
+  return mix(uWave[k], uWave[min(k + 1, ${WAVE - 1})], fract(x));
+}
+float height(vec3 d) {
+  float c = dot(d, uAxis);
+  float h = uMode[0]
+          + uMode[1] * (1.5 * c * c - 0.5)
+          + uMode[2] * 5.196 * d.x * d.y * d.z
+          + uMode[3] * (2.5 * dot(d * d, d * d) - 1.5)
+          + uMode[4] * twelve(d)
+          + uMode[5] * twenty(d)
+          + uMode[6] * waveAt(c);
+  h += uShiver * sin(dot(d, vec3(23.0, 31.0, 17.0)) + uClock * 9.0) * sin(dot(d, vec3(-19.0, 13.0, 29.0)) - uClock * 7.0);
+  return h;
+}
+// soft limit: however hard it is pushed, it bulges and does not spike
+float radius(float h) { return uR0 * (1.0 + h / (1.0 + 0.8 * abs(h))); }
+`;
+
+const MESH_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aDir;
+uniform mat4 uVP;
+uniform mat3 uRot;
+${SHAPE_GLSL}
+out vec3 vDir;
+out vec3 vN;
+out vec3 vP;
+out float vH;
+void main() {
+  vec3 d = normalize(aDir);
+  float h = height(d);
+  vec3 t1 = normalize(cross(d, abs(d.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 t2 = cross(d, t1);
+  vec3 d1 = normalize(d + t1 * 0.03);
+  vec3 d2 = normalize(d + t2 * 0.03);
+  vec3 p0 = d * radius(h);
+  vec3 n = normalize(cross(d1 * radius(height(d1)) - p0, d2 * radius(height(d2)) - p0));
+  if (dot(n, d) < 0.0) n = -n;
+  vec3 P = uRot * p0;
+  vDir = d;
+  vN = uRot * n;
+  vP = P;
+  vH = h - uMode[0];
+  gl_Position = uVP * vec4(P, 1.0);
+}`;
+
+/** The cell: jelly, a flower in every cell of its football, a glow in the middle. */
+const BODY_FS = `#version 300 es
+precision highp float;
+in vec3 vDir;
+in vec3 vN;
+in vec3 vP;
+in float vH;
+out vec4 o;
+uniform vec3 uCam;
+uniform vec3 uV[12];
+uniform vec3 uF[20];
+uniform float uR0, uGlow, uHeart, uPetal;
+uniform vec3 uFill, uLine, uRim, uCore;
+
+float line(float x, float w) { x /= w; return exp(-x * x); }
+
 // One flower. r is 1 at its rim, phi runs round it, n is how many petals.
-void flower(float r, float phi, float n, float w, out float ln, out float fl, out float dt) {
+void flower(float r, float phi, float n, float w, out float ln, out float fl) {
   float c = cos(n * phi);
-  float inside = smoothstep(1.03, 0.99, r);
-  float petal = 0.6 + 0.22 * c * (0.85 + 0.5 * uKick);
-  ln = line(r - 1.0, w * 1.2);
-  ln += line(r - petal, w) * inside;
-  ln += line(r - (0.3 - 0.11 * c), w * 0.8) * inside * 0.8;
-  ln += line(r - 0.09, w * 0.7) * 0.8;
-  ln += line(abs(sin(n * phi * 0.5)) * r, w * 0.45) * smoothstep(0.09, 0.18, r) * smoothstep(petal + 0.02, petal - 0.06, r) * 0.45;
-  dt = line(r - 0.88, w * 0.9) * pow(0.5 + 0.5 * cos(n * 6.0 * phi), 5.0) * inside;
-  // red in the petals, darker between them and the rim
-  fl = inside * mix(0.2, 1.0, smoothstep(petal + 0.04, petal - 0.04, r)) * (0.75 + 0.25 * c);
+  float inside = smoothstep(1.04, 0.98, r);
+  float petal = 0.6 + 0.22 * c * (0.9 + 0.3 * uPetal);
+  ln = line(r - 1.0, w * 1.4);
+  ln += line(r - petal, w * 1.2) * inside;
+  ln += line(r - (0.3 - 0.1 * c), w) * inside * 0.7;
+  ln += line(r - 0.1, w) * 0.7;
+  fl = inside * mix(0.22, 1.0, smoothstep(petal + 0.06, petal - 0.06, r)) * (0.78 + 0.22 * c);
 }
 
-// What is drawn at a point on the ball: the nearest five-petalled flower (round a corner
-// of the icosahedron) and the nearest six-petalled one (in the middle of a face).
-void pattern(vec3 p, float w, out float ln, out float fl, out float dt) {
+void pattern(vec3 p, float w, out float ln, out float fl) {
   float b1 = -2.0, b2 = -2.0, bf = -2.0;
   vec3 v1 = vec3(0.0, 0.0, 1.0), v2 = vec3(1.0, 0.0, 0.0), f1 = vec3(0.0, 0.0, 1.0);
   for (int i = 0; i < 12; i++) {
@@ -393,74 +471,57 @@ void pattern(vec3 p, float w, out float ln, out float fl, out float dt) {
   vec3 g1 = normalize(v1 - f1 * dot(v1, f1));
   vec3 qf = p - f1 * bf;
   float phf = atan(dot(qf, cross(f1, g1)), dot(qf, g1) + 1e-6);
-  float l1, a1, d1, l2, a2, d2;
-  flower(acos(clamp(b1, -1.0, 1.0)) / 0.43, phi, 5.0, w / 0.43 * 0.4, l1, a1, d1);
-  flower(acos(clamp(bf, -1.0, 1.0)) / 0.34, phf, 6.0, w / 0.34 * 0.4, l2, a2, d2);
+  float l1, a1, l2, a2;
+  flower(acos(clamp(b1, -1.0, 1.0)) / 0.43, phi, 5.0, w / 0.43 * 0.4, l1, a1);
+  flower(acos(clamp(bf, -1.0, 1.0)) / 0.34, phf, 6.0, w / 0.34 * 0.4, l2, a2);
   ln = max(l1, l2);
   fl = max(a1, a2);
-  dt = max(d1, d2);
-}
-
-// Where a ray meets a sphere round the origin: near and far, or (-1, -1).
-vec2 sphere(vec3 ro, vec3 rd, float r) {
-  float b = dot(ro, rd);
-  float h = b * b - dot(ro, ro) + r * r;
-  if (h < 0.0) return vec2(-1.0);
-  h = sqrt(h);
-  return vec2(-b - h, -b + h);
 }
 
 void main() {
-  vec2 ndc = vUv * 2.0 - 1.0 - uShift;
-  vec3 rd = normalize(uFwd + uRight * (ndc.x * uTan.x) + uUp * (ndc.y * uTan.y));
-  vec3 ro = uCam;
-  float along = max(0.0, -dot(ro, rd));
-  float miss = length(ro + rd * along);
-  vec2 hit = sphere(ro, rd, uR);
-  vec3 col;
-  float depth = 1.0;
-
-  if (hit.x > 0.0) {
-    vec3 P = ro + rd * hit.x;
-    vec3 N = P / uR;
-    float facing = max(0.0, dot(N, -rd));
-    float ln, fl, dt;
-    pattern(uBall * N, 0.03, ln, fl, dt);
-    float glow = 0.42 + 0.3 * uAwake + 1.7 * uKick + 0.5 * uLevel;
-    col = uFill * (0.05 + fl) * glow + uLine * ln * (0.75 + 0.35 * uAwake + 1.2 * uKick) + vec3(1.0) * (ln * ln * 0.4 + dt * (0.6 + 1.0 * uKick + 2.4 * uHat));
-    // glass: bright at the edge, and one highlight
-    col += uRim * pow(1.0 - facing, 2.5) * (0.5 + 1.3 * uKick);
-    col += vec3(1.0) * pow(max(0.0, dot(reflect(rd, N), normalize(vec3(0.4, 0.8, 0.5)))), 48.0) * 0.6;
-    // the ball inside the ball, turning the other way
-    vec2 in2 = sphere(ro, rd, uR * 0.68);
-    if (in2.x > 0.0) {
-      float l2, f2, d2;
-      pattern(uInner * normalize(ro + rd * in2.x), 0.07, l2, f2, d2);
-      col += (uFill * f2 * 0.3 + uLine * l2 * 0.1) * (0.5 + 1.2 * uKick);
-    } else {
-      // and where there is none, the far wall of this one, seen through it
-      float l3, f3, d3;
-      pattern(uBall * ((ro + rd * hit.y) / uR), 0.06, l3, f3, d3);
-      col += uFill * f3 * 0.16 * (0.5 + 0.8 * uKick);
-    }
-    // the light in the middle
-    col += uCore * exp(-miss * miss * 5.0 / (uR * uR)) * (0.08 + 1.5 * uKick + 0.4 * uLevel);
-    vec4 clip = uVP * vec4(P, 1.0);
-    depth = clip.z / clip.w * 0.5 + 0.5;
-  } else {
-    // the dark, a little cloud in it, and the ball's halo
-    float cloud = noise(rd * 2.3 + vec3(0.0, uTime * 0.02, 0.0)) * 0.6 + noise(rd * 5.1 - vec3(uTime * 0.015)) * 0.4;
-    col = uSky0 + uSky1 * cloud * cloud;
-    float off = max(0.0, miss - uR);
-    col += uHalo * (exp(-off * 2.4) * (0.2 + 1.3 * uKick + 0.4 * uLevel) + exp(-off * 0.55) * (0.05 + 0.12 * uKick));
-    // rings thrown off by the bass drum
-    for (int i = 0; i < 4; i++) col += uShock * line(miss - uShockR[i], 0.05 + 0.04 * uShockR[i]) * uShockA[i];
-  }
+  vec3 N = normalize(vN);
+  vec3 rd = normalize(vP - uCam);
+  float facing = max(0.0, dot(N, -rd));
+  float ln, fl;
+  pattern(normalize(vDir), 0.055, ln, fl);
+  float wrap = 0.6 + 0.4 * max(0.0, dot(N, normalize(vec3(0.3, 0.8, 0.5))));
+  vec3 col = uFill * (0.08 + fl) * uGlow * wrap + uLine * ln * 0.8 * uGlow;
+  // where it bulges, the rise is drawn in rings, like a map of hills
+  float k = vH * 16.0;
+  float cl = abs(fract(k) - 0.5) / max(fwidth(k), 1e-3);
+  col += uLine * 0.3 * (1.0 - smoothstep(0.0, 1.3, cl)) * smoothstep(0.015, 0.06, abs(vH));
+  col += uRim * pow(1.0 - facing, 2.5) * smoothstep(0.0, 0.12, facing) * 0.8;
+  // the light in the middle, seen through the jelly, beating
+  float along = -dot(uCam, rd);
+  float miss = length(uCam + rd * along);
+  col += uCore * exp(-miss * miss * 5.0 / (uR0 * uR0)) * (0.16 + 0.12 * uHeart + 0.08 * uGlow);
   o = vec4(col, 1.0);
-  gl_FragDepth = depth;
 }`;
 
-/** A line, drawn as a ribbon facing the camera: wider when near, with a soft edge. */
+/** The membrane: see-through, lit at its edges, with rings round each lobe. */
+const SKIN_FS = `#version 300 es
+precision highp float;
+in vec3 vDir;
+in vec3 vN;
+in vec3 vP;
+in float vH;
+out vec4 o;
+uniform vec3 uCam, uCol, uTip;
+uniform float uGain;
+void main() {
+  vec3 N = normalize(vN);
+  vec3 rd = normalize(vP - uCam);
+  float facing = abs(dot(N, -rd));
+  float rim = pow(1.0 - facing, 2.2);
+  float k = vH * 11.0;
+  float cl = abs(fract(k) - 0.5) / max(fwidth(k), 1e-3);
+  float ring = (1.0 - smoothstep(0.0, 1.4, cl)) * smoothstep(0.01, 0.05, vH);
+  vec3 c = mix(uCol, uTip, smoothstep(0.02, 0.25, vH));
+  float i = rim * 0.6 + ring * (0.25 + 0.55 * rim) + 0.025;
+  o = vec4(c * i * uGain, 1.0);
+}`;
+
+/** A ring of the walls, drawn as a ribbon facing the camera: wider when near, soft at the edges. */
 const LINE_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aCorner;
@@ -471,11 +532,11 @@ layout(location = 4) in vec3 aDirB;
 layout(location = 5) in vec4 aMeta;
 layout(location = 6) in vec3 aMove;
 uniform mat4 uVP;
-uniform mat3 uRot[3];
-uniform vec3 uCol[9];
-uniform float uGain[9];
-uniform float uGrow[9];
-uniform float uSwell[9];
+uniform mat3 uRot;
+uniform vec3 uCol[${LAYERS}];
+uniform float uGain[${LAYERS}];
+uniform float uGrow[${LAYERS}];
+uniform float uSwell[${LAYERS}];
 uniform vec2 uRes;
 uniform float uPerPx;
 out vec3 vCol;
@@ -483,10 +544,9 @@ out vec2 vUv;
 out float vDots;
 void main() {
   int layer = int(aMeta.x + 0.5);
-  int fr = int(aMove.x + 0.5);
   float swell = 1.0 + uSwell[layer];
-  vec4 ca = uVP * vec4(uRot[fr] * ((aA + aDirA * uGrow[layer]) * swell), 1.0);
-  vec4 cb = uVP * vec4(uRot[fr] * ((aB + aDirB * uGrow[layer]) * swell), 1.0);
+  vec4 ca = uVP * vec4(uRot * ((aA + aDirA * uGrow[layer]) * swell), 1.0);
+  vec4 cb = uVP * vec4(uRot * ((aB + aDirB * uGrow[layer]) * swell), 1.0);
   // Keep what is in front of the camera; cut the rest off at the lens.
   float near = 0.06;
   if (ca.w < near && cb.w < near) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -496,13 +556,14 @@ void main() {
   float l = length(along);
   along = l > 1e-4 ? along / l : vec2(1.0, 0.0);
   vec4 c = mix(ca, cb, aCorner.x);
-  float px = clamp(0.013 * aMeta.w / (c.w * uPerPx), 1.0, 14.0);
+  float px = clamp(0.013 * aMeta.w / (c.w * uPerPx), 1.2, 16.0);
+  // a little longer than the piece itself, so neighbours overlap and the ring is unbroken
+  vec2 ext = along * (aCorner.x * 2.0 - 1.0) * px * 0.5 / uRes * 2.0;
   vec2 off = vec2(-along.y, along.x) * aCorner.y * px / uRes * 2.0;
-  gl_Position = vec4(c.xy + off * c.w, c.z, c.w);
-  // further away is fainter; right against the lens it fades out and is not a smear
+  gl_Position = vec4(c.xy + (off + ext) * c.w, c.z, c.w);
   float fade = clamp(4.2 / (c.w + 1.2), 0.25, 1.3) * smoothstep(0.25, 1.5, c.w);
   vCol = uCol[layer] * uGain[layer] * fade;
-  vUv = vec2(aCorner.x, aCorner.y);
+  vUv = vec2(aMove.y + aCorner.x * aMove.z, aCorner.y);
   vDots = aMeta.y;
 }`;
 
@@ -514,13 +575,12 @@ in float vDots;
 out vec4 o;
 uniform float uRun;
 void main() {
-  float soft = exp(-vUv.y * vUv.y * 3.5);
-  float core = exp(-vUv.y * vUv.y * 20.0);
-  float i = soft * 0.3 + core * 0.9;
+  float y2 = vUv.y * vUv.y;
+  float i = exp(-y2 * 3.0) * 0.28 + exp(-y2 * 9.0) * 0.6;
   if (vDots > 0.5) {
-    // a dotted band: a neon tube with beads of light running along it
-    float bead = pow(0.5 + 0.5 * cos(vUv.x * vDots * 6.2832 - uRun), 6.0);
-    i = soft * 0.14 + exp(-vUv.y * vUv.y * 40.0) * 0.55 + exp(-vUv.y * vUv.y * 9.0) * bead * 1.7;
+    // a soft tube with round beads of light drifting along it
+    float bead = pow(0.5 + 0.5 * cos(vUv.x * vDots * 6.2832 - uRun), 2.0);
+    i = exp(-y2 * 3.0) * 0.18 + exp(-y2 * 12.0) * 0.32 + exp(-y2 * 5.0) * bead * 0.95;
   }
   o = vec4(vCol * i, 1.0);
 }`;
@@ -532,18 +592,18 @@ layout(location = 1) in vec4 aMeta;
 uniform mat4 uVP;
 uniform mat3 uRot;
 uniform vec3 uCol[5];
-uniform float uPerPx, uHat, uRest, uTime, uDrift;
+uniform float uPerPx, uPuff, uLight, uTime, uDrift;
 out vec3 vCol;
 out float vKind;
 void main() {
-  // each fleck slides slowly outward and comes round again
+  // each bubble drifts slowly outward and comes round again
   float r = length(aPos);
-  float r2 = 1.7 + mod(r - 1.7 + uDrift * (0.4 + aMeta.z), 6.3);
+  float r2 = 1.8 + mod(r - 1.8 + uDrift * (0.4 + aMeta.z), 6.0);
   vec4 c = uVP * vec4(uRot * (aPos / r * r2), 1.0);
   gl_Position = c;
-  float twinkle = 0.55 + 0.45 * sin(uTime * (1.5 + 3.0 * aMeta.z) + aMeta.z * 40.0);
-  gl_PointSize = clamp(0.085 * aMeta.w * (1.0 + 1.5 * uHat) / (max(c.w, 0.05) * uPerPx), 2.0, 56.0);
-  vCol = uCol[int(aMeta.y + 0.5)] * (0.8 * uRest + 2.6 * uHat) * twinkle * clamp(4.5 / (c.w + 1.0), 0.25, 1.4) * smoothstep(0.2, 1.2, c.w);
+  float glint = 0.85 + 0.15 * sin(uTime * (0.4 + 0.5 * aMeta.z) + aMeta.z * 40.0);
+  gl_PointSize = clamp(0.09 * aMeta.w * (1.0 + 0.6 * uPuff) / (max(c.w, 0.05) * uPerPx), 2.0, 40.0);
+  vCol = uCol[int(aMeta.y + 0.5)] * uLight * glint * clamp(4.5 / (c.w + 1.0), 0.25, 1.3) * smoothstep(0.2, 1.2, c.w);
   vKind = aMeta.x;
 }`;
 
@@ -557,39 +617,46 @@ void main() {
   float r = length(p);
   float i;
   if (vKind < 0.5) {
-    // a four-point star
-    i = exp(-abs(p.x) * 2.2) * exp(-p.y * p.y * 60.0) + exp(-abs(p.y) * 2.2) * exp(-p.x * p.x * 60.0);
+    // a bubble: a soft ring, a little filled
+    float d = (r - 0.62) / 0.2;
+    i = exp(-d * d) + 0.12 * smoothstep(0.7, 0.3, r);
   } else if (vKind < 1.5) {
-    // a ring
-    float d = (r - 0.6) / 0.13;
-    i = exp(-d * d);
+    // a soft disc
+    i = 0.8 * smoothstep(0.85, 0.2, r);
   } else if (vKind < 2.5) {
-    // a cross
-    vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
-    i = exp(-abs(q.x) * 2.6) * exp(-q.y * q.y * 60.0) + exp(-abs(q.y) * 2.6) * exp(-q.x * q.x * 60.0);
+    // two blobs, budding
+    vec2 a = p - vec2(-0.25, 0.1), b = p - vec2(0.3, -0.12);
+    i = exp(-dot(a, a) * 7.0) + 0.75 * exp(-dot(b, b) * 11.0);
   } else {
-    // a dot
-    i = exp(-r * r * 7.0);
+    // a small round dot
+    i = exp(-r * r * 6.0);
   }
-  o = vec4(vCol * i * smoothstep(1.0, 0.8, r), 1.0);
+  o = vec4(vCol * i * smoothstep(1.0, 0.85, r), 1.0);
 }`;
 
-/** This frame, or the last one faded and pushed outward, whichever is brighter: that leaves the trails. */
+/**
+ * This frame, or the last one faded and drifted outward, whichever is brighter: that
+ * leaves the trails. Brightening is held to a few steps a frame, so a surge of light takes
+ * a few frames to arrive and can never be a flash.
+ */
 const LINGER_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 o;
 uniform sampler2D uNow, uBefore;
-uniform vec2 uCentre, uSpin;
-uniform float uKeep, uPush, uAspect;
+uniform vec2 uCentre;
+uniform float uKeep, uPush, uAspect, uCap;
 void main() {
+  vec3 now = texture(uNow, vUv).rgb;
+  vec3 prev = texture(uBefore, vUv).rgb;
+  vec3 cur = now - max(now - prev - uCap * (0.5 + prev), 0.0);
   vec2 c = vUv - uCentre;
   c.x *= uAspect;
-  c = vec2(c.x * uSpin.x - c.y * uSpin.y, c.x * uSpin.y + c.y * uSpin.x) * uPush;
+  c *= uPush;
   c.x /= uAspect;
   vec2 uv = c + uCentre;
-  vec3 before = texture(uBefore, uv).rgb * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-  o = vec4(max(texture(uNow, vUv).rgb, before * uKeep), 1.0);
+  vec3 pushed = texture(uBefore, uv).rgb * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  o = vec4(max(cur, pushed * uKeep), 1.0);
 }`;
 
 const BLUR_FS = `#version 300 es
@@ -605,31 +672,29 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
-/** The last step: glow, streaks from the centre, a prism's colour fringes, and the eye's limits. */
+/** The last step: glow, a short soft bleed from the centre, a faint prism fringe, the eye's limits. */
 const FINISH_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 o;
 uniform sampler2D uTex, uGlow1, uGlow2, uGlow3;
 uniform vec2 uCentre;
-uniform float uFringe, uStreak, uExposure, uTime, uFlash;
+uniform float uFringe, uStreak, uExposure, uTime;
 void main() {
   vec2 c = vUv - uCentre;
   float edge = dot(c, c);
-  vec2 f = c * (0.004 + edge * 0.03) * uFringe;
+  vec2 f = c * (0.003 + edge * 0.02) * uFringe;
   vec3 col = vec3(texture(uTex, vUv - f).r, texture(uTex, vUv).g, texture(uTex, vUv + f).b);
-  vec3 glow = texture(uGlow1, vUv).rgb * 0.3 + texture(uGlow2, vUv).rgb * 0.2 + texture(uGlow3, vUv).rgb * 0.13;
-  // a busy picture must not fog over: the faintest of the glow is dropped
-  glow = max(glow - 0.025, 0.0);
+  vec3 glow = texture(uGlow1, vUv).rgb * 0.3 + texture(uGlow2, vUv).rgb * 0.22 + texture(uGlow3, vUv).rgb * 0.16;
+  glow = max(glow - 0.02, 0.0);
   vec3 streak = vec3(0.0);
-  for (int i = 0; i < 14; i++) streak += texture(uGlow2, vUv - c * (float(i) / 14.0) * 0.42).rgb;
-  col += glow + streak / 14.0 * uStreak + vec3(uFlash) * exp(-edge * 5.0);
+  for (int i = 0; i < 8; i++) streak += texture(uGlow2, vUv - c * (float(i) / 8.0) * 0.25).rgb;
+  col += glow + streak / 8.0 * uStreak;
   col *= uExposure;
   float top = max(col.r, max(col.g, col.b)) + 1e-4;
   col = col * ((1.0 - exp(-top)) / top);
-  col = mix(col, vec3(1.0), smoothstep(5.0, 40.0, top) * 0.75);
-  col *= 1.0 - edge * 0.55;
-  col += (fract(sin(dot(vUv + fract(uTime), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
+  col *= 1.0 - edge * 0.5;
+  col += (fract(sin(dot(vUv + fract(uTime * 0.25), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.008;
   o = vec4(col, 1.0);
 }`;
 
@@ -642,6 +707,45 @@ interface Target {
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
 
+/** A spring that wobbles like jelly: about four times a second, settling in a third of one. */
+class Spring {
+  x = 0;
+  v = 0;
+  step(target: number, dt: number, still: boolean): void {
+    const w = TAU * 4;
+    const damp = still ? 1 : 0.5;
+    const n = Math.max(1, Math.ceil(dt / 0.008));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      this.v += (-w * w * (this.x - target) - 2 * damp * w * this.v) * h;
+      this.x += this.v * h;
+    }
+  }
+}
+
+/** The kit, as eight groups of drum, each with its own part of the picture. */
+const G = { kick: 0, snare: 1, hat: 2, tom1: 3, tom2: 4, floor: 5, crash: 6, ride: 7 } as const;
+const GROUPS = 8;
+const GROUP_OF: Record<Voice, number> = {
+  kick: G.kick,
+  snare: G.snare,
+  rim: G.snare,
+  hatC: G.hat,
+  hatO: G.hat,
+  hatPedal: G.hat,
+  tom1: G.tom1,
+  tom2: G.tom2,
+  floor: G.floor,
+  crashL: G.crash,
+  crashR: G.crash,
+  ride: G.ride,
+  rideBell: G.ride,
+};
+/** How fast each group's note dies away, per second. */
+const FALL = [5.2, 4.4, 9, 3.6, 3.6, 3.6, 0.9, 2.4];
+/** How many waves of the sound's own outline fit round the cell, for a note heard but not sounded. */
+const CYCLES = [1.2, 4.5, 7, 2.6, 2.2, 1.8, 6, 5];
+
 export class Deep implements Lights {
   still = false;
   level = 0;
@@ -650,11 +754,16 @@ export class Deep implements Lights {
   private gl: WebGL2RenderingContext;
   private solid = icosahedron();
   private prog: Record<string, { p: WebGLProgram; u: Uniforms }> = {};
+  private meshVao!: WebGLVertexArrayObject;
   private lineVao!: WebGLVertexArrayObject;
   private pointVao!: WebGLVertexArrayObject;
   private blankVao!: WebGLVertexArrayObject;
+  private meshCount = 0;
   private lineCount = 0;
   private pointCount = 0;
+  private ax6: number[];
+  private ax10: number[];
+  private cal: [number, number, number, number];
   private hdr = true;
   // render targets, made again whenever the size changes
   private scene: Target | null = null;
@@ -667,24 +776,48 @@ export class Deep implements Lights {
   /** How much of the screen's own resolution is drawn. Falls if frames come slowly. */
   private scale = 1;
   private slow = 0;
+  private born = 0;
 
-  // how awake each layer is, 0..1
-  private kick = 0;
-  private snare = 0;
-  private hat = 0;
+  // each group: the note as struck (falls away), its shape (follows the note up at once), its last sound
+  private note = new Float32Array(GROUPS);
+  private shape = new Float32Array(GROUPS);
+  private voiceOf: Voice[] = ['kick', 'snare', 'hatC', 'tom1', 'tom2', 'floor', 'crashL', 'ride'];
   private hatOpen = false;
-  private tom = [0, 0, 0];
-  private crash = 0;
-  private ride = 0;
-  private shocks: { age: number; amp: number }[] = [];
+  // light: slow to rise and slower to fall, and never far
+  private lumBody = 0;
+  private lumSkin = 0;
+  private lumTom = [0, 0, 0];
+  private lumBubbles = 0;
+  private lumSky = 0;
+  // jelly
+  private swell = new Spring();
+  private squash = new Spring();
+  private bloom = new Spring();
+  private swellLag = 0;
+  // the sound
+  private outEar = new Bands();
+  private micEar = new Bands();
+  private heardOut: Heard | null = null;
+  private heardMic: Heard | null = null;
+  private band = new Float32Array(BANDS);
+  private wave = new Float32Array(WAVE);
+  // life
+  private breathPh = 0;
+  private heartPh = 0;
+  private heart = 0;
+  private dubAt = -1;
+  private dubSize = 0;
+  private beatAt = -99;
+  private beatEvery = 0.75;
+  private beatN = 0;
+  private ripples: { age: number; amp: number; col: 'ripple' | 'tide' }[] = [];
+  private rippledAt = -1;
   // where everything has turned to
   private time = 0;
-  /** How played it has been lately, 0..1. Rises at once, settles over a few seconds. */
+  /** How played it has been lately, 0..1. Rises over half a second, settles over a few. */
   private awake = 0;
   /** A clock that runs only as fast as it is awake: for everything that drifts. */
   private clock = 0;
-  private roll = 0;
-  private rollTo = 0;
   private orbit = 0.6;
   private tumble: V3 = [0.3, 0.1, 0];
   private drift = 0;
@@ -714,7 +847,9 @@ export class Deep implements Lights {
   ) {
     this.gl = gl;
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
-    this.prog.ball = this.program(SCREEN_VS, BALL_FS);
+    this.prog.sky = this.program(SCREEN_VS, SKY_FS);
+    this.prog.body = this.program(MESH_VS, BODY_FS);
+    this.prog.skin = this.program(MESH_VS, SKIN_FS);
     this.prog.line = this.program(LINE_VS, LINE_FS);
     this.prog.point = this.program(POINT_VS, POINT_FS);
     this.prog.linger = this.program(SCREEN_VS, LINGER_FS);
@@ -722,9 +857,38 @@ export class Deep implements Lights {
     this.prog.finish = this.program(SCREEN_VS, FINISH_FS);
     this.blankVao = gl.createVertexArray() as WebGLVertexArrayObject;
 
-    // lines: one ribbon of four corners, drawn once for every line
-    const lines = buildLines(this.solid);
-    this.lineCount = lines.length / LINE;
+    // the lobes, measured once over the sphere so that each kind is zero on average and one at its peak
+    const s = this.solid;
+    const a6 = halve(s.V);
+    const a10 = halve(s.F);
+    this.ax6 = a6.flat();
+    this.ax10 = a10.flat();
+    const sphere = icosphere(s, 5);
+    const raw = (d: V3): [number, number] => [a6.reduce((t, a) => t + dot(d, a) ** 6, 0), a10.reduce((t, a) => t + dot(d, a) ** 12, 0)];
+    let [m6, m10, top6, top10] = [0, 0, 0, 0];
+    const n = sphere.pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = raw([sphere.pos[i * 3], sphere.pos[i * 3 + 1], sphere.pos[i * 3 + 2]]);
+      m6 += x / n;
+      m10 += y / n;
+      top6 = Math.max(top6, x);
+      top10 = Math.max(top10, y);
+    }
+    this.cal = [m6, 1 / (top6 - m6), m10, 1 / (top10 - m10)];
+
+    this.meshVao = gl.createVertexArray() as WebGLVertexArrayObject;
+    gl.bindVertexArray(this.meshVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, sphere.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sphere.idx, gl.STATIC_DRAW);
+    this.meshCount = sphere.idx.length;
+
+    // rings: one ribbon of four corners, drawn once for every piece
+    const walls = buildWalls(s);
+    this.lineCount = walls.length / LINE;
     this.lineVao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.lineVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -732,20 +896,20 @@ export class Deep implements Lights {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, lines, gl.STATIC_DRAW);
-    [3, 3, 3, 3, 4, 3].reduce((at, n, i) => {
+    gl.bufferData(gl.ARRAY_BUFFER, walls, gl.STATIC_DRAW);
+    [3, 3, 3, 3, 4, 3].reduce((at, k, i) => {
       gl.enableVertexAttribArray(i + 1);
-      gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, LINE * 4, at * 4);
+      gl.vertexAttribPointer(i + 1, k, gl.FLOAT, false, LINE * 4, at * 4);
       gl.vertexAttribDivisor(i + 1, 1);
-      return at + n;
+      return at + k;
     }, 0);
 
-    const flecks = buildConfetti(symmetries(this.solid));
-    this.pointCount = flecks.length / 7;
+    const bubbles = buildBubbles(symmetries(s));
+    this.pointCount = bubbles.length / 7;
     this.pointVao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.pointVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, flecks, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, bubbles, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
     gl.enableVertexAttribArray(1);
@@ -760,62 +924,70 @@ export class Deep implements Lights {
   }
 
   get energy(): number {
-    return this.kick + this.snare + this.hat + this.tom[0] + this.tom[1] + this.tom[2] + this.crash + this.ride;
+    let e = 0;
+    for (const v of this.note) e += v;
+    return e;
+  }
+
+  /** For tests: what it is doing, in numbers. */
+  get debug(): { bands: number[]; swell: number; awake: number; scale: number; heart: number } {
+    return { bands: Array.from(this.band), swell: this.swell.x, awake: this.awake, scale: this.scale, heart: this.heart };
+  }
+
+  hear(out: Heard | null, mic: Heard | null): void {
+    this.heardOut = out;
+    this.heardMic = mic;
   }
 
   hit(voice: Voice, vel: number): void {
     const v = 0.45 + 0.55 * clamp(vel, 0, 1);
-    switch (voice) {
-      case 'kick':
-        this.kick = Math.max(this.kick, v);
-        this.shocks.push({ age: 0, amp: v });
-        if (this.shocks.length > 4) this.shocks.shift();
-        break;
-      case 'snare':
-        this.snare = Math.max(this.snare, v);
-        break;
-      case 'rim':
-        this.snare = Math.max(this.snare, v * 0.5);
-        break;
-      case 'hatC':
-      case 'hatPedal':
-        this.hat = Math.max(this.hat, v * 0.85);
-        this.hatOpen = false;
-        break;
-      case 'hatO':
-        this.hat = Math.max(this.hat, v);
-        this.hatOpen = true;
-        break;
-      case 'tom1':
-        this.tom[0] = Math.max(this.tom[0], v);
-        break;
-      case 'tom2':
-        this.tom[1] = Math.max(this.tom[1], v);
-        break;
-      case 'floor':
-        this.tom[2] = Math.max(this.tom[2], v);
-        break;
-      case 'crashL':
-      case 'crashR':
-        this.crash = Math.max(this.crash, v);
-        this.plunge = Math.max(this.plunge, v);
-        break;
-      case 'ride':
-        this.ride = Math.max(this.ride, v * 0.8);
-        break;
-      case 'rideBell':
-        this.ride = 1;
-        this.crash = Math.max(this.crash, 0.3);
-        break;
+    const g = GROUP_OF[voice];
+    this.note[g] = Math.max(this.note[g], g === G.ride ? v * 0.8 : v);
+    this.voiceOf[g] = voice;
+    if (g === G.hat) this.hatOpen = voice === 'hatO';
+    // A shove as well as a target, so the jelly is already moving on the next frame.
+    if (g === G.kick) {
+      this.swell.v += 2 * v;
+      this.squash.v -= 1.4 * v;
+      this.ripple(v * 0.35, 'ripple');
+    } else if (g === G.snare) {
+      this.bloom.v += (voice === 'rim' ? 1.6 : 3.4) * v;
+    } else if (g >= G.tom1 && g <= G.floor) {
+      this.swell.v += 0.5 * v;
+    } else if (g === G.crash) {
+      this.plunge = Math.max(this.plunge, v);
+      this.ripple(v * 0.3, 'tide');
     }
   }
 
-  /** Each beat rolls the camera a notch. Every fourth bar it moves in a stage, or back out. */
+  private ripple(amp: number, col: 'ripple' | 'tide'): void {
+    // one at a time: a drum roll is one wide ring, not a stack of them
+    if (this.time - this.rippledAt < 0.3) return;
+    this.rippledAt = this.time;
+    this.ripples.push({ age: 0, amp, col });
+    if (this.ripples.length > 4) this.ripples.shift();
+  }
+
+  /** Each beat of the metronome is a heartbeat. Every fourth bar the camera moves a stage. */
   beat(first: boolean): void {
-    this.rollTo += first ? 0.16 : 0.06;
+    const now = this.time;
+    const gap = now - this.beatAt;
+    if (gap > 0.2 && gap < 2.5) this.beatEvery += (gap - this.beatEvery) * 0.3;
+    this.beatAt = now;
+    this.beatN++;
+    // fast tempos beat on every other click, as a heart would
+    if (this.beatEvery >= 0.45 || this.beatN % 2 === 1) this.lub(first ? 1.4 : 1);
     if (!first) return;
     this.bars++;
     if (this.bars % 4 === 0) this.stage = (this.stage + 1) % 4;
+  }
+
+  private lub(size: number): void {
+    if (this.still) return;
+    this.heart = Math.max(this.heart, size);
+    this.swell.v += 0.45 * size;
+    this.dubAt = this.time + Math.min(0.3, 0.36 * this.beatEvery);
+    this.dubSize = 0.6 * size;
   }
 
   /** Touch plays by distance from the middle: bass drum, snare, toms, then the cymbals at the edges. */
@@ -833,41 +1005,103 @@ export class Deep implements Lights {
   }
 
   step(dt: number): void {
-    const fall = (v: number, rate: number): number => (v > 0.003 ? v * Math.exp(-dt * rate) : 0);
-    // Quick to fall, so that one note is over before the next: each is seen on its own.
-    this.kick = fall(this.kick, 5.2);
-    this.snare = fall(this.snare, 4.4);
-    this.hat = fall(this.hat, this.hatOpen ? 2.6 : 9);
-    this.tom = this.tom.map((t) => fall(t, 3.6));
-    this.crash = fall(this.crash, 0.9);
-    this.ride = fall(this.ride, 2.4);
-    this.plunge = fall(this.plunge, 0.55);
-    for (const s of this.shocks) s.age += dt;
-    this.shocks = this.shocks.filter((s) => s.age < 2.5);
-
-    // Awake when played, and for a few seconds after. Asleep it turns at a twentieth the speed.
-    const played = clamp(this.energy, 0, 1);
-    this.awake += (played - this.awake) * (1 - Math.exp(-dt * (played > this.awake ? 10 : 0.4)));
-    const go = this.still ? 0 : 0.05 + 0.95 * this.awake;
     this.dt = dt;
     this.time += dt;
-    this.clock += dt * go;
-    this.roll += (this.rollTo - this.roll) * (1 - Math.exp(-dt * 6));
-    this.orbit += dt * (0.11 * go + 0.5 * this.crash + 0.2 * this.kick);
-    this.tumble = [this.tumble[0] + dt * (0.19 * go + 2.2 * this.kick), this.tumble[1] + dt * (0.13 * go + 0.9 * this.snare), this.tumble[2] + dt * 0.07 * go];
-    this.drift += dt * (0.12 * go + 5 * this.hat + 1.5 * this.crash);
-    this.run += dt * (2.2 * go + 34 * Math.max(...this.tom) + 16 * this.ride + 8 * this.crash);
-    // Out beyond the cages, in among them, and right up against the spikes: the camera
-    // moves a stage every four bars, and a crash throws it all the way in at once.
-    const stages = [5.1, 4.2, 3.5, 4.2];
-    const want = stages[this.stage] + 0.35 * Math.sin(this.clock * 0.21) - 1.5 * this.plunge;
-    this.dist += (Math.max(2.15, want) - this.dist) * (1 - Math.exp(-dt * 2.4));
-    // Fewer pixels if the frames are coming slowly, never more again.
-    this.slow = dt > 1 / 38 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
-    if (this.slow > 1.2 && this.scale > 0.5) {
-      this.scale *= 0.82;
-      this.slow = 0;
+    const n = this.note;
+    const sh = this.shape;
+    for (let g = 0; g < GROUPS; g++) {
+      const rate = g === G.hat && this.hatOpen ? 2.6 : FALL[g];
+      n[g] = n[g] > 0.003 ? n[g] * Math.exp(-dt * rate) : 0;
+      // shape follows the note up within a frame or two, and down with it
+      sh[g] = n[g] > sh[g] ? sh[g] + (n[g] - sh[g]) * ease(dt, 0.016) : n[g];
     }
+    // Light follows slowly, rising over a tenth of a second and falling over half of one.
+    const glowTo = (v: number, to: number): number => v + (to - v) * ease(dt, to > v ? 0.12 : 0.45);
+    this.lumBody = glowTo(this.lumBody, Math.max(n[G.kick], 0.6 * n[G.ride]));
+    this.lumSkin = glowTo(this.lumSkin, n[G.snare]);
+    this.lumTom = this.lumTom.map((l, i) => glowTo(l, n[G.tom1 + i]));
+    this.lumBubbles = glowTo(this.lumBubbles, n[G.hat]);
+    this.lumSky = glowTo(this.lumSky, Math.max(n[G.crash], 0.5 * n[G.ride]));
+
+    // The sound: whatever the kit and the microphone give, and for a note with no sound of
+    // its own, the shape that drum would have had. The larger of the two, never the sum.
+    this.outEar.feed(this.heardOut, dt);
+    this.micEar.feed(this.heardMic, dt, true);
+    const flowing = this.outEar.flowing || this.micEar.flowing;
+    for (let k = 0; k < BANDS; k++) {
+      let synth = 0;
+      for (let g = 0; g < GROUPS; g++) synth = Math.max(synth, n[g] * VOICE_BANDS[this.voiceOf[g]][k]);
+      const heard = Math.max(this.outEar.v[k], this.micEar.v[k]);
+      this.band[k] = Math.max(heard, synth * (flowing ? 0.6 : 1));
+    }
+    const src = this.micEar.flowing ? this.micEar.wave : this.outEar.wave;
+    for (let i = 0; i < WAVE; i++) {
+      let w = src[i];
+      for (let g = 0; g < GROUPS; g++) w += 0.5 * sh[g] * Math.sin(((i / (WAVE - 1)) * CYCLES[g] + this.time * 0.7) * Math.PI);
+      this.wave[i] = clamp(w, -1, 1);
+    }
+
+    // Jelly: the low bands swell and squash the cell, the middle blooms the membrane.
+    const b = this.band;
+    const avg = (i: number, j: number): number => {
+      let t = 0;
+      for (let k = i; k <= j; k++) t += b[k];
+      return t / (j - i + 1);
+    };
+    this.swell.step(0.1 * Math.max(b[0], b[1]) + 0.03 * b[2], dt, this.still);
+    this.squash.step(0.1 * b[1] - 0.06 * b[0], dt, this.still);
+    this.bloom.step(0.5 * avg(4, 8), dt, this.still);
+    this.swellLag += (this.swell.x - this.swellLag) * ease(dt, 0.06);
+
+    // Awake when played, and for a few seconds after. Asleep it barely turns.
+    const played = clamp(this.energy, 0, 1);
+    this.awake += (played - this.awake) * ease(dt, played > this.awake ? 0.6 : 2.5);
+    const go = this.still ? 0 : 0.05 + 0.95 * this.awake;
+    this.clock += dt * go;
+
+    // Breath: in for two fifths, out for three, slower at rest.
+    this.breathPh += dt / (5.2 - 2 * this.awake);
+    // Heartbeat: its own when the metronome is not running, the metronome's when it is.
+    this.heart *= Math.exp(-dt / 0.18);
+    if (this.dubAt >= 0 && this.time >= this.dubAt) {
+      this.heart = Math.max(this.heart, this.dubSize);
+      if (!this.still) this.swell.v += 0.45 * this.dubSize;
+      this.dubAt = -1;
+    }
+    if (this.time - this.beatAt > 2.2 * this.beatEvery) {
+      const before = this.heartPh;
+      this.heartPh += dt / (60 / (54 + 30 * this.awake));
+      if (Math.floor(this.heartPh) > Math.floor(before)) this.lub(0.8);
+    }
+
+    for (const r of this.ripples) r.age += dt;
+    this.ripples = this.ripples.filter((r) => r.age < 3);
+    this.plunge = this.plunge > 0.003 ? this.plunge * Math.exp(-dt * 0.55) : 0;
+    this.orbit += dt * (0.11 * go + 0.12 * this.lumSky);
+    this.tumble = [this.tumble[0] + dt * (0.19 * go + 0.9 * sh[G.kick]), this.tumble[1] + dt * (0.13 * go + 0.4 * sh[G.snare]), this.tumble[2] + dt * 0.07 * go];
+    this.drift += dt * (0.1 * go + 2.4 * sh[G.hat] + 0.8 * this.lumSky);
+    this.run += dt * (1.6 * go + 14 * Math.max(sh[G.tom1], sh[G.tom2], sh[G.floor]) + 6 * sh[G.ride]);
+    // Out beyond the walls, in among them, and close to the membrane: the camera moves a
+    // stage every four bars, and a crash draws it gently in.
+    const stages = [5.1, 4.2, 3.6, 4.2];
+    const want = stages[this.stage] + 0.3 * Math.sin(this.clock * 0.21) - 0.7 * this.plunge;
+    this.dist += (Math.max(2.5, want) - this.dist) * ease(dt, 0.9);
+    // Fewer pixels if frames come slowly, never more again; the first second does not count.
+    if (this.time - this.born > 1) {
+      this.slow = dt > 1 / 38 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
+      if (this.slow > 1.2 && this.scale > 0.5) {
+        this.scale *= 0.82;
+        this.slow = 0;
+      }
+    }
+  }
+
+  /** A breath, -1 (out) to 1 (in), `lag` turns behind. */
+  private breath(lag = 0): number {
+    const x = (((this.breathPh - lag) % 1) + 1) % 1;
+    const y = x < 0.4 ? x / 0.4 : 1 - (x - 0.4) / 0.6;
+    const s = y * y * (3 - 2 * y);
+    return (s * 2 - 1) * (this.still ? 0.4 : 1);
   }
 
   // ── drawing ───────────────────────────────────────────────────────────────
@@ -884,26 +1118,28 @@ export class Deep implements Lights {
 
     const look = this.neon ? NEON : HOUSE;
     const { x0, y0, x1, y1 } = this.box;
-    // Where the middle of the figure sits, as a shift of the whole picture.
-    const shift: [number, number] = [((x0 + x1) / w - 1) * 1, (1 - (y0 + y1) / h) * 1];
+    const shift: [number, number] = [(x0 + x1) / w - 1, 1 - (y0 + y1) / h];
     const centre: [number, number] = [0.5 + shift[0] / 2, 0.5 + shift[1] / 2];
+    const b = this.band;
+    const sh = this.shape;
+    const avg = (i: number, j: number): number => {
+      let t = 0;
+      for (let q = i; q <= j; q++) t += b[q];
+      return t / (j - i + 1);
+    };
 
     // The lens: the box's shorter side sees a fixed angle, wider when the camera is close.
     const half = Math.min(x1 - x0, y1 - y0) / 2;
     const closeness = clamp((5.1 - this.dist) / 2.6, 0, 1);
-    const perPx = (Math.tan(0.4 + 0.34 * closeness + 0.1 * this.crash) * (1 - 0.07 * this.kick)) / (half * k);
+    const perPx = (Math.tan(0.4 + 0.3 * closeness) * (1 - 0.05 * sh[G.kick])) / (half * k);
     const tan: [number, number] = [perPx * W * 0.5, perPx * H * 0.5];
 
-    // The camera: on a slow orbit, looking at the middle, rolled a notch per beat.
+    // The camera: on a slow orbit, looking at the middle.
     const lift = 0.42 * Math.sin(this.orbit * 0.63);
     const eye: V3 = mul([Math.cos(this.orbit) * Math.cos(lift), Math.sin(lift), Math.sin(this.orbit) * Math.cos(lift)], this.dist);
     const fwd = norm(mul(eye, -1));
-    const r0 = norm(cross(fwd, [0, 1, 0]));
-    const u0 = cross(r0, fwd);
-    const cr = Math.cos(this.roll);
-    const sr = Math.sin(this.roll);
-    const right = add(mul(r0, cr), mul(u0, sr));
-    const up = add(mul(r0, -sr), mul(u0, cr));
+    const right = norm(cross(fwd, [0, 1, 0]));
+    const up = cross(right, fwd);
     const near = 0.05;
     const far = 60;
     const P = [1 / tan[0], 0, 0, 0, 0, 1 / tan[1], 0, 0, -shift[0], -shift[1], (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
@@ -911,25 +1147,24 @@ export class Deep implements Lights {
     const VP = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) VP[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
 
-    // How each of the three frames is turned.
-    const ball = mulM(mulM(turn([0, 0, 1], this.tumble[2]), turn([1, 0, 0], this.tumble[0])), turn([0, 1, 0], this.tumble[1]));
-    const inner = mulM(turn([0, 1, 0], -this.tumble[0] * 0.8), turn([1, 0, 0], -this.tumble[1] * 1.3 + 0.6));
-    const cage = mulM(turn([0, 1, 0], -this.clock * 0.045 - this.roll * 0.25), turn([1, 0, 0], 0.5));
+    const body = mulM(mulM(turn([0, 0, 1], this.tumble[2]), turn([1, 0, 0], this.tumble[0])), turn([0, 1, 0], this.tumble[1]));
+    const wall = mulM(turn([0, 1, 0], -this.clock * 0.045), turn([1, 0, 0], 0.5));
     const field = mulM(turn([1, 0, 0], this.clock * 0.02), turn([0, 0, 1], this.drift * 0.05));
-    const R = BALL * (1 + 0.15 * this.kick);
+    const breath = this.breath();
+    const bodyR = BODY * (1 + 0.025 * (1 + 0.6 * this.awake) * breath + this.swell.x);
 
     // 1. the scene
     const scene = this.scene as Target;
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo);
     gl.viewport(0, 0, W, H);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    gl.depthFunc(gl.ALWAYS);
-    gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 1);
+    gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
 
-    let u = this.use('ball');
+    let u = this.use('sky');
     gl.bindVertexArray(this.blankVao);
     gl.uniform3fv(u.uCam, eye);
     gl.uniform3fv(u.uRight, right);
@@ -937,67 +1172,91 @@ export class Deep implements Lights {
     gl.uniform3fv(u.uFwd, fwd);
     gl.uniform2fv(u.uTan, tan);
     gl.uniform2fv(u.uShift, shift);
-    gl.uniformMatrix4fv(u.uVP, false, VP);
-    gl.uniformMatrix3fv(u.uBall, false, transpose(ball));
-    gl.uniformMatrix3fv(u.uInner, false, transpose(inner));
+    gl.uniform1f(u.uR, bodyR);
+    gl.uniform1f(u.uHalo, 0.2 + 0.08 * this.lumBody + 0.04 * this.heart);
+    gl.uniform1f(u.uTide, 0.04 * this.awake + 0.14 * this.lumSky);
+    gl.uniform1f(u.uTime, this.clock);
+    gl.uniform3fv(u.uHaloCol, look.halo);
+    gl.uniform3fv(u.uTideCol, look.tide);
+    gl.uniform3fv(u.uSky0, look.sky[0]);
+    gl.uniform3fv(u.uSky1, look.sky[1]);
+    const rips = [0, 1, 2, 3].map((i) => this.ripples[i]);
+    gl.uniform4fv(u.uRipR, rips.map((r) => (r ? BODY + r.age * 2.2 : -9)));
+    gl.uniform4fv(u.uRipA, rips.map((r) => (r ? r.amp * Math.sin(Math.min(1, r.age * 4) * Math.PI * 0.5) * Math.exp(-r.age * 1.1) : 0)));
+    gl.uniform3fv(u['uRipCol[0]'], rips.flatMap((r) => (r?.col === 'tide' ? look.tide : look.ripple)));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // the cell: solid, so it hides what is behind it
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+    gl.bindVertexArray(this.meshVao);
+    const modes = new Float32Array(8);
+    modes[0] = bodyR / BODY - 1;
+    modes[1] = this.squash.x;
+    modes[2] = 0.1 * b[2];
+    modes[3] = 0.09 * b[3];
+    modes[4] = 0.03 + 0.07 * avg(4, 5);
+    modes[5] = 0.02 + 0.05 * avg(6, 7);
+    modes[6] = 0.05;
+    u = this.use('body');
+    this.shapeUniforms(u, VP, body, modes, BODY, 0.006 * Math.max(b[8], b[9], b[10], b[11]));
+    gl.uniform3fv(u.uCam, eye);
     gl.uniform3fv(u['uV[0]'], this.solid.V.flat());
     gl.uniform3fv(u['uF[0]'], this.solid.F.flat());
-    gl.uniform1f(u.uR, R);
-    gl.uniform1f(u.uKick, this.kick);
-    gl.uniform1f(u.uHat, this.hat);
-    gl.uniform1f(u.uAwake, this.awake);
-    gl.uniform1f(u.uLevel, clamp(this.level * 2.2, 0, 1));
-    gl.uniform1f(u.uTime, this.clock);
+    gl.uniform1f(u.uGlow, (0.7 + 0.08 * this.awake) * (1 + 0.25 * this.lumBody));
+    gl.uniform1f(u.uHeart, this.heart);
+    gl.uniform1f(u.uPetal, sh[G.kick]);
     gl.uniform3fv(u.uFill, look.fill);
     gl.uniform3fv(u.uLine, look.line);
     gl.uniform3fv(u.uRim, look.rim);
     gl.uniform3fv(u.uCore, look.core);
-    gl.uniform3fv(u.uHalo, look.halo);
-    gl.uniform3fv(u.uShock, look.shock);
-    gl.uniform3fv(u.uSky0, look.sky[0]);
-    gl.uniform3fv(u.uSky1, look.sky[1]);
-    const rings = [0, 1, 2, 3].map((i) => this.shocks[i]);
-    gl.uniform4fv(u.uShockR, rings.map((s) => (s ? BALL + s.age * 4.2 : -9)));
-    gl.uniform4fv(u.uShockA, rings.map((s) => (s ? s.amp * Math.exp(-s.age * 1.9) * 2.6 : 0)));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.drawElements(gl.TRIANGLES, this.meshCount, gl.UNSIGNED_SHORT, 0);
 
-    // lines and confetti: light on top of light, hidden where the ball is in the way
+    // everything else is light added to light, hidden where the cell is in the way
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
 
-    const s = this.snare;
+    // the membrane
+    const inflate = Math.max(0, this.bloom.x);
+    const skin = new Float32Array(8);
+    skin[0] = 0.6 * this.swellLag + 0.04 * this.breath(0.1) * (this.still ? 0.4 : 1);
+    skin[2] = 0.14 * b[2];
+    skin[3] = 0.14 * b[3];
+    skin[4] = 0.07 + 0.22 * avg(4, 5) + 0.2 * inflate + 0.015 * this.breath(0.1);
+    skin[5] = 0.06 + 0.26 * avg(6, 8) + 0.25 * inflate;
+    skin[6] = 0.08;
+    u = this.use('skin');
+    this.shapeUniforms(u, VP, body, skin, SKIN, 0.012 * Math.max(b[8], b[9], b[10], b[11]));
+    gl.uniform3fv(u.uCam, eye);
+    gl.uniform3fv(u.uCol, look.skin);
+    gl.uniform3fv(u.uTip, look.skinTip);
+    gl.uniform1f(u.uGain, ((0.85 + 0.1 * this.awake) * (1 + 0.25 * this.lumSkin)) / (1 + 0.6 * inflate));
+    gl.drawElements(gl.TRIANGLES, this.meshCount, gl.UNSIGNED_SHORT, 0);
+
+    // the walls
     const gain = new Float32Array(LAYERS);
     const grow = new Float32Array(LAYERS);
     const swell = new Float32Array(LAYERS);
-    // At rest everything is turned down, so that a note is a big change and not a small one.
-    const rest = 0.5 + 0.5 * this.awake;
-    gain[L.spikeV] = 0.42 * rest + 1.7 * s;
-    gain[L.spikeF] = 0.42 * rest + 1.5 * s;
-    gain[L.spikeE] = 0.4 * rest + 1.5 * s;
-    gain[L.web] = 0.26 * rest + 1.2 * s;
-    gain[L.needle] = 0.04 + 2.2 * s;
-    gain[L.cagePent] = 0.5 * rest + 3.2 * this.tom[0];
-    gain[L.cageHex] = 0.5 * rest + 3.2 * this.tom[1];
-    gain[L.outer] = 0.42 * rest + 3.2 * this.tom[2];
-    gain[L.ray] = 0.012 + 0.6 * this.crash + 0.26 * this.ride;
-    const breath = Math.sin(this.clock * 0.9) * 0.04;
-    grow[L.spikeV] = 1.05 * s + breath;
-    grow[L.spikeF] = 0.8 * s - breath;
-    grow[L.spikeE] = 0.6 * s + breath * 0.5;
-    grow[L.web] = 0.8 * s;
-    grow[L.needle] = 1.9 * s;
-    swell[L.cagePent] = 0.13 * this.tom[0];
-    swell[L.cageHex] = 0.13 * this.tom[1];
-    swell[L.outer] = 0.13 * this.tom[2];
-    for (const i of [L.spikeV, L.spikeF, L.spikeE, L.web, L.needle, L.ray]) swell[i] = R / BALL - 1;
-
+    const lit = (i: number): number => (0.6 + 0.1 * this.awake) * (1 + 0.25 * this.lumTom[i]);
+    gain[L.wallV] = lit(0);
+    gain[L.wallF] = lit(1);
+    gain[L.outer] = 0.85 * lit(2);
+    gain[L.innerV] = 0.5 * lit(0);
+    gain[L.innerF] = 0.5 * lit(1);
+    grow[L.wallV] = 0.22 * sh[G.tom1] + 0.08 * b[4];
+    grow[L.wallF] = 0.22 * sh[G.tom2] + 0.08 * b[3];
+    grow[L.outer] = 0.22 * sh[G.floor] + 0.08 * b[2];
+    grow[L.innerV] = 0.5 * sh[G.tom1];
+    grow[L.innerF] = 0.5 * sh[G.tom2];
+    const wallBreath = 0.015 * this.breath(0.19) + 0.03 * this.lumSky;
+    for (let i = 0; i < LAYERS; i++) swell[i] = wallBreath;
     u = this.use('line');
     gl.bindVertexArray(this.lineVao);
     gl.uniformMatrix4fv(u.uVP, false, VP);
-    gl.uniformMatrix3fv(u['uRot[0]'], false, [...ball, ...cage, ...field]);
-    gl.uniform3fv(u['uCol[0]'], look.layers.flat());
+    gl.uniformMatrix3fv(u.uRot, false, wall);
+    gl.uniform3fv(u['uCol[0]'], look.walls.flat());
     gl.uniform1fv(u['uGain[0]'], gain);
     gl.uniform1fv(u['uGrow[0]'], grow);
     gl.uniform1fv(u['uSwell[0]'], swell);
@@ -1006,19 +1265,20 @@ export class Deep implements Lights {
     gl.uniform1f(u.uRun, this.run);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.lineCount);
 
+    // the bubbles
     u = this.use('point');
     gl.bindVertexArray(this.pointVao);
     gl.uniformMatrix4fv(u.uVP, false, VP);
     gl.uniformMatrix3fv(u.uRot, false, field);
-    gl.uniform3fv(u['uCol[0]'], look.confetti.flat());
+    gl.uniform3fv(u['uCol[0]'], look.bubbles.flat());
     gl.uniform1f(u.uPerPx, perPx);
-    gl.uniform1f(u.uHat, this.hat);
-    gl.uniform1f(u.uRest, rest);
+    gl.uniform1f(u.uPuff, Math.max(sh[G.hat], 0.6 * avg(9, 11)));
+    gl.uniform1f(u.uLight, (0.75 + 0.1 * this.awake) * (1 + 0.25 * this.lumBubbles));
     gl.uniform1f(u.uTime, this.clock);
     gl.uniform1f(u.uDrift, this.drift);
     gl.drawArrays(gl.POINTS, 0, this.pointCount);
 
-    // 2. let it linger: this frame over the last, faded and pushed outward
+    // 2. let it linger: this frame, or the last one faded and drifted outward
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.blankVao);
@@ -1026,17 +1286,16 @@ export class Deep implements Lights {
     const now = this.linger[1 - this.flip];
     this.flip = 1 - this.flip;
     const dt = this.dt;
-    const life = this.still ? 0 : 0.03 + 0.16 * this.crash * this.crash;
-    const twist = (this.rollTo - this.roll) * 0.02;
+    const life = this.still ? 0 : 0.06 + 0.04 * this.awake + 0.12 * this.lumSky * this.lumSky;
     u = this.use('linger');
     this.into(now);
     this.bind(u.uNow, 0, scene.tex);
     this.bind(u.uBefore, 1, before.tex);
     gl.uniform2fv(u.uCentre, centre);
-    gl.uniform2f(u.uSpin, Math.cos(twist), Math.sin(twist));
     gl.uniform1f(u.uKeep, life > 0 ? Math.exp(-dt / life) : 0);
-    gl.uniform1f(u.uPush, 1 - (0.002 + 0.004 * this.kick + 0.02 * this.crash * this.crash + 0.002 * s) * Math.min(2, dt * 60));
+    gl.uniform1f(u.uPush, 1 - (0.0015 + 0.003 * this.lumSky) * Math.min(2, dt * 60));
     gl.uniform1f(u.uAspect, W / H);
+    gl.uniform1f(u.uCap, 0.3 * Math.min(2, dt * 60));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 3. glow: the picture blurred at a half, a quarter and an eighth of its size
@@ -1064,13 +1323,58 @@ export class Deep implements Lights {
     this.bind(u.uGlow2, 2, this.glow[3].tex);
     this.bind(u.uGlow3, 3, this.glow[5].tex);
     gl.uniform2fv(u.uCentre, centre);
-    gl.uniform1f(u.uFringe, Math.min(2.2, 0.5 + 0.5 * s + 1.6 * this.crash + 0.4 * this.kick));
-    gl.uniform1f(u.uStreak, 0.1 + 0.3 * this.kick + 0.7 * this.crash + 0.2 * s);
-    gl.uniform1f(u.uExposure, (this.hdr ? 1.5 : 1.8) * (1 + 0.22 * this.kick + 0.1 * s));
+    gl.uniform1f(u.uFringe, Math.min(0.9, 0.35 + 0.5 * this.lumSky));
+    gl.uniform1f(u.uStreak, 0.08 + 0.06 * this.awake + 0.1 * this.lumSky);
+    gl.uniform1f(u.uExposure, this.hdr ? 1.5 : 1.8);
     gl.uniform1f(u.uTime, this.time);
-    gl.uniform1f(u.uFlash, 0.22 * this.crash * this.crash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+  }
+
+  /** The uniforms the cell and its membrane share: where they are, and how they are pushed. */
+  private shapeUniforms(u: Uniforms, VP: Float32Array, rot: M3, modes: Float32Array, r0: number, shiver: number): void {
+    const gl = this.gl;
+    gl.uniformMatrix4fv(u.uVP, false, VP);
+    gl.uniformMatrix3fv(u.uRot, false, rot);
+    gl.uniform3fv(u['uAx6[0]'], this.ax6);
+    gl.uniform3fv(u['uAx10[0]'], this.ax10);
+    gl.uniform4fv(u.uCal, this.cal);
+    gl.uniform1fv(u['uMode[0]'], modes);
+    gl.uniform1fv(u['uWave[0]'], this.wave);
+    gl.uniform3fv(u.uAxis, [0, 1, 0]);
+    gl.uniform1f(u.uR0, r0);
+    gl.uniform1f(u.uShiver, shiver);
+    gl.uniform1f(u.uClock, this.time);
+  }
+
+  /**
+   * For tests: how bright what was just drawn is, overall and in a 4×4 grid of tiles,
+   * as relative luminance 0..1. Call straight after draw().
+   */
+  measure(): { mean: number; tiles: number[] } {
+    const gl = this.gl;
+    const [W, H] = [this.canvas.width, this.canvas.height];
+    const px = new Uint8Array(W * H * 4);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const lin = (c: number): number => {
+      const x = c / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    const tiles = new Array<number>(16).fill(0);
+    const count = new Array<number>(16).fill(0);
+    let sum = 0;
+    // every fourth pixel each way is plenty
+    for (let y = 0; y < H; y += 4) {
+      for (let x = 0; x < W; x += 4) {
+        const i = (y * W + x) * 4;
+        const Y = 0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]);
+        const t = Math.min(3, Math.floor((y / H) * 4)) * 4 + Math.min(3, Math.floor((x / W) * 4));
+        tiles[t] += Y;
+        count[t]++;
+        sum += Y;
+      }
+    }
+    return { mean: sum / count.reduce((a, c) => a + c, 0), tiles: tiles.map((t, i) => t / Math.max(1, count[i])) };
   }
 
   // ── plumbing ──────────────────────────────────────────────────────────────

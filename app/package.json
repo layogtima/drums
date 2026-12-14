@@ -17,7 +17,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "verify": "pnpm build && pnpm test && pnpm smoke",
+    "vizcheck": "node scripts/vizcheck.mjs",
+    "verify": "pnpm build && pnpm test && pnpm smoke && pnpm vizcheck",
     "cf:check": "pnpm build && cf deploy ./dist --dry-run",
     "cf:deploy": "pnpm verify && cf deploy ./dist"
   },
