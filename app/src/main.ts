@@ -6,31 +6,30 @@
 import './style.css';
 import { Audio, LETTER_VOICE, type Voice } from './audio';
 import { Transport } from './clock';
-import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
+import { closeAbout, openAbout, wireAbout } from './about';
+import { BookList, dotsHtml } from './booklist';
+import { EXERCISES, clickOnly, exerciseById, type Exercise } from './data';
+import { Desk } from './desk';
+import { $, esc } from './dom';
 import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
+import { toggleFull, watchFull } from './fullscreen';
+import { ICON, ICON_PLAY, ICON_STOP } from './icons';
 import { Kit, voiceColor } from './kit';
 import { ALL_KITS, KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
+import { logHtml } from './logview';
 import { band, type Onset } from './onset';
 import { Pacer } from './pace';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
 import { Room } from './room';
 import { CLEAN, Scorer, grade, sayEven, sayHit, sayLean, summarize, verdict, type PassStats } from './score';
 import { Sheet } from './sheet';
-import { isCleared, load, sameDay, save, streak, type LogEntry, type Saved } from './store';
+import { isCleared, load, save, type LogEntry, type Saved } from './store';
 import { buildTimeline, type Timeline } from './timeline';
 import { type Lights, Viz } from './viz';
 import { Deep } from './viz3d';
 
 type View = Saved['view'];
-
-/** An element that is always on the page. One that is missing is a mistake in the markup, and says which. */
-const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`No element with the id "${id}"`);
-  return el as T;
-};
-const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const saved = load();
 const audio = new Audio();
@@ -67,6 +66,19 @@ let wide = wideMq.matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** The visualiser has the screen. */
 let viz = false;
+const book = new BookList($('book'), saved, () => persist());
+/** The desk's three columns, and the slide when one folds. */
+const desk = new Desk({
+  calm: () => calm.matches,
+  moving: () => {
+    placeDeskKit();
+    dirty = true;
+  },
+  settled: (noKit) => {
+    kit.visible = !viz && !noKit;
+    layout();
+  },
+});
 
 // ── one run of the transport, from play to stop ──────────────────────────────
 
@@ -410,7 +422,7 @@ function closePass(pass: number): void {
     if (!list.includes(transport.bpm)) list.push(transport.bpm);
     persist();
     renderTempo();
-    renderBookRow(ex.id);
+    book.row(ex.id);
     room.ripple(innerWidth / 2, innerHeight / 2, YELLOW, 1, T);
     toast(`Three clean passes at ${transport.bpm}! That tempo is circled. Ready for ${transport.bpm + 5}?`);
   }
@@ -428,7 +440,7 @@ function frame(ms: number): void {
   const now = ms / 1000;
   const dt = Math.min(0.05, now - T);
   T = now;
-  stepFold();
+  desk.step();
 
   if (transport.playing && session) {
     const heard = audio.now - audio.outputLatency;
@@ -560,7 +572,7 @@ function placeKitFoot(f: ReturnType<Kit['floor']>): void {
   const h = el.offsetHeight;
   if (h > 0 && Math.abs(h - footH) > 1) {
     footH = h;
-    if (!fold) layout();
+    if (!desk.folding) layout();
   }
 }
 
@@ -600,7 +612,7 @@ function layout(): void {
     layKit((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, kitBottom(m));
   }
   lights.place(0, (parseFloat(cs.paddingTop) || 0) + 40, innerWidth, bottom);
-  fitParts();
+  book.fit();
   dirty = true;
 }
 
@@ -618,7 +630,7 @@ function show(next: View): void {
   const noBook = wide && !saved.bookOpen;
   const noKit = wide && !saved.kitOpen;
   const noPage = wide && !saved.pageOpen;
-  applyFold(noBook, noPage, noKit, foldNext);
+  desk.apply(wide, noBook, noPage, noKit, foldNext);
   foldNext = false;
   // A kit that is sliding away stays drawn until it has gone.
   kit.visible = !viz && (wide ? !document.body.classList.contains('nokit') : next === 'kit');
@@ -649,120 +661,8 @@ function setSides(book: boolean, page: boolean, kitOpen: boolean, wasHiding?: 'p
   show(view);
 }
 
-/**
- * The desk's columns, from what is open: always three tracks (book, page, kit), a folded one at
- * zero, so that folding and unfolding can slide. The metronome sits under the kit, or under the
- * page when the kit is away.
- */
-function deskTracks(noBook: boolean, noPage: boolean, noKit: boolean): { cols: string; areas: string } {
-  const book = noBook ? '0px' : 'clamp(300px, 24vw, 360px)';
-  const page = noPage ? '0px' : 'minmax(0, 1fr)';
-  const kitCol = noKit ? '0px' : noPage ? 'minmax(0, 1fr)' : 'minmax(380px, 34vw)';
-  const under = noKit ? `'book dock kit'` : `'book main dock'`;
-  return { cols: `${book} ${page} ${kitCol}`, areas: `'bar bar bar' 'book main kit' ${under}` };
-}
-
-const FOLD_MS = 460;
+/** Set by a switch: the next fold slides. Anything else (a resize, a reload) snaps. */
 let foldNext = false;
-let fold: { t0: number; from: number[]; to: number[]; end: () => void } | null = null;
-
-const trackPx = (): number[] => getComputedStyle(document.body).gridTemplateColumns.split(' ').map((v) => parseFloat(v) || 0);
-const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-/**
- * Fold the desk's columns to match what is open. From a switch, the columns slide: the book
- * slides out to the left, the kit (painting and all) out to the right, the page fades, and the
- * metronome settles into its new place. Reduced motion, or anything else, just snaps.
- */
-function applyFold(noBook: boolean, noPage: boolean, noKit: boolean, animate: boolean): void {
-  const body = document.body;
-  const st = body.style;
-  fold?.end();
-  if (!wide) {
-    for (const [c, on] of [['nobook', noBook], ['nokit', noKit], ['nopage', noPage]] as const) body.classList.toggle(c, on);
-    st.gridTemplateColumns = st.gridTemplateRows = st.gridTemplateAreas = '';
-    return;
-  }
-  const was = { book: body.classList.contains('nobook'), kit: body.classList.contains('nokit'), page: body.classList.contains('nopage') };
-  const moves = { book: was.book !== noBook, kit: was.kit !== noKit, page: was.page !== noPage };
-  const { cols, areas } = deskTracks(noBook, noPage, noKit);
-  st.gridTemplateRows = 'auto minmax(0, 1fr) auto';
-  const snap = () => {
-    body.classList.toggle('nobook', noBook);
-    body.classList.toggle('nokit', noKit);
-    body.classList.toggle('nopage', noPage);
-    st.gridTemplateAreas = areas;
-    st.gridTemplateColumns = cols;
-  };
-  if (!animate || calm.matches || !(moves.book || moves.kit || moves.page) || st.gridTemplateColumns === '') {
-    snap();
-    return;
-  }
-  const from = trackPx();
-  // Columns coming back show now, so they can slide in; columns going stay until they have gone.
-  if (!noBook) body.classList.remove('nobook');
-  if (!noKit) body.classList.remove('nokit');
-  if (!noPage) body.classList.remove('nopage');
-  st.gridTemplateAreas = areas;
-  st.gridTemplateColumns = cols;
-  const to = trackPx();
-  st.gridTemplateColumns = from.map((v) => `${v}px`).join(' ');
-  body.classList.add('folding');
-
-  // A moving column keeps its open width and is pinned to its outer edge, so it slides rather than squashes.
-  const pinned: HTMLElement[] = [];
-  const pin = (el: HTMLElement, w: number, side: string) => {
-    el.style.width = `${w}px`;
-    el.style.justifySelf = side;
-    pinned.push(el);
-  };
-  if (moves.book) pin($('book'), Math.max(from[0], to[0]), 'unsafe end');
-  if (moves.kit) pin($('kit'), Math.max(from[2], to[2]), 'start');
-  const faders: Animation[] = [];
-  if (moves.page) {
-    for (const el of [$('sheet'), $('log')]) {
-      pin(el, Math.max(from[1], to[1]), 'start');
-      faders.push(el.animate(noPage ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], noPage ? { duration: FOLD_MS * 0.35, easing: 'ease-in', fill: 'both' } : { duration: FOLD_MS * 0.4 + 140, delay: FOLD_MS * 0.65, easing: 'ease-out', fill: 'both' }));
-    }
-  }
-  // The metronome changes column when the kit comes or goes: it fades into its new place.
-  if (moves.kit || moves.page) {
-    $('dock').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: FOLD_MS * 0.45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
-  }
-
-  fold = {
-    t0: performance.now(),
-    from,
-    to,
-    end: () => {
-      fold = null;
-      for (const el of pinned) el.style.width = el.style.justifySelf = '';
-      for (const a of faders) {
-        if (noPage) a.cancel();
-        else a.finished.then(() => a.cancel(), () => {});
-      }
-      body.classList.remove('folding');
-      snap();
-      kit.visible = !viz && !noKit;
-      layout();
-    },
-  };
-}
-
-/** One step of a fold, from the frame loop: the tracks move, and the kit's painting follows its column. */
-function stepFold(): void {
-  if (!fold) return;
-  const t = Math.min(1, (performance.now() - fold.t0) / FOLD_MS);
-  const e = ease(t);
-  const f = fold;
-  document.body.style.gridTemplateColumns = f.from.map((a, i) => `${a + (f.to[i] - a) * e}px`).join(' ');
-  if (t >= 1) {
-    f.end();
-    return;
-  }
-  placeDeskKit();
-  dirty = true;
-}
 
 /** The desk bar: a panel switch at each edge, filled while that column shows. */
 function renderDeskbar(): void {
@@ -810,84 +710,6 @@ function deskSide(side: string): void {
     } else setSides(bookBeforeWide, true, true);
   }
 }
-
-const ICON = {
-  wide: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1.5h5v5M14.5 1.5 9 7M6.5 14.5h-5v-5M1.5 14.5 7 9"/></svg>',
-  narrow: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 6.5h-5v-5M9.5 6.5 15 1M1.5 9.5h5v5M6.5 9.5 1 15"/></svg>',
-  full: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>',
-  fit: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>',
-  viz: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><circle cx="8" cy="8" r="5.2" stroke-dasharray="1.6 1.6"/><path d="M8 .8v1.4M8 13.8v1.4M.8 8h1.4M13.8 8h1.4"/></svg>',
-  midi: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><circle cx="4.6" cy="8" r=".7"/><circle cx="11.4" cy="8" r=".7"/><circle cx="5.6" cy="5.2" r=".7"/><circle cx="10.4" cy="5.2" r=".7"/><circle cx="8" cy="4.2" r=".7"/><path d="M7 12.2h2"/></svg>',
-  labels: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8.6V2.4a.6.6 0 0 1 .6-.6h6.2l5.6 5.6a.9.9 0 0 1 0 1.3l-4.9 4.9a.9.9 0 0 1-1.3 0z"/><circle cx="5" cy="5" r="1.1"/></svg>',
-  eye: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z"/><circle cx="8" cy="8" r="2.1"/></svg>',
-  eyeOff: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z"/><circle cx="8" cy="8" r="2.1"/><path d="M2.2 13.8 13.8 2.2"/></svg>',
-  shuffle: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h3c3 0 4 7 7 7h3M12.5 9.5l2 2-2 2M1.5 11.5h3c1.2 0 2-1 2.7-2.3M9 6.5c.7-1.2 1.5-2 2.5-2h3M12.5 2.5l2 2-2 2"/></svg>',
-};
-
-// ── full screen ───────────────────────────────────────────────────────────
-// Where the browser can (not iPhone Safari: there, Add to Home Screen does the same).
-
-type Webkit = { webkitFullscreenElement?: Element; webkitFullscreenEnabled?: boolean; webkitExitFullscreen?: () => void };
-type WebkitEl = { webkitRequestFullscreen?: () => void };
-
-function isFull(): boolean {
-  return !!(document.fullscreenElement ?? (document as unknown as Webkit).webkitFullscreenElement);
-}
-
-// A sheet (About) closes the way it opened: it plays its exit, then the dialog shuts.
-// Esc and a tap on the dimmed room outside the sheet close it the same way.
-function closeSheet(id: string): void {
-  const d = $(id) as HTMLDialogElement;
-  if (!d.open || d.classList.contains('closing')) return;
-  d.classList.add('closing');
-  const done = () => {
-    d.classList.remove('closing');
-    d.close();
-  };
-  d.addEventListener('animationend', done, { once: true });
-  setTimeout(() => d.open && d.classList.contains('closing') && done(), 400);
-}
-
-{
-  const d = $<HTMLDialogElement>('aboutbox');
-  d.addEventListener('cancel', (e) => {
-    e.preventDefault();
-    closeSheet('aboutbox');
-  });
-  d.addEventListener('click', (e) => {
-    if (e.target !== d) return;
-    const r = d.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet('aboutbox');
-  });
-}
-
-function toggleFull(): void {
-  const d = document as unknown as Webkit;
-  const el = document.documentElement;
-  if (isFull()) {
-    if (document.exitFullscreen) void document.exitFullscreen().catch(() => {});
-    else d.webkitExitFullscreen?.();
-  } else if (el.requestFullscreen) {
-    void el.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('This browser won’t go full screen.'));
-  } else (el as unknown as WebkitEl).webkitRequestFullscreen?.();
-}
-
-function renderFull(): void {
-  const can = document.fullscreenEnabled || !!(document as unknown as Webkit).webkitFullscreenEnabled;
-  const on = isFull();
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) {
-    b.hidden = !can;
-    if (b.classList.contains('icon')) {
-      b.innerHTML = on ? ICON.fit : ICON.full;
-      b.title = on ? 'Leave full screen' : 'Full screen';
-    } else b.textContent = on ? 'Fit' : 'Full';
-    b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
-  }
-}
-
-document.addEventListener('fullscreenchange', renderFull);
-document.addEventListener('webkitfullscreenchange', renderFull);
-renderFull();
 
 /**
  * The visualiser takes the whole screen. The kit is still there to be played, by keys,
@@ -987,111 +809,9 @@ function peek(e: PointerEvent): void {
   peekTimer = window.setTimeout(() => document.body.classList.remove('peek'), 1800);
 }
 
-const dotsHtml = (level: number): string => `<span class="lv l${level}" aria-label="level ${level} of 3"><i></i><i></i><i></i></span>`;
-
-function pips(e: Exercise): string {
-  return `<span class="pips">${e.tempos.map((t) => `<i class="${isCleared(saved, e.id, t) ? 'on' : ''}"></i>`).join('')}</span>`;
-}
-
-function renderBook(): void {
-  const cover = [
-    [CORAL, CORAL, CORAL, CORAL],
-    [PLUM, YELLOW, PLUM, YELLOW],
-    [CORAL, PLUM, CORAL, PLUM],
-  ];
-  const parts: [string, string][] = [['all', 'All'], ...(Object.entries(PART_NAMES) as [PartId, string][])];
-  $('book').innerHTML = `
-    <header class="hero">
-      <div class="cover" id="cover" aria-hidden="true">${cover
-        .flat()
-        .map((c) => `<i style="--c:${c}"></i>`)
-        .join('')}</div>
-      <p class="kicker">A drum kit practice room</p>
-      <h1>Hit things.<br>On time.</h1>
-    </header>
-    <div class="chips" id="parts">${parts
-      .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)
-      .join('')}</div>
-    <button class="row solo" data-id="M"><span class="id">00</span><span class="ttl">Just the click</span><span class="when">a metronome, and nothing else</span></button>
-    <button class="row solo" data-id="E"><span class="id">∞</span><span class="ttl">Endless</span><span class="when">four new bars at a time, for as long as you play</span></button>
-    <button class="row solo" id="openlog"><span class="id">✓</span><span class="ttl">Your log</span><span class="when">what you’ve played, and how it went</span></button>
-    ${BOOK.sections
-      .map(
-        (sec) => `
-      <section class="sec${sec.part === 'show' ? ' quiet' : ''}" data-part="${sec.part}">
-        ${
-          // The show-off chapters are a set list, not lessons: a small label each. Everything else is its heading alone.
-          sec.part === 'show' ? `<p class="tag">${sec.title}</p>` : `<h2>${sec.title}</h2>`
-        }
-        <p class="intro">${sec.intro}</p>
-        ${sec.items
-          .map((it) =>
-            it.kind === 'html'
-              ? `<div class="extra">${it.html}</div>`
-              : `<button class="row" data-id="${it.id}"><span class="id">${it.id}</span><span class="ttl">${it.title}</span>${dotsHtml(it.level)}${pips(it)}</button>`,
-          )
-          .join('')}
-      </section>`,
-      )
-      .join('')}
-    <section class="paper">
-      <h2>On paper.</h2>
-      <p class="intro">Everything here also comes as a 24-page booklet, ready to print and staple. You’re free to print it, change it and give it away – the more copies out in the world, the better.</p>
-      <p class="dl"><a href="./hit-things-on-time-A4.pdf" download>A4</a><a href="./hit-things-on-time-Letter.pdf" download>US Letter</a></p>
-      <p class="ed">This is the <b>${BOOK.edition.name.toLowerCase()}</b>.</p>
-      <details class="editions">
-        <summary>What changed</summary>
-        <ol reversed>${BOOK.edition.history.map((e) => `<li><b>${e.name}</b>, ${e.date}. ${e.what}</li>`).join('')}</ol>
-      </details>
-    </section>
-    <p class="colophon"><button id="about" class="link">About</button></p>`;
-  filterBook();
-}
-
-function filterBook(): void {
-  for (const sec of document.querySelectorAll<HTMLElement>('#book .sec')) sec.hidden = saved.part !== 'all' && sec.dataset.part !== saved.part;
-  for (const b of document.querySelectorAll<HTMLElement>('#parts button')) b.setAttribute('aria-pressed', String(b.dataset.part === saved.part));
-  fitParts();
-}
-
-/** Where the parts don't fit on one line, they scroll sideways: fade the edge, and keep the chosen one in view. */
-function fitParts(): void {
-  const parts = document.getElementById('parts');
-  if (!parts) return;
-  parts.classList.toggle('more', parts.scrollWidth > parts.clientWidth + 1);
-  const on = parts.querySelector<HTMLElement>('[aria-pressed="true"]');
-  if (on && parts.classList.contains('more')) parts.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth / 2 - parts.clientWidth / 2);
-}
-
-function renderBookRow(id: string): void {
-  const e = exerciseById(id);
-  const row = document.querySelector(`#book .row[data-id="${id}"] .pips`);
-  if (e && row) row.outerHTML = pips(e);
-}
-
+/** The book list keeps up: tempo dots, the row on the stand and, on a desk with the book open, that row in view. */
 function renderBookProgress(reveal = false): void {
-  for (const e of EXERCISES) renderBookRow(e.id);
-  let here: HTMLElement | null = null;
-  for (const row of document.querySelectorAll<HTMLElement>('#book .row')) {
-    const on = row.dataset.id === ex.id;
-    row.classList.toggle('here', on);
-    if (on) here = row;
-  }
-  // On a desk with the book open, moving to another page brings its line into view and marks it.
-  if (!reveal || !here || !wide || document.body.classList.contains('nobook')) return;
-  const sec = here.closest<HTMLElement>('.sec');
-  if (sec?.hidden) {
-    // Filtered out: show its part of the book instead.
-    saved.part = (sec.dataset.part as PartId) ?? 'all';
-    persist();
-    filterBook();
-  }
-  const box = $('book').getBoundingClientRect();
-  const r = here.getBoundingClientRect();
-  if (r.top < box.top + 24 || r.bottom > box.bottom - 24) here.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
-  here.classList.remove('arrive');
-  void here.offsetWidth;
-  here.classList.add('arrive');
+  book.progress(ex.id, reveal && wide && !document.body.classList.contains('nobook'), !calm.matches);
 }
 
 function renderSheet(): void {
@@ -1403,45 +1123,7 @@ function shuffleKit(): void {
 }
 
 function renderLog(): void {
-  const log = saved.log;
-  const week = Date.now() - 7 * 86_400_000;
-  const minutes = Math.ceil(log.filter((e) => e.at >= week).reduce((a, e) => a + e.seconds, 0) / 60);
-  const cleared = Object.values(saved.cleared).reduce((a, l) => a + l.length, 0);
-  const days: { at: number; entries: LogEntry[] }[] = [];
-  for (const e of [...log].reverse()) {
-    const day = days[days.length - 1];
-    if (day && sameDay(day.at, e.at)) day.entries.push(e);
-    else days.push({ at: e.at, entries: [e] });
-  }
-  const fmtDay = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const dur = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('log').innerHTML = `
-    <header class="exhead">
-      <button class="nudge" id="logback" aria-label="Back to the page" title="Back to the page">‹</button>
-      <div class="what"><p class="tag">Your log</p><h2>Receipts.</h2></div>
-    </header>
-    <div class="tally">
-      <div><b>${streak(log)}</b><span>days running</span></div>
-      <div><b>${minutes}</b><span>minutes this week</span></div>
-      <div><b>${cleared}</b><span>tempos circled</span></div>
-    </div>
-    ${
-      days.length
-        ? days
-            .map(
-              (d) => `<section class="day"><p class="tag">${fmtDay.format(d.at)}</p>${d.entries
-                .map(
-                  (e) => `<button class="row" data-id="${e.id}">
-                    <span class="id">${e.id === 'M' ? '00' : e.id === ENDLESS_ID ? '∞' : e.id}</span><span class="ttl">${esc(e.title)}</span>
-                    <span class="when">${e.bpm} bpm · ${dur(e.seconds)}${e.passes ? ` · ${e.clean}/${e.passes} clean` : ''}${e.mean !== null ? ` · ${sayLean(e.mean)}` : ''}</span>
-                  </button>`,
-                )
-                .join('')}</section>`,
-            )
-            .join('')
-        : '<p class="empty">Nothing here yet. Play anything for more than a few seconds and it will be written down here.</p>'
-    }
-    <p class="colophon">This log stays on this device and goes nowhere else.</p>`;
+  $('log').innerHTML = logHtml(saved.log, saved.cleared);
 }
 
 // ── dock ─────────────────────────────────────────────────────────────────────
@@ -1468,9 +1150,6 @@ function toast(text: string): void {
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.classList.remove('on'), 4200);
 }
-
-const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-const ICON_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="1"/></svg>';
 
 function syncPlay(): void {
   const b = $('play');
@@ -1623,9 +1302,7 @@ function bind(): void {
     }
     const part = t.closest<HTMLElement>('[data-part]');
     if (part && part.tagName === 'BUTTON') {
-      saved.part = part.dataset.part ?? 'all';
-      persist();
-      filterBook();
+      book.choosePart(part.dataset.part ?? 'all');
       return;
     }
     const chip = t.closest<HTMLElement>('[data-bpm]');
@@ -1638,7 +1315,7 @@ function bind(): void {
         else list.push(bpm);
         persist();
         renderTempo();
-        renderBookRow(ex.id);
+        book.row(ex.id);
       } else setBpm(bpm);
       return;
     }
@@ -1671,11 +1348,11 @@ function bind(): void {
       return;
     }
     if (t.id === 'about') {
-      ($('aboutbox') as HTMLDialogElement).showModal();
+      openAbout();
       return;
     }
     if (t.id === 'aboutclose') {
-      closeSheet('aboutbox');
+      closeAbout();
       return;
     }
     if (t.id === 'moremachines') {
@@ -1684,7 +1361,7 @@ function bind(): void {
     }
 
     if (t.closest('.full')) {
-      toggleFull();
+      toggleFull(() => toast('This browser won’t go full screen.'));
       return;
     }
     if (t.closest('#labels')) {
@@ -1757,15 +1434,6 @@ function bind(): void {
 
   window.addEventListener('pointerdown', () => audio.unlock(), { capture: true, once: true });
   window.addEventListener('pointermove', peek, { passive: true });
-  // The part filter sticks to the top of the book; it only needs a backdrop once it has.
-  $('book').addEventListener(
-    'scroll',
-    () => {
-      const parts = document.getElementById('parts');
-      if (parts) parts.classList.toggle('stuck', parts.getBoundingClientRect().top <= $('book').getBoundingClientRect().top + 1);
-    },
-    { passive: true },
-  );
   // A window being dragged fires resize many times a frame: once a frame is enough.
   let resizing = 0;
   window.addEventListener('resize', () => {
@@ -1827,12 +1495,14 @@ function bind(): void {
 
 if (!kitDef(saved.kit)) saved.kit = 'wood';
 transport.setBpm(defaultBpm(ex));
-renderBook();
+book.render();
 renderSheet();
 renderKitOverlay();
 renderDots(tl.bars[0].len, -1);
 syncPlay();
 syncToggles();
+wireAbout();
+watchFull();
 bind();
 show(view);
 void chooseKit(saved.kit, false);
