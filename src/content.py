@@ -183,7 +183,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 5 warm-up 2
-    P.append(dict(tag='Warm-up 2', title='Now the feet.', prop=('pedals', 26),
+    P.append(dict(tag='Warm-up 2', title='Now the feet.', prop=('kick', 22),
                   intro='Your right foot has had this job since 1909, when William F. Ludwig patented a pedal that '
                         'really worked. The left foot was given the hi-hat in the 1920s, and neither has had a '
                         'day off since.',
@@ -355,7 +355,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 12 go wild 2
-    P.append(dict(tag='Go wild 2', title='Your turn to talk.', prop=('toms', 18),
+    P.append(dict(tag='Go wild 2', title='Your turn to talk.', prop=('toms', 17),
                   intro='A bar of slashes is yours to fill however you like. No note on this page can be wrong, '
                         'though it can certainly be late.',
                   items=[
@@ -397,7 +397,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 13 lab 1
-    P.append(dict(tag='The lab 1', title='Who invented the drum kit?', prop=('kick', 25), app='Hear this page', stack=True,
+    P.append(dict(tag='The lab 1', title='Who invented the drum kit?', prop=('kit', 22), app='Hear this page', stack=True,
                   intro='Nobody, exactly. It’s about a hundred years old, and before that every sound on it had a '
                         'player of its own. Here are five steps in how they all ended up with you.',
                   items=[
@@ -439,7 +439,7 @@ def pages(fmt):
                   ]))
 
     # ------------------------------------------------------------------ 14 lab 2
-    P.append(dict(tag='The lab 2', title='Around the world.', prop=('floor', 34),
+    P.append(dict(tag='The lab 2', title='Around the world.', prop=('floor', 24),
                   intro='Most of the world’s rhythm was never written on a staff. Here are five ideas from India, '
                         'Cuba, Brazil and Japan, and you’ve heard every one of them in songs already.',
                   items=[
@@ -482,7 +482,7 @@ def pages(fmt):
 
     # ------------------------------------------------------------------ 15 lab 3
     beat8 = {'HH': range(16), 'SN': (2, 6, 10, 14), 'BD': (0, 4, 8, 12, 13)}
-    P.append(dict(tag='The lab 3', title='Why always four?', prop=('ride', 26),
+    P.append(dict(tag='The lab 3', title='Why always four?', prop=('ride', 12),
                   intro='No rule says a bar must have four beats, and no rule says a beat needs a drummer '
                         'either, as 1980 showed.',
                   items=[

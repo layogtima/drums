@@ -120,13 +120,15 @@ def render_page(page, number, width):
         return (f'<section class="sheet full {page["full"]} {side}" data-page="{number}">'
                 f'{paper(page["full"], number)}{page["html"]}</section>')
     body = ''.join(render_item(i, width) for i in page['items'])
+    emblem = ''
     if page.get('prop'):
-        # A piece of the painted kit, to carry the page's point: sized to the room the page has left.
+        # The instrument the page is about, cut out of the painted kit, standing beside its title.
         name, h = page['prop']
-        body += f'<div class="prop"><img src="../src/assets/props/{name}.png" style="height:{h}mm" alt=""></div>'
+        src = '../src/assets/kit-painted.png' if name == 'kit' else f'../src/assets/props/{name}.png'
+        emblem = f'<div class="emblem"><img src="{src}" style="height:{h}mm" alt=""></div>'
     stack = ' stack' if page.get('stack') else ''
     # The title stands alone: no small label above it.
-    head = (f'<header class="ph{stack}"><div class="left">'
+    head = (f'<header class="ph{stack}"><div class="left">{emblem}'
             f'<h1>{page["title"]}</h1></div><p class="intro">{page.get("intro", "")}</p>'
             f'<div class="pn"><svg viewBox="0 0 20 20">{watercolour.drop(10, 10, 9, content.YELLOW, seed=number)}</svg>'
             f'<span>{number}</span></div></header>')

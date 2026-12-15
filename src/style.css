@@ -218,7 +218,7 @@ header.ph .pn span { position: relative; }
 .inpaint .box { flex: 1; }
 
 /* A piece of the painted kit at the foot of a page, on its outer side. */
-.prop { display: flex; justify-content: flex-end; }
-.even .prop { justify-content: flex-start; }
-.prop img { display: block; width: auto; }
-.body.pack > .prop { margin-top: auto; }
+/* The page's instrument, beside its title, standing on the same line. */
+/* The page's instrument, standing on its title: picture, then title, then the words. */
+header.ph .emblem { margin: 0 0 2.4mm -1mm; }
+header.ph .emblem img { display: block; width: auto; }
