@@ -4,6 +4,7 @@ Levels: 1 = playable today (quarter notes, quarter/half rests, snare / hi-hat / 
         2 = next step (three limbs together)
         3 = stretch (eighth notes, toms, cymbals, accents, dynamics, odd metres, improvising)
 """
+import editions
 import qr
 
 TITLE = 'Hit things. On time. A drum kit practice book'
@@ -635,7 +636,10 @@ def pages(fmt):
                       'as you credit this book and share alike. The code is <b>GPL-3.0</b>.</p>'
                       f'<p>The source, the PDFs and every change are at <b>{REPO}</b></p>'
                       '<h3>Made by</h3>'
-                      '<p><b>layogtima</b>, layogtima.com. First edition, 2026, and every exercise in it is original.</p>'
+                      f'<p><b>layogtima</b>, layogtima.com. Every exercise in it is original.</p>'
+                      f'<p>This is the <b>{editions.name().lower()}</b>, and this file was made on {editions.made()}. '
+                      'The edition is also on the back cover, and the app lists every edition and what changed, '
+                      'so you can tell whether your copy is the latest.</p>'
                       '<h3>Sounds in the app</h3>'
                       '<p>The wood kit comes from the Versilian Community Sample Library (public domain, CC0), and '
                       'the drum machines from sample banks shared by the Strudel project.</p>'
@@ -667,5 +671,5 @@ def pages(fmt):
         f'<div class="pad"><div class="top">{dots(bar, r=6, step=16)}</div>'
         '<div class="outro"><p class="big1">From<br>the top.</p>'
         '<p class="sm">Hit things. On time.</p></div>'
-        f'<div class="qrback">{qr.svg(URL, 24)}<div>{SITE}</div></div></div>')))
+        f'<div class="qrback">{qr.svg(URL, 24)}<div>{SITE}</div><div class="ed">{editions.stamp()}</div></div></div>')))
     return P

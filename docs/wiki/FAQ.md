@@ -6,6 +6,9 @@ Yes, the book and the app both. There are no accounts and no adverts, and nothin
 ### Can I print the book, and give copies away, or even sell them?
 Yes to all three. The words and music are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which lets anyone print, share and sell them as long as they credit the book and keep their version under the same licence. The PDFs are in [`out/`](https://github.com/layogtima/drums/tree/main/out), in A4 and US Letter, with 3 mm of bleed for a print shop. Ask for a 24-page stapled booklet.
 
+### Which edition is my copy?
+Look at the bottom right of the back cover: from the second edition on, it says the edition number and when the file was made, to the minute. A copy with nothing there is the first edition. The app's book list ends with "On paper.", which says which edition the downloads are and what changed in each one.
+
 ### Can I use the exercises with my own students?
 Please do – that's exactly what they're for. Print them, hand them out, project them on a wall. If you change them and share the result, keep the credit and the licence (see [Credits and licences for forks](Credits-and-licences-for-forks)).
 

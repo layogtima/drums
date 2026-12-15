@@ -94,6 +94,7 @@ try {
     return r.ok && String.fromCharCode(...head) === '%PDF-';
   })));
   check('offers the booklet as A4 and Letter PDFs', pdfs.length === 2 && pdfs.every(Boolean));
+  check('says which edition the PDFs are, and lists every edition', await page.evaluate(() => /edition, made on \d+ \w+ \d{4}/.test(document.querySelector('.paper .ed')?.textContent ?? '') && document.querySelectorAll('.editions li').length >= 2));
   await page.locator('#about').scrollIntoViewIfNeeded();
   await page.locator('#about').tap();
   await settle();

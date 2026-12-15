@@ -67,5 +67,8 @@ Want a whole new part, with its own filter? Add it to `PARTS` in `src/export_app
 ## Show-off pieces
 The show-off pieces are in `src/songs.py`. They only appear in the app (apart from the two printed on page 19), so they don't have to fit a page and can run as long as you like. They're grouped in chapters, each with a `title`, an `intro` and its `items`, and written with the same `ex()`. Continue the numbering from the last one, and never renumber, for the same reason as above.
 
+## Starting a new edition
+If your changes are going to print, add an entry at the end of `src/editions.py`: the next number, the date, and a sentence on what changed. Rebuild the book and export to the app. The edition number and the moment the file was made go on the back cover, so anyone holding a copy can tell which one it is, and the app lists every edition.
+
 ## Checking your music
 Every bar has to add up to its time signature, and the engraver checks that for you – `pnpm book` stops and tells you which bar is short. To hear it, open the exercise in the app and turn on **demo**.

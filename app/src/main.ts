@@ -780,6 +780,11 @@ function renderBook(): void {
       <h2>On paper.</h2>
       <p class="intro">Everything here also comes as a 24-page booklet, ready to print and staple. You’re free to print it, change it and give it away – the more copies out in the world, the better.</p>
       <p class="dl"><a href="./hit-things-on-time-A4.pdf" download>A4</a><a href="./hit-things-on-time-Letter.pdf" download>US Letter</a></p>
+      <p class="ed">These are the <b>${BOOK.edition.name.toLowerCase()}</b>, made on ${BOOK.edition.made}. Which one is yours? From the second edition on, it’s printed on the back cover, at the bottom right.</p>
+      <details class="editions">
+        <summary>What changed, edition by edition</summary>
+        <ol reversed>${BOOK.edition.history.map((e) => `<li><b>${e.name}</b>, ${e.date}. ${e.what}</li>`).join('')}</ol>
+      </details>
     </section>
     <p class="colophon">All ${EXERCISES.length} lines are original, and you can start with any of them. <button id="about" class="link">Who did what</button></p>`;
   filterBook();

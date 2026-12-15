@@ -69,9 +69,18 @@ export interface Section {
   items: (Exercise | Html)[];
 }
 
+export interface Edition {
+  number: number;
+  name: string;
+  date: string;
+  what: string;
+}
+
 export interface Book {
   sections: Section[];
   manifesto: string[];
+  /** The edition the PDFs are, when they were made, and every edition so far, newest first. */
+  edition: { number: number; name: string; made: string; history: Edition[] };
 }
 
 export const BOOK = JSON.parse(raw) as Book;

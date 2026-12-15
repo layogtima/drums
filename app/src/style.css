@@ -1746,6 +1746,46 @@ body.wide #toast {
   padding-bottom: 4px;
 }
 
+.paper .ed {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.paper .ed b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.editions {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.editions summary {
+  cursor: pointer;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--coral);
+  text-underline-offset: 3px;
+  min-height: 24px;
+}
+
+.editions ol {
+  margin: 10px 0 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+}
+
+.editions b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .colophon .link {
   font: inherit;
   color: var(--ink);

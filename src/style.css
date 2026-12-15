@@ -183,6 +183,7 @@ table.log { border-collapse: collapse; width: 100%; }
 .back .qrback { position: absolute; right: 0; bottom: 0; text-align: right; }
 .back .qrback svg { display: block; margin-left: auto; }
 .back .qrback div { font-size: 6.8pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--coral); margin-top: 2mm; }
+.back .qrback div.ed { font-size: 6pt; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.55); margin-top: 1.2mm; }
 
 .sheet[data-over] { outline: 2mm solid red; outline-offset: -2mm; }
 

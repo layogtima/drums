@@ -4,12 +4,14 @@
     python3 src/build.py            # builds every format in FORMATS
     python3 src/build.py A4         # builds one
 """
+import json
 import pathlib
 import re
 import subprocess
 import sys
 
 import content
+import editions
 import engrave
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -138,7 +140,7 @@ def build(fmt):
     geo = (f'@page {{ size: {tw + 2 * bleed}mm {th + 2 * bleed}mm; margin: 0; }}\n'
            f':root {{ --pw: {tw + 2 * bleed}mm; --ph: {th + 2 * bleed}mm; --bleed: {bleed}mm; }}\n')
     body = ''.join(render_page(p, i + 1, width) for i, p in enumerate(pages))
-    html = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{content.TITLE}</title>'
+    html = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{content.TITLE} ({editions.name()})</title>'
             f'<style>{geo}{css}</style></head><body>{body}{CHECK_JS}</body></html>')
     OUT.mkdir(exist_ok=True)
     hp = OUT / f'booklet-{fmt}.html'
@@ -170,4 +172,6 @@ def build(fmt):
 if __name__ == '__main__':
     wanted = sys.argv[1:] or list(FORMATS)
     ok = all([build(f) for f in wanted])
+    # The app shows which edition its PDFs are, and when they were made.
+    (OUT / 'edition.json').write_text(json.dumps(dict(number=editions.CURRENT['number'], made=editions.made())) + '\n')
     sys.exit(0 if ok else 1)
