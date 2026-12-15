@@ -31,13 +31,7 @@ export function mix(a: string, b: string, t: number, alpha = 1): string {
   return alpha >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
 }
 
-export function rgba(hex: string, alpha: number): string {
-  const [r, g, b] = rgb(hex);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
 export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
-export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** A colour as light: its channels with an alpha, ready for additive drawing. */
 export function glow(c: RGB, alpha: number): string {

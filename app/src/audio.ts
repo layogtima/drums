@@ -37,7 +37,7 @@ export class Audio {
   private room: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private scopeBuf = new Float32Array(2048);
-  /** A second ear on the kit alone, without the click, for the visualizer to take its shape from. */
+  /** A second ear on the kit alone, without the click, for the visualiser to take its shape from. */
   private tap: AnalyserNode | null = null;
   private tapFreq = new Uint8Array(1024);
   private tapWave = new Float32Array(2048);
@@ -164,16 +164,6 @@ export class Audio {
     s.buffer = ctx.createBuffer(1, 1, 22050);
     s.connect(ctx.destination);
     s.start(0);
-  }
-
-  setClickLevel(v: number): void {
-    this.clickLevel = v;
-    if (this.clickBus && this.ctx) this.clickBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
-  }
-
-  setKitLevel(v: number): void {
-    this.kitLevel = v;
-    if (this.kitBus && this.ctx) this.kitBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 
   // ── loading ───────────────────────────────────────────────────────────────

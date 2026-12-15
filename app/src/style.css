@@ -23,9 +23,7 @@
   --sab: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
   font-family: 'Avenir Next', Avenir, 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
 
-:root {
   /* Painted edges, drawn once: three drops of paint and a brush stroke, used as masks. */
   --drop1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M96.0 47.0Q96.2 50.0 95.9 53.0Q95.7 56.0 95.1 59.0Q94.5 61.9 93.6 64.8Q92.6 67.6 91.1 70.3Q89.6 72.9 87.9 75.3Q86.2 77.8 84.3 80.1Q82.4 82.4 80.0 84.2Q77.6 86.0 75.3 88.0Q73.0 89.9 70.4 91.3Q67.7 92.6 64.8 93.7Q62.0 94.7 59.0 95.2Q56.0 95.8 53.0 95.8Q50.0 95.8 47.0 95.5Q44.0 95.2 41.2 94.3Q38.4 93.5 35.5 92.7Q32.7 91.9 29.9 90.7Q27.2 89.6 24.6 88.0Q22.1 86.4 19.7 84.5Q17.4 82.6 15.5 80.3Q13.6 78.0 11.8 75.5Q10.1 73.0 8.6 70.4Q7.1 67.8 5.9 65.0Q4.7 62.1 4.2 59.1Q3.7 56.1 3.7 53.0Q3.7 50.0 4.0 47.0Q4.3 44.0 5.1 41.1Q5.8 38.2 6.8 35.3Q7.7 32.5 8.8 29.7Q10.0 26.9 11.6 24.4Q13.3 21.8 15.4 19.7Q17.5 17.5 19.8 15.6Q22.1 13.6 24.6 12.0Q27.2 10.4 29.8 9.0Q32.4 7.6 35.3 6.6Q38.1 5.6 41.1 5.2Q44.0 4.8 47.0 4.5Q50.0 4.3 52.9 4.9Q55.9 5.5 58.8 6.0Q61.7 6.4 64.6 7.1Q67.5 7.7 70.3 8.9Q73.1 10.1 75.8 11.5Q78.5 12.9 80.7 14.9Q83.0 17.0 85.0 19.3Q87.0 21.6 88.6 24.2Q90.1 26.8 91.4 29.6Q92.6 32.4 93.7 35.2Q94.8 38.0 95.3 41.0Q95.8 44.0 96.0 47.0Z'/%3E%3C/svg%3E");
   --drop2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M95.9 47.0Q96.0 50.0 95.6 53.0Q95.1 55.9 94.1 58.7Q93.0 61.5 91.8 64.2Q90.6 66.8 89.3 69.4Q88.0 71.9 86.7 74.5Q85.3 77.1 83.7 79.5Q82.0 82.0 80.1 84.3Q78.1 86.6 75.7 88.6Q73.4 90.5 70.6 91.9Q67.9 93.2 65.0 94.2Q62.1 95.2 59.1 96.1Q56.2 96.9 53.1 97.2Q50.0 97.4 46.9 97.1Q43.9 96.7 40.9 96.0Q37.9 95.3 35.1 94.0Q32.3 92.7 29.6 91.4Q26.9 90.0 24.4 88.3Q22.0 86.5 19.7 84.5Q17.4 82.6 15.4 80.3Q13.4 78.1 11.9 75.5Q10.4 72.9 9.1 70.2Q7.7 67.5 6.8 64.7Q5.8 61.8 5.2 58.9Q4.6 56.0 4.5 53.0Q4.4 50.0 4.7 47.0Q4.9 44.1 5.4 41.1Q5.9 38.2 7.1 35.5Q8.3 32.7 9.5 30.0Q10.7 27.3 12.5 24.9Q14.2 22.5 16.0 20.1Q17.7 17.7 19.9 15.6Q22.0 13.5 24.5 11.8Q27.0 10.1 29.6 8.6Q32.3 7.2 35.1 6.2Q38.0 5.2 41.0 4.6Q43.9 4.0 47.0 3.7Q50.0 3.3 53.0 3.5Q56.1 3.7 59.1 4.3Q62.1 4.9 64.9 6.1Q67.7 7.3 70.4 8.7Q73.1 10.1 75.6 11.7Q78.2 13.3 80.4 15.3Q82.6 17.4 84.7 19.6Q86.8 21.8 88.3 24.4Q89.9 27.0 91.2 29.7Q92.5 32.4 93.5 35.2Q94.6 38.1 95.2 41.0Q95.9 44.0 95.9 47.0Z'/%3E%3C/svg%3E");
@@ -392,7 +390,7 @@ body:not(.playing) .cover i {
 }
 
 /* The parts of the book: a menu, not a heading. The same spaced capitals as the drum names and the
-   kit's sounds, with a drop of paint beside the one chosen. */
+   kit's sounds, with the brush line under the one chosen. */
 #parts button {
   flex: none;
   display: inline-flex;
@@ -924,22 +922,19 @@ svg.music .ev.now {
 .kitbar .acts {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 2px;
   margin-left: auto;
 }
 
 .nowplaying {
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   height: 36px;
   font-size: 13px;
   font-weight: 800;
-}
-
-.nowplaying {
-  flex: 0 1 auto;
-  min-width: 0;
 }
 
 .nowplaying .ttl {
@@ -948,21 +943,7 @@ svg.music .ev.now {
   text-overflow: ellipsis;
 }
 
-.midi {
-  flex: none;
-  height: 36px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--quiet);
-}
-
-/* the way into the visualizer sits beside it */
-#viz {
-  color: var(--dim);
-}
-
+/* The MIDI icon: lit while a kit is plugged in, faded if the browser said no. */
 .midi[data-state='live'] {
   color: var(--yellow);
 }
@@ -972,7 +953,7 @@ svg.music .ev.now {
 }
 
 /* The sound, chosen under the painting like a caption: the kits by name in the same spaced capitals as the
-   names on the drums, the one playing in ink with a drop of paint beside it. */
+   names on the drums, the one playing in ink with the brush line under it. */
 #kit > .kitfoot {
   position: fixed;
   top: -200px;
@@ -1364,13 +1345,13 @@ body.playing .play {
   transform: translate(-50%, 0);
 }
 
-/* ── the visualizer: the whole screen, and almost nothing on it ─────────────── */
+/* ── the visualiser: the whole screen, and almost nothing on it ─────────────── */
 
 #vizbar {
   display: none;
 }
 
-/* The deep visualizer has a canvas of its own, over the kit's. Touches fall through it. */
+/* The deep visualiser has a canvas of its own, over the kit's. Touches fall through it. */
 #deep {
   position: fixed;
   inset: 0;
@@ -1401,10 +1382,9 @@ body.viz #vizbar {
   pointer-events: none;
 }
 
-
-
 #vizhint {
   flex: 1;
+  margin: 0 12px;
   font-size: 12px;
   color: var(--quiet);
   transition: opacity 0.6s;
@@ -1465,7 +1445,7 @@ body.viz.wide.nopage #dock {
 body.wide {
   display: grid;
   grid-template-columns: clamp(300px, 24vw, 360px) minmax(0, 1fr) minmax(380px, 34vw);
-  /* The columns themselves are set from what is open: see deskGrid() in main.ts. */
+  /* The columns themselves are set from what is open: see deskTracks() and applyFold() in main.ts. */
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'bar bar bar'
@@ -1595,22 +1575,6 @@ body.wide #dock {
   padding: 10px 28px 22px;
 }
 
-body.wide #nav {
-  grid-area: nav;
-  justify-content: flex-start;
-  padding: 0 0 8px 22px;
-}
-
-body.wide #nav button {
-  flex: none;
-  padding: 0 8px;
-}
-
-body.wide #nav [data-go='book'],
-body.wide #nav [data-go='kit'] {
-  display: none;
-}
-
 /* Line icons: drawn in the text colour. */
 .ico {
   width: 18px;
@@ -1644,7 +1608,7 @@ body.wide .widen {
   display: inline-flex;
 }
 
-/* The desk bar: a panel switch at each edge, Page and Log in the middle, full screen beside the kit's switch. */
+/* The desk bar: a panel switch at each edge, and full screen beside the kit's. */
 #deskbar {
   display: none;
 }
@@ -1654,14 +1618,9 @@ body.wide #deskbar:not([hidden]) {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
   padding: 6px 22px 0;
-}
-
-#deskbar .mid {
-  display: flex;
-  gap: 18px;
 }
 
 #deskbar .end {
@@ -1955,15 +1914,6 @@ body.wide #toast {
   color: var(--dim);
 }
 
-#aboutbox .tag {
-  margin: 6px 0 4px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--coral);
-}
-
 #aboutbox .rahul {
   margin: 44px 0 10px;
   font-size: 40px;
@@ -2092,10 +2042,6 @@ body.clean.peek #unclean {
   color: var(--ink);
 }
 
-.kitbar .acts {
-  gap: 2px;
-}
-
 #labels[aria-pressed='false'] {
   color: var(--quiet);
 }
@@ -2103,14 +2049,6 @@ body.clean.peek #unclean {
 .ib .swatch {
   width: 20px;
   height: 20px;
-}
-
-#vizbar {
-  gap: 4px;
-}
-
-#vizhint {
-  margin: 0 12px;
 }
 
 /* Every kit, by maker: slides up over the foot of the painting from More, and stays while you try them. */

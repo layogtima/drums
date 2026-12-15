@@ -1,4 +1,4 @@
-// The visualizer, in depth: a living cell, drawn on the graphics card.
+// The visualiser, in depth: a living cell, drawn on the graphics card.
 //
 // In the middle floats a body of red jelly, tiled like a football with a flower in every
 // cell. Round it hangs a translucent membrane in soft lobes, round that a wall of rings
@@ -27,7 +27,7 @@
 // A note changes shape at once and light only slowly and only a little, so it never
 // flashes. Brightening is also held to a few steps a frame at the very end.
 //
-// No library: WebGL 2 and eight small programs. Without WebGL 2, the flat visualizer in
+// No library: WebGL 2 and eight small programs. Without WebGL 2, the flat visualiser in
 // viz.ts is used instead.
 
 import type { Voice } from './audio';
@@ -928,7 +928,7 @@ export class Deep implements Lights {
   // where it sits on screen
   private box = { x0: 0, y0: 0, x1: 100, y1: 100 };
 
-  /** The deep visualizer, or null where there is no WebGL 2 to draw it with. */
+  /** The deep visualiser, or null where there is no WebGL 2 to draw it with. */
   /** Called if the browser takes the graphics context away: nothing more can be drawn here. */
   onLost: (() => void) | null = null;
   private lost = false;
@@ -939,7 +939,7 @@ export class Deep implements Lights {
     try {
       return new Deep(canvas, gl);
     } catch (e) {
-      console.warn('The deep visualizer could not start; using the flat one.', e);
+      console.warn('The deep visualiser could not start; using the flat one.', e);
       return null;
     }
   }

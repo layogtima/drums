@@ -338,14 +338,6 @@ export function shuffled(counts: Record<string, number>, before: Record<string, 
   return out;
 }
 
-/** The choices the way Strudel would write them: "bd:3 sd:11 hh:2". */
-export function spell(chosen: Record<string, number>, counts: Record<string, number>): string {
-  return ['bd', 'sd', 'hh', 'oh', 'cr']
-    .filter((s) => (counts[s] ?? 0) > 1)
-    .map((s) => `${s}:${chosen[s] ?? 0}`)
-    .join(' ');
-}
-
 /** Which loudness layer a hit of this velocity gets. */
 export function layerFor(vel: number, layers: number): number {
   if (layers < 2) return 0;

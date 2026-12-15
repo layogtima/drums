@@ -55,8 +55,6 @@ export async function loadEndless(): Promise<void> {
   lib = (await import('./endless.json')).default as unknown as Library;
 }
 
-export const endlessReady = (): boolean => lib !== null;
-
 /** How hard a bar is to play, 1 to 3, from how many separate moments it asks for. */
 const tier = (b: LibBar): number => (b.dense <= 5 ? 1 : b.dense <= 9 ? 2 : 3);
 

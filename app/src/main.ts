@@ -1,7 +1,7 @@
 // Hit things. On time. The practice room: the booklet's pages, a metronome, the kit,
 // and an ear. This file wires them together and draws the views: four of them, one at a
 // time, on a phone; the book, the page and the kit side by side on a wide screen. The
-// visualizer is a fifth thing that takes the whole screen from any of them.
+// visualiser is a fifth thing that takes the whole screen from any of them.
 
 import './style.css';
 import { Audio, LETTER_VOICE, type Voice } from './audio';
@@ -37,10 +37,10 @@ const audio = new Audio();
 const room = new Room();
 const kit = new Kit(audio);
 kit.labels = saved.labels;
-/** The flat visualizer, until the deep one has been opened and found to work. */
+/** The flat visualiser, until the deep one has been opened and found to work. */
 let lights: Lights = new Viz();
 let deep: boolean | null = null;
-/** For tests: stop the frame loop driving the visualizer, so a script can step it frame by frame. */
+/** For tests: stop the frame loop driving the visualiser, so a script can step it frame by frame. */
 let frozen = false;
 const ear = new Ear();
 const scorer = new Scorer();
@@ -65,7 +65,7 @@ let view: View = saved.view;
 const wideMq = matchMedia('(min-width: 1100px) and (min-height: 560px)');
 let wide = wideMq.matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-/** The visualizer has the screen. */
+/** The visualiser has the screen. */
 let viz = false;
 
 // ── one run of the transport, from play to stop ──────────────────────────────
@@ -325,7 +325,7 @@ function onMic(o: Onset): void {
   const color = b === 'low' ? CORAL : b === 'mid' ? YELLOW : WHITE;
   const f = kit.visible ? kit.floor() : null;
   const loudness = 0.35 + Math.min(1, o.peak * 2.5) * 0.65;
-  // The visualizer and the painted kit cannot tell a tom from a snare by ear, only low from middle from high.
+  // The visualiser and the painted kit cannot tell a tom from a snare by ear, only low from middle from high.
   const voice: Voice = b === 'low' ? 'kick' : b === 'mid' ? 'snare' : 'hatC';
   const lat = micLatency();
   // With the click on a speaker, the microphone hears it too. A sound that lands on a
@@ -450,7 +450,7 @@ function frame(ms: number): void {
         if (transport.opts.demo) {
           for (const letter of cue.note.notes) kit.show(LETTER_VOICE[letter], cue.note.accent ? 1 : 0.75);
         } else if (viz) {
-          // In the visualizer the written notes move the picture even when nothing is sounding them.
+          // In the visualiser the written notes move the picture even when nothing is sounding them.
           for (const letter of cue.note.notes) lights.hit(LETTER_VOICE[letter], cue.note.accent ? 1 : 0.75);
         }
       } else if (cue.kind === 'pass') {
@@ -506,7 +506,7 @@ function frame(ms: number): void {
   const loud = (out?.peak ?? 0) > 0.002 || (mic?.peak ?? 0) > 0.004;
   // Something happening is drawn every frame. Nothing happening still drifts and breathes,
   // but twenty times a second is plenty for that, and kinder to a phone's battery.
-  // The visualizer never stops turning, unless it has been asked to hold still.
+  // The visualiser never stops turning, unless it has been asked to hold still.
   const busy = dirty || kitMoving || room.active || loud || transport.playing || (viz && (!calm.matches || lights.energy > 0.01));
   // Slow frames while things move: draw the stage a little less sharp (see pace.ts).
   if (!viz && pacer.frame(dt, busy, Math.min(window.devicePixelRatio || 1, 2))) layout();
@@ -632,10 +632,6 @@ function show(next: View): void {
   if (next === 'sheet') drawStrip();
 }
 
-/**
- * The visualizer takes the whole screen. The kit is still there to be played, by keys,
- * MIDI, the demo or the microphone, and by touching the picture; it is just not drawn.
- */
 /**
  * On a desk: fold the book, the page or the kit away, or bring it back. Page alone is focus
  * mode; kit alone is a practice pad. The page and the kit are never both away: hiding one
@@ -808,10 +804,6 @@ function deskSide(side: string): void {
     // The log takes the page's place; pressed again, the page comes back.
     saved.pageOpen = true;
     show(view === 'log' ? 'sheet' : 'log');
-  } else if (side === 'page') {
-    // Page always brings the page back, in the middle.
-    saved.pageOpen = true;
-    show('sheet');
   } else if (side === 'wide') {
     if (p) {
       bookBeforeWide = b;
@@ -843,7 +835,7 @@ function isFull(): boolean {
   return !!(document.fullscreenElement ?? (document as unknown as Webkit).webkitFullscreenElement);
 }
 
-// A sheet (About, the drum machines) closes the way it opened: it plays its exit, then the dialog shuts.
+// A sheet (About) closes the way it opened: it plays its exit, then the dialog shuts.
 // Esc and a tap on the dimmed room outside the sheet close it the same way.
 function closeSheet(id: string): void {
   const d = $(id) as HTMLDialogElement;
@@ -857,16 +849,16 @@ function closeSheet(id: string): void {
   setTimeout(() => d.open && d.classList.contains('closing') && done(), 400);
 }
 
-for (const id of ['aboutbox']) {
-  const d = $(id) as HTMLDialogElement;
+{
+  const d = $<HTMLDialogElement>('aboutbox');
   d.addEventListener('cancel', (e) => {
     e.preventDefault();
-    closeSheet(id);
+    closeSheet('aboutbox');
   });
   d.addEventListener('click', (e) => {
     if (e.target !== d) return;
     const r = d.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet(id);
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet('aboutbox');
   });
 }
 
@@ -898,6 +890,10 @@ document.addEventListener('fullscreenchange', renderFull);
 document.addEventListener('webkitfullscreenchange', renderFull);
 renderFull();
 
+/**
+ * The visualiser takes the whole screen. The kit is still there to be played, by keys,
+ * MIDI, the demo or the microphone, and by touching the picture; it is just not drawn.
+ */
 function setViz(on: boolean): void {
   if (on === viz) return;
   if (!on && clean) setClean(false, false);
@@ -1788,7 +1784,7 @@ function bind(): void {
   });
   // A tap on the kit itself puts the sound picker away.
   canvas.addEventListener('pointerdown', (e) => {
-    // In the visualizer the picture is the instrument: each layer plays its drum.
+    // In the visualiser the picture is the instrument: each layer plays its drum.
     if (viz) {
       audio.unlock();
       const v = lights.voiceAt(e.clientX, e.clientY);

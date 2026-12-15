@@ -337,10 +337,10 @@ try {
   await settle(600);
   check('I steps to the next kit, U back', stepped === '909' && (await hit(() => window.__hit.saved.kit)) === 'wood', stepped);
 
-  // ── the visualizer ──────────────────────────────────────────────────────
+  // ── the visualiser ──────────────────────────────────────────────────────
   await page.locator('#viz').tap();
   await settle(400);
-  check('the visualizer takes the screen', await hit(() => document.body.classList.contains('viz') && window.__hit.state().viz));
+  check('the visualiser takes the screen', await hit(() => document.body.classList.contains('viz') && window.__hit.state().viz));
   check('only the metronome is left on it', !(await page.locator('#nav').isVisible()) && !(await page.locator('#kit').isVisible()) && (await page.locator('#dock').isVisible()));
   await shot('18-viz-resting');
   const depth = await hit(() => window.__hit.state().deep);
@@ -531,14 +531,14 @@ try {
   }
   await wide.locator('#viz').click();
   await wide.waitForTimeout(400);
-  check('the visualizer has its own Full control', await wide.locator('#vizbar .full').isVisible());
+  check('the visualiser has its own Full control', await wide.locator('#vizbar .full').isVisible());
   await wide.locator('#vizbar .hide').click();
   await wide.waitForTimeout(500);
   check('the visualiser can hide its controls too', await wide.evaluate(() => getComputedStyle(document.getElementById('vizbar')).visibility === 'hidden' && getComputedStyle(document.getElementById('dock')).visibility === 'hidden'));
   await wide.keyboard.press('Escape');
   await wide.waitForTimeout(150);
   check('Esc shows them again, still in the visualiser', await wide.evaluate(() => document.body.classList.contains('viz') && !document.body.classList.contains('clean')));
-  check('the visualizer fills the desk', await wide.evaluate(() => document.body.classList.contains('viz') && !document.getElementById('book').offsetParent && !!document.getElementById('dock').offsetParent));
+  check('the visualiser fills the desk', await wide.evaluate(() => document.body.classList.contains('viz') && !document.getElementById('book').offsetParent && !!document.getElementById('dock').offsetParent));
   await wide.keyboard.press('KeyS');
   await wide.waitForTimeout(50);
   check('the keyboard still plays in it', (await wide.evaluate(() => window.__hit.lights.energy)) > 0.3);

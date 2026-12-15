@@ -1,4 +1,4 @@
-// Measures the visualizer instead of looking at it: steps it frame by frame at a steady
+// Measures the visualiser instead of looking at it: steps it frame by frame at a steady
 // 60 frames a second, plays drum hits at set frames, reads back how bright each frame is,
 // and checks that it is calm at rest, never flashes, and still answers every drum.
 // Run `pnpm build` first. Usage: node scripts/vizcheck.mjs
@@ -124,5 +124,5 @@ try {
   await browser.close();
   await server.close();
 }
-console.log(failures ? `\n${failures} check(s) failed` : '\nall visualizer checks passed');
+console.log(failures ? `\n${failures} check(s) failed` : '\nall visualiser checks passed');
 process.exitCode = failures ? 1 : 0;

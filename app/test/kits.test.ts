@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_KITS, KITS, KIT_ORDER, MACHINE_LIST, filesOf, kitDef, kitRow, machineId, layerFor, localBank, machineBank, shuffled, spell, variantCounts, type SampleMap, type Voice } from '../src/kits';
+import { ALL_KITS, KITS, KIT_ORDER, MACHINE_LIST, filesOf, kitDef, kitRow, machineId, layerFor, localBank, machineBank, shuffled, variantCounts, type SampleMap, type Voice } from '../src/kits';
 
 const VOICES: Voice[] = ['kick', 'snare', 'rim', 'hatC', 'hatO', 'hatPedal', 'crashL', 'crashR', 'ride', 'rideBell', 'tom1', 'tom2', 'floor'];
 const BASE = 'http://localhost/';
@@ -87,13 +87,12 @@ describe('the kits', () => {
     for (const v of VOICES) expect(def.parts[v].some((p) => bank[p.s]), v).toBe(true);
   });
 
-  it('shuffling changes every sound that can change, and spells it the Strudel way', () => {
+  it('shuffling changes every sound that can change', () => {
     const counts = variantCounts(MAP, 'Box');
     const before = { bd: 0, sd: 0 };
     const after = shuffled(counts, before, () => 0);
     expect(after.bd).not.toBe(before.bd);
     expect(after.sd).not.toBe(before.sd);
     expect(after.hh).toBe(0);
-    expect(spell({ bd: 2, sd: 1 }, counts)).toBe('bd:2 sd:1');
   });
 });

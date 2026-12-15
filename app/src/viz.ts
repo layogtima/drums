@@ -1,4 +1,4 @@
-// The visualizer: a kaleidoscope that the drums turn.
+// The visualiser: a kaleidoscope that the drums turn.
 //
 // It is built the way the thing it was modelled on is built (a ball of mirrored cells
 // seen through a prism), from the middle out:
@@ -110,7 +110,7 @@ function confetti(): Seed[] {
   return seeds;
 }
 
-/** What the app asks of a visualizer, flat or deep. */
+/** What the app asks of a visualiser, flat or deep. */
 export interface Lights {
   /** Set when the user asks for less motion: it holds still between hits. */
   still: boolean;

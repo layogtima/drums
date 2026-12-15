@@ -24,7 +24,7 @@ async function open(viewport, scale, phone = false) {
 const save = async (page, name) => (await page.evaluate(() => document.activeElement?.blur()), page.screenshot({ path: `${OUT}${name}.jpg`, type: 'jpeg', quality: 90 }));
 
 try {
-  // 1. The visualizer, tall, in the booklet's own colours, with nothing else on screen.
+  // 1. The visualiser, tall, in the booklet's own colours, with nothing else on screen.
   if (want('viz')) {
     const page = await open({ width: 720, height: 1020 }, 3);
     await page.locator('#nav button[data-go="kit"]').click();

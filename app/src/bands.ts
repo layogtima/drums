@@ -1,5 +1,5 @@
 // What the sound is made of, in twelve bands from the lowest thump to the highest hiss,
-// for the visualizer to take its shape from. Pure arithmetic: no audio objects in here.
+// for the visualiser to take its shape from. Pure arithmetic: no audio objects in here.
 
 import type { Voice } from './kits';
 

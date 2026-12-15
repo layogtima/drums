@@ -37,7 +37,7 @@ export interface Saved {
   variants: Record<string, Record<string, number>>;
   /** How many hits each kit has had: the most played ones sit in the row under the kit. */
   kitUse: Record<string, number>;
-  /** The visualizer's colours: the neon it was modelled on, or the booklet's four. */
+  /** The visualiser's colours: the neon it was modelled on, or the booklet's four. */
   neon: boolean;
   /** The kit's names and key letters showing. */
   labels: boolean;
