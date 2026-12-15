@@ -78,7 +78,6 @@ export interface Edition {
 
 export interface Book {
   sections: Section[];
-  manifesto: string[];
   /** The edition the PDFs are, when they were made, and every edition so far, newest first. */
   edition: { number: number; name: string; made: string; history: Edition[] };
 }

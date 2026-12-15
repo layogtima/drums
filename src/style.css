@@ -24,7 +24,7 @@ header.ph .tag { font-size: 7pt; font-weight: 700; letter-spacing: 0.2em; text-t
 header.ph h1 { font-size: 27pt; font-weight: 800; line-height: 0.98; margin: 1.2mm 0 0; letter-spacing: -0.025em;
   color: var(--purple); }
 header.ph .intro { flex: 1; font-size: 8.8pt; line-height: 1.32; margin: 0 0 0.5mm; color: #161616; }
-header.ph .pn { flex: 0 0 auto; font-size: 7.5pt; font-weight: 700; align-self: flex-start; color: var(--purple);
+header.ph .pn { position: relative; flex: 0 0 auto; font-size: 7.5pt; font-weight: 700; align-self: flex-start; color: var(--purple);
   letter-spacing: 0.06em; }
 
 .body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between;
@@ -193,3 +193,27 @@ table.log { border-collapse: collapse; width: 100%; }
 header.ph.stack { flex-direction: column; align-items: flex-start; gap: 2mm; position: relative; }
 header.ph.stack .left { max-width: 100%; }
 header.ph.stack .pn { position: absolute; top: 0; right: 0; }
+
+/* ---------- watercolour */
+/* Page numbers sit on a drop of paint. */
+header.ph .pn svg { position: absolute; width: 7mm; height: 7mm; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  opacity: 0.7; overflow: visible; }
+header.ph .pn span { position: relative; }
+
+/* Colour pages: a wash of paint, then the paper's grain, then the words. */
+.full .wash { position: absolute; inset: 0; width: 100%; height: 100%; }
+.full .grain { position: absolute; inset: 0;
+  background: url(../src/assets/grain-dark.png) 0 0 / 54mm 54mm, url(../src/assets/grain-light.png) 0 0 / 54mm 54mm; }
+
+/* The painted kit, on the back cover */
+.back .kitpaint { position: absolute; left: 50%; top: 47%; width: 132mm; transform: translate(-50%, -50%); }
+
+/* Page 3: the kit in paint, beside what it means */
+.inpaint { display: flex; gap: 7mm; align-items: center; }
+.inpaint .kitlab { position: relative; flex: 0 0 84mm; }
+.inpaint .kitlab img { display: block; width: 100%; height: auto; }
+.inpaint .kitlab span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 5.6pt;
+  font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--purple);
+  text-shadow: 0 0 1.2mm #fff, 0 0 0.6mm #fff; }
+.inpaint .kitlab span.on { text-shadow: none; }
+.inpaint .box { flex: 1; }

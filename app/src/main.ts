@@ -735,7 +735,6 @@ function pips(e: Exercise): string {
 }
 
 function renderBook(): void {
-  const quote = BOOK.manifesto[Math.floor(Date.now() / 86_400_000) % BOOK.manifesto.length];
   const cover = [
     [CORAL, CORAL, CORAL, CORAL],
     [PLUM, YELLOW, PLUM, YELLOW],
@@ -744,13 +743,12 @@ function renderBook(): void {
   const parts: [string, string][] = [['all', 'All'], ...(Object.entries(PART_NAMES) as [PartId, string][])];
   $('book').innerHTML = `
     <header class="hero">
+      <p class="kicker">A drum kit practice room</p>
+      <h1>Hit things.<br>On time.</h1>
       <div class="cover" id="cover" aria-hidden="true">${cover
         .flat()
         .map((c) => `<i style="--c:${c}"></i>`)
         .join('')}</div>
-      <p class="kicker">A drum kit practice room</p>
-      <h1>Hit things.<br>On time.</h1>
-      <p class="quote">${esc(quote)}</p>
     </header>
     <div class="chips" id="parts">${parts
       .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)
@@ -761,8 +759,8 @@ function renderBook(): void {
         (sec) => `
       <section class="sec${sec.part === 'show' ? ' quiet' : ''}" data-part="${sec.part}">
         ${
-          // The show-off chapters are a set list, not lessons: a small label each, no big numbered heading.
-          sec.part === 'show' ? `<p class="tag">${sec.title}</p>` : `<p class="tag">${esc(sec.tag)}</p>\n        <h2>${sec.title}</h2>`
+          // The show-off chapters are a set list, not lessons: a small label each. Everything else is its heading alone.
+          sec.part === 'show' ? `<p class="tag">${sec.title}</p>` : `<h2>${sec.title}</h2>`
         }
         <p class="intro">${sec.intro}</p>
         ${sec.items
@@ -776,13 +774,12 @@ function renderBook(): void {
       )
       .join('')}
     <section class="paper">
-      <p class="tag">The book</p>
       <h2>On paper.</h2>
       <p class="intro">Everything here also comes as a 24-page booklet, ready to print and staple. You’re free to print it, change it and give it away – the more copies out in the world, the better.</p>
       <p class="dl"><a href="./hit-things-on-time-A4.pdf" download>A4</a><a href="./hit-things-on-time-Letter.pdf" download>US Letter</a></p>
-      <p class="ed">These are the <b>${BOOK.edition.name.toLowerCase()}</b>, made on ${BOOK.edition.made}. Which one is yours? From the second edition on, it’s printed on the back cover, at the bottom right.</p>
+      <p class="ed">These are the <b>${BOOK.edition.name.toLowerCase()}</b>, made ${BOOK.edition.made}. Yours says which on the back cover, bottom right; if it says nothing, it’s the first.</p>
       <details class="editions">
-        <summary>What changed, edition by edition</summary>
+        <summary>What changed</summary>
         <ol reversed>${BOOK.edition.history.map((e) => `<li><b>${e.name}</b>, ${e.date}. ${e.what}</li>`).join('')}</ol>
       </details>
     </section>

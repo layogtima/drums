@@ -100,13 +100,6 @@ def main():
             elif kind == 'html':
                 sec['items'].append(dict(kind='html', html=item['html']))
         sections.append(sec)
-    # The cover's lines, one a day, in the book's own words (page 2).
-    manifesto = ['Is anyone born with rhythm? I doubt it.',
-                 'Drummers learn it by counting, and by coming back tomorrow to count again.',
-                 'Playing slowly is nothing to be shy of; it’s where steadiness gets built.',
-                 'Think of the click as a finger keeping your place on the page.',
-                 'Loud comes easily. Even takes longer, and it’s what people dance to.',
-                 'Your heroes once sat where you’re sitting, playing simple things rather badly.']
     # When the PDFs were made, as the book build recorded it; this moment if they have not been built.
     built = ROOT / 'out' / 'edition.json'
     made = json.loads(built.read_text())['made'] if built.exists() else editions.made()
@@ -114,7 +107,7 @@ def main():
                    history=[dict(number=e['number'], name=editions.name(e), date=editions.long_date(e['date']),
                                  what=e['what']) for e in reversed(editions.EDITIONS)])
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(dict(sections=sections, manifesto=manifesto, edition=edition), ensure_ascii=False, separators=(',', ':')))
+    OUT.write_text(json.dumps(dict(sections=sections, edition=edition), ensure_ascii=False, separators=(',', ':')))
     n = sum(1 for s in sections for i in s['items'] if i['kind'] == 'ex')
     print(f'wrote {OUT.relative_to(ROOT)}: {len(sections)} sections, {n} exercises, {OUT.stat().st_size // 1024} KB')
 

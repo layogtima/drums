@@ -2,18 +2,14 @@
 
 Before a new printing, add an entry here and rebuild: the number goes on the back cover and the
 colophon, with the moment the file was made, so anyone holding a copy can tell which one it is.
-The app lists them all, with what changed.
+The app lists them all, with what changed: keep that to a line, the changes that matter.
 """
 
 import datetime
 
 EDITIONS = [
-    dict(number=1, date='2026-12-14',
-         what='The first printing. Its colophon says “First edition, 2026” and its dedication reads '
-              '“Take a bow, Rahul.”'),
-    dict(number=2, date='2026-12-15',
-         what='The dedication now reads “Dedicated to Rahul.” Every page is rewritten in a warmer, '
-              'explaining voice, and the edition is printed on the back cover.'),
+    dict(number=1, date='2026-12-14', what='The first printing.'),
+    dict(number=2, date='2026-12-15', what='New dedication. Warmer words. Watercolour, and the painted kit.'),
 ]
 
 CURRENT = EDITIONS[-1]

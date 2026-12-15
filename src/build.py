@@ -5,6 +5,7 @@
     python3 src/build.py A4         # builds one
 """
 import json
+import random
 import pathlib
 import re
 import subprocess
@@ -12,6 +13,7 @@ import sys
 
 import content
 import editions
+import watercolour
 import engrave
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -93,16 +95,36 @@ def render_item(item, width):
     raise SystemExit(f'unknown item kind {kind}')
 
 
+# Washes for the colour pages, in a 100 x 140 box stretched to the page: (x, y, r, colour, opacity).
+WASHES = {
+    'purple': [(18, 30, 42, content.PLUM, 0.34), (88, 96, 48, content.PLUM, 0.28), (70, 18, 22, content.CORAL, 0.06),
+               (20, 118, 30, content.YELLOW, 0.035)],
+    'yellow': [(80, 24, 40, '#ffffff', 0.22), (12, 110, 44, content.CORAL, 0.09), (60, 70, 26, content.CORAL, 0.05)],
+    'coral': [(22, 26, 46, content.YELLOW, 0.15), (86, 112, 40, content.PLUM, 0.10), (70, 60, 24, '#ffffff', 0.08)],
+}
+
+
+def paper(kind, number):
+    """Under a colour page: a wash of paint, and the grain of the paper it was laid on."""
+    base = next((k for k in WASHES if k in kind.split()), None)
+    if base is None:
+        return ''
+    rnd = random.Random(number)
+    strokes = [(x + rnd.uniform(-6, 6), y + rnd.uniform(-6, 6), r, c, o) for x, y, r, c, o in WASHES[base]]
+    return watercolour.wash(100, 140, strokes, seed=number) + '<div class="grain"></div>'
+
+
 def render_page(page, number, width):
     side = 'odd' if number % 2 else 'even'
     if page.get('full'):                      # full-bleed colour page, free layout
         return (f'<section class="sheet full {page["full"]} {side}" data-page="{number}">'
-                f'{page["html"]}</section>')
+                f'{paper(page["full"], number)}{page["html"]}</section>')
     body = ''.join(render_item(i, width) for i in page['items'])
     stack = ' stack' if page.get('stack') else ''
     head = (f'<header class="ph{stack}"><div class="left"><div class="tag">{page["tag"]}</div>'
             f'<h1>{page["title"]}</h1></div><p class="intro">{page.get("intro", "")}</p>'
-            f'<div class="pn">{number}</div></header>')
+            f'<div class="pn"><svg viewBox="0 0 20 20">{watercolour.drop(10, 10, 9, content.YELLOW, seed=number)}</svg>'
+            f'<span>{number}</span></div></header>')
     style = f' style="{page["style"]}"' if page.get('style') else ''
     pack = ' pack' if page.get('pack') else ''
     # A quiet line in the bottom margin pointing at the companion app.

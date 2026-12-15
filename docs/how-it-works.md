@@ -19,6 +19,8 @@ python3 src/build.py        # needs Python 3, Google Chrome and poppler
 
 Everything on the pages lives in `src/content.py`; the notation is drawn by `src/engrave.py`, a small engraver written for this book, and the QR code by `src/qr.py`. `src/songs.py` holds the show-off pieces; two of them are also printed on page 19. The app screenshots in `src/assets/` come from `pnpm bookshots` in `app/`. The build checks that every bar adds up, that nothing overflows its page, and that the result is 24 pages.
 
+**Watercolour.** `src/watercolour.py` paints the book's dots as drops (three glazes, a paler middle, a darker rim) and lays a faint wash on each colour page, all as vectors so they print sharp; the paper grain is two small tiled textures in `src/assets/`. The painted kit on page 3 and the back cover is `src/assets/kit-painted.png`, which `app/scripts/painted-kit.py` writes beside the app's copy.
+
 **Editions.** `src/editions.py` lists every edition, newest last. The build prints the newest one's number, with the moment the file was made, on the back cover and in the colophon, and writes `out/edition.json` so the app can say which edition its PDFs are. Before a new printing, add an entry there (number, date, what changed), then run `python3 src/build.py` and `python3 src/export_app.py`.
 
 # The app

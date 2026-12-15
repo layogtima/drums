@@ -308,7 +308,7 @@ h2 {
   grid-template-columns: repeat(4, 1fr);
   gap: 5%;
   max-width: 200px;
-  margin: 6px 0 34px;
+  margin: 26px 0 0;
 }
 
 /* Each dot is a drop of watercolour: pigment pooled at the rim, paler where it thinned, a brush's uneven edge. */
@@ -359,14 +359,6 @@ body:not(.playing) .cover i {
   letter-spacing: -0.045em;
 }
 
-.quote {
-  margin: 16px 0 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--coral);
-  max-width: 22em;
-}
 
 #parts {
   position: sticky;
@@ -1411,17 +1403,13 @@ body.wide .hero {
 
 body.wide .cover {
   max-width: 76px;
-  margin: 0 0 22px;
+  margin: 16px 0 0;
 }
 
 body.wide .hero h1 {
   font-size: 46px;
 }
 
-body.wide .quote {
-  margin-top: 12px;
-  font-size: 14px;
-}
 
 body.wide #parts {
   top: -36px;

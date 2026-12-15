@@ -6,6 +6,7 @@ Levels: 1 = playable today (quarter notes, quarter/half rests, snare / hi-hat / 
 """
 import editions
 import qr
+import watercolour
 
 TITLE = 'Hit things. On time. A drum kit practice book'
 TEMPOS = {1: (60, 70, 80, 90, 100), 2: (60, 70, 80, 90, 100), 3: (50, 60, 70, 80, 90)}
@@ -48,13 +49,14 @@ def grid(fill=None):
 
 
 def dots(rows, r=20, step=48, numbers=False):
-    """A beat drawn as circles: one row per voice, one column per beat."""
+    """A beat drawn as drops of paint: one row per voice, one column per beat."""
     w = 2 * r + step * (len(rows[0]) - 1)
     h = 2 * r + step * (len(rows) - 1) + (10 if numbers else 0)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">']
     for j, row in enumerate(rows):
         for i, colour in enumerate(row):
-            out.append(f'<circle cx="{r + step * i}" cy="{r + step * j}" r="{r}" fill="{colour}"/>')
+            # Drawn a touch smaller than r: the wobble and the rim reach past it.
+            out.append(watercolour.drop(r + step * i, r + step * j, r * 0.94, colour, seed=97 * j + 13 * i + len(rows)))
     if numbers:
         for i in range(len(rows[0])):
             out.append(f'<text x="{r + step * i}" y="{h - 1}" text-anchor="middle" font-size="4.2" '
@@ -111,6 +113,11 @@ def pages(fmt):
                                   dict(bar=2, where='above', text='YOUR BAR'),
                                   dict(bar=3, where='above', text='SAME AGAIN')]),
                       ]),
+                      html('<div class="inpaint"><div class="kitlab">'
+                           '<img src="../src/assets/kit-painted.png" alt=""><span style="left:31.2%;top:18.3%">Crash</span><span style="left:92.3%;top:18.9%">Ride</span><span style="left:5.2%;top:24.5%">Hi-hat</span><span style="left:44.7%;top:12.9%">High tom</span><span style="left:61.4%;top:14.3%">Mid tom</span><span style="left:29.4%;top:33.2%">Snare</span><span style="left:80.4%;top:35.3%">Floor tom</span><span class=on style="left:49.9%;top:58.0%">Bass drum</span><span style="left:31.8%;top:99.1%">Hi-hat foot</span></div>'
+                           '<div class="box"><h3>The kit, in paint</h3>'
+                           '<p>The same kit, with the same names. In the app this picture is the kit: tap a drum and '
+                           'it plays, and it lights up whenever the music does.</p></div></div>'),
                       html('<div class="cols">'
                            '<div class="box"><h3>Thirty minutes</h3><div class="recipe">'
                            '<span class="min">5</span><span class="what">Warm up</span><span>Any three lines from pages 4–5.</span>'
@@ -643,8 +650,9 @@ def pages(fmt):
                       '<h3>Sounds in the app</h3>'
                       '<p>The wood kit comes from the Versilian Community Sample Library (public domain, CC0), and '
                       'the drum machines from sample banks shared by the Strudel project.</p>'
-                      '<h3>Type</h3>'
-                      '<p>Set in Avenir Next and Georgia, which this licence doesn’t cover.</p></div>'
+                      '<h3>Type and pictures</h3>'
+                      '<p>Set in Avenir Next and Georgia. The painted kit was made with an AI image tool. '
+                      'This licence covers neither.</p></div>'
                       '<div><h3>Borrowed from</h3>'
                       '<p>Swiss and Basel drum corps. Charles Ashworth. William F. Ludwig. Baby Dodds and the '
                       'New Orleans second line. Jo Jones. Gene Krupa. Kenny Clarke. Earl Palmer. Bo Diddley. '
@@ -669,6 +677,7 @@ def pages(fmt):
     bar = [[PLUM, YELLOW, PLUM, YELLOW]]
     P.append(dict(full='purple back', html=(
         f'<div class="pad"><div class="top">{dots(bar, r=6, step=16)}</div>'
+        '<img class="kitpaint" src="../src/assets/kit-painted.png" alt="">'
         '<div class="outro"><p class="big1">From<br>the top.</p>'
         '<p class="sm">Hit things. On time.</p></div>'
         f'<div class="qrback">{qr.svg(URL, 24)}<div>{SITE}</div><div class="ed">{editions.stamp()}</div></div></div>')))
