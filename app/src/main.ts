@@ -1789,7 +1789,6 @@ function bind(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop();
   });
-  document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   kit.attach(canvas);
   let useTimer = 0;

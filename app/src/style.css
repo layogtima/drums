@@ -10,7 +10,8 @@
   --ink: #fff;
   --dim: rgba(255, 255, 255, 0.68);
   --faint: rgba(255, 255, 255, 0.13);
-  --quiet: rgba(255, 255, 255, 0.4);
+  /* The quietest text still reads: about 5:1 on --bg at this strength. */
+  --quiet: rgba(255, 255, 255, 0.5);
   /* Purple on its way to black: the water at the top of the screen, the dock, the side
      panel, and the bottom of the sea. */
   --bg: #2b0d38;
@@ -75,14 +76,16 @@ button {
   touch-action: manipulation;
 }
 
-button:focus {
+/* Where the keyboard is: one thin, pale line, the same on every button, link and fold-out. A click with a
+   mouse or a finger leaves no focus behind (see main.ts), so this shows only to someone using the keyboard. */
+:where(button, a, summary):focus {
   outline: none;
 }
 
-button:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--yellow);
-  outline-offset: 2px;
+:where(button, a, summary):focus-visible {
+  outline: 1.5px solid rgba(255, 255, 255, 0.78);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 button:disabled {
@@ -900,7 +903,7 @@ svg.music .ev.now {
 }
 
 .notes textarea::placeholder {
-  color: rgba(255, 255, 255, 0.34);
+  color: var(--quiet);
 }
 
 /* ── kit ───────────────────────────────────────────────────────────────────── */
