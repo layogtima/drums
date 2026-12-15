@@ -113,6 +113,14 @@ const GEO: Record<string, Geo> = {
 /** The hi-hat pair as painted, and its top cymbal alone: the crescent between them stays still. */
 const HAT_PAIR: Prim = { ell: [122, 224, 122, 29, 0] };
 const HAT_TOP: Prim = { ell: [122, 215, 122, 27, 0] };
+/** The left rack tom's shell and its bottom hoop. */
+const TOM1_SHELL: Prim = { poly: [401, 104, 566, 104, 566, 266, 401, 266] };
+const TOM1_FOOT: Prim = { ell: [482, 266, 82, 29, 0] };
+/** The right rack tom's shell and its bottom hoop. */
+const TOM2_SHELL: Prim = { poly: [584, 122, 760, 122, 760, 297, 584, 297] };
+const TOM2_FOOT: Prim = { ell: [671, 297, 88, 30, 0] };
+/** The bass drum shell's top and far side, behind its front head. */
+const KICK_SHELL: Prim = { poly: [440, 340, 505, 302, 600, 292, 705, 288, 712, 300, 712, 560, 640, 640, 560, 500] };
 /** The hi-hat's centre rod, drawn into the gap when the top cymbal lifts. */
 const HAT_ROD = { x: 122, y: 240 };
 
@@ -122,7 +130,7 @@ const PAINT: Record<string, Paint> = {
   kick: {
     mask: [
       ['+', { ell: [541, 496, 160, 160, 0] }],
-      ['+', { poly: [440, 340, 505, 302, 600, 292, 705, 288, 712, 300, 712, 560, 640, 640, 560, 500] }],
+      ['+', KICK_SHELL],
       // The pedal's frame moves and lights with it; its beater and footboard are cut out on their own.
       ['+', { poly: [438, 742, 440, 650, 486, 602, 493, 505, 540, 494, 585, 498, 588, 610, 566, 700, 540, 742] }],
     ],
@@ -131,15 +139,54 @@ const PAINT: Record<string, Paint> = {
     cap: [541, 470],
     dark: true,
   },
-  tom1: { mask: [['+', { poly: [401, 108, 572, 108, 572, 306, 401, 306] }]], pivot: [485, 158], label: [485, 96], cap: [485, 158] },
-  tom2: { mask: [['+', { poly: [572, 126, 758, 126, 758, 332, 572, 332] }]], pivot: [666, 168], label: [666, 106], cap: [666, 168] },
+  // The rack toms are cut to their own shells, so the bass drum's rim and the mount between them stay put.
+  tom1: {
+    mask: [
+      ['+', TOM1_SHELL],
+      ['+', TOM1_FOOT],
+    ],
+    pivot: [485, 158],
+    label: [485, 96],
+    cap: [485, 158],
+  },
+  tom2: {
+    mask: [
+      ['+', TOM2_SHELL],
+      ['+', TOM2_FOOT],
+    ],
+    pivot: [666, 168],
+    label: [666, 106],
+    cap: [666, 168],
+  },
   floor: {
-    mask: [['+', { poly: [700, 276, 960, 276, 960, 600, 712, 600, 712, 520, 700, 500] }]],
+    mask: [
+      ['+', { poly: [700, 276, 960, 276, 960, 600, 712, 600, 712, 520, 700, 500] }],
+      // The rack tom above hangs behind the floor tom's hoop: its lower right stays its own.
+      ['-', TOM2_SHELL],
+      ['-', TOM2_FOOT],
+      ['+', { ell: [830, 322, 128, 38, 0] }],
+    ],
     pivot: [830, 322],
     label: [872, 262],
     cap: [830, 322],
   },
-  snare: { mask: [['+', { poly: [203, 262, 436, 262, 436, 436, 203, 436] }]], pivot: [319, 297], label: [319, 246], cap: [319, 297] },
+  snare: {
+    mask: [
+      ['+', { poly: [203, 262, 436, 262, 436, 436, 203, 436] }],
+      // The bass drum's rim passes behind the snare's lower right, and the rack tom's hoop
+      // behind its upper right: leave those to them, then give back the snare's own shell.
+      ['-', { ell: [541, 496, 160, 160, 0] }],
+      ['-', KICK_SHELL],
+      ['-', TOM1_SHELL],
+      ['-', TOM1_FOOT],
+      ['+', { ell: [319, 297, 114, 30, 0] }],
+      ['+', { poly: [205, 297, 433, 297, 433, 403, 205, 403] }],
+      ['+', { ell: [319, 403, 114, 30, 0] }],
+    ],
+    pivot: [319, 297],
+    label: [319, 246],
+    cap: [319, 297],
+  },
   hat: {
     mask: [
       ['+', { poly: [0, 190, 106, 190, 106, 74, 142, 74, 142, 190, 248, 190, 248, 256, 0, 256] }],
