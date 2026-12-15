@@ -45,6 +45,12 @@ export class Transport {
   /** When each count-in click was scheduled, for measuring how late the microphone hears them. */
   countClicks: number[] = [];
   listener: Listener | null = null;
+  /**
+   * Asked as each pass is about to be scheduled: a different timeline for that pass, or
+   * nothing to repeat the one before. Endless mode writes its phrases here. Every
+   * timeline it returns must be as many beats long as the first.
+   */
+  next: ((pass: number) => Timeline | null) | null = null;
 
   private t0 = 0;
   private sched = 0;
@@ -100,7 +106,7 @@ export class Transport {
   }
 
   private pump(): void {
-    const tl = this.timeline;
+    let tl = this.timeline;
     const now = this.audio.now;
     // Back from the background: skip what was missed instead of playing it all at once.
     if (this.timeOf(this.sched) < now - 0.1) this.sched = this.beatAt(now);
@@ -123,6 +129,8 @@ export class Transport {
     for (let pass = Math.max(0, Math.floor(from / L)); pass * L < to; pass++) {
       const base = pass * L;
       if (within(base)) {
+        const swap = this.next?.(pass);
+        if (swap) this.timeline = tl = swap;
         this.cues.push({ time: this.timeOf(base), kind: 'pass', pass });
         this.listener?.span(pass, this.timeOf(base), this.timeOf(base + L));
         for (const bar of tl.bars) {

@@ -7,6 +7,7 @@ import './style.css';
 import { Audio, LETTER_VOICE, type Voice } from './audio';
 import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
+import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { Kit, voiceColor } from './kit';
 import { KITS, KIT_ORDER, MACHINES_URL, localBank, machineBank, shuffled, spell, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
@@ -39,6 +40,9 @@ const ear = new Ear();
 const scorer = new Scorer();
 
 let ex: Exercise = exerciseById(saved.last) ?? clickOnly();
+/** Endless mode's writer while it is the thing on the stand, and the pass on the page. */
+let run: Endless | null = null;
+let shownPass = 0;
 let tl: Timeline = buildTimeline(ex);
 const transport = new Transport(audio, tl);
 transport.opts = { click: saved.click, sub: saved.sub, demo: saved.demo, countIn: saved.countIn };
@@ -105,6 +109,8 @@ function defaultBpm(e: Exercise): number {
 
 function select(next: Exercise, go: View | null = 'sheet'): void {
   stop();
+  run = null;
+  transport.next = null;
   ex = next;
   tl = buildTimeline(ex);
   transport.timeline = tl;
@@ -121,6 +127,59 @@ function select(next: Exercise, go: View | null = 'sheet'): void {
   say('');
   if (go) show(go);
   else if (wide) renderBookProgress();
+}
+
+/** Endless: four bars at a time, written as you play. The bars load the first time it is picked. */
+async function selectEndless(go: View | null = 'sheet'): Promise<void> {
+  try {
+    await loadEndless();
+  } catch {
+    toast('Endless mode didn’t load. Are you offline?');
+    return;
+  }
+  const fresh = newRun();
+  select(fresh.phrase(0).ex, null);
+  run = fresh;
+  transport.next = (pass) => (run ? run.phrase(pass).tl : null);
+  turnPhrase(0);
+  if (go) show(go);
+}
+
+function newRun(): Endless {
+  const r = new Endless();
+  // With the demo on, it stops teaching and shows off.
+  r.show = () => transport.opts.demo;
+  return r;
+}
+
+/** The demo went on or off: rewrite whatever has not been scheduled yet, so it follows at once. */
+function rewriteEndless(): void {
+  if (!run) return;
+  if (!transport.playing) {
+    run = newRun();
+    transport.timeline = run.phrase(0).tl;
+    turnPhrase(0);
+    return;
+  }
+  // Anything up to a fifth of a second ahead may already be on its way to the speakers.
+  const soonest = Math.floor(transport.beatAt(audio.now + 0.3) / tl.beats) + 1;
+  run.forget(Math.max(soonest, shownPass + 1));
+  turnPhrase(shownPass);
+}
+
+/** The phrase for a pass, from whichever writer is running, or the plain loop. */
+function phraseTl(pass: number): Timeline {
+  return run ? run.phrase(pass).tl : tl;
+}
+
+/** Endless: put a pass's phrase on the page, with the next one waiting underneath. */
+function turnPhrase(pass: number): void {
+  if (!run) return;
+  const p = run.phrase(pass);
+  shownPass = pass;
+  ex = p.ex;
+  tl = p.tl;
+  renderPhrase(p, run.phrase(pass + 1));
 }
 
 function neighbour(step: number): Exercise | null {
@@ -172,6 +231,12 @@ function stop(): void {
   const s = session;
   session = null;
   sheet?.setPosition(null, false);
+  if (run) {
+    // Next time starts a new story, and the page shows its first phrase.
+    run = newRun();
+    transport.timeline = run.phrase(0).tl;
+    turnPhrase(0);
+  }
   renderDots(tl.bars[0].len, -1);
   syncPlay();
   if (!s) return;
@@ -221,8 +286,10 @@ function onHit(time: number): void {
   const beat = transport.beatAt(time);
   const x = (((beat % tl.beats) + tl.beats) % tl.beats) / tl.beats;
   if (res.kind === 'note') {
-    sheet?.mark(res.key, grade(res.ms));
-    strip.push({ x: tl.onsets[res.key].beat / tl.beats, ms: res.ms });
+    // In endless mode an early hit can belong to the phrase that has not reached the page yet.
+    if (!run || res.pass === shownPass) sheet?.mark(res.key, grade(res.ms));
+    const ptl = phraseTl(res.pass);
+    strip.push({ x: ptl.onsets[res.key].beat / ptl.beats, ms: res.ms });
     say(sayHit(res.ms));
   } else if (res.kind === 'free' && beat >= -0.25) {
     // Nothing written here, so the nearest eighth note is the mark.
@@ -313,6 +380,7 @@ function closePass(pass: number): void {
   }
   s.passes.push(stats);
   last = stats;
+  run?.result(stats.clean);
   s.streak = stats.clean ? s.streak + 1 : 0;
   const line = verdict(stats);
   say(stats.clean ? `${line} ${s.streak} of 3.` : line);
@@ -371,6 +439,7 @@ function frame(ms: number): void {
           for (const letter of cue.note.notes) lights.hit(LETTER_VOICE[letter], cue.note.accent ? 1 : 0.75);
         }
       } else if (cue.kind === 'pass') {
+        if (run && cue.pass !== shownPass) turnPhrase(cue.pass);
         if (cue.pass === 0) {
           calibrate();
           if ($('say').textContent?.length === 1) say('');
@@ -386,8 +455,9 @@ function frame(ms: number): void {
     const lag = ear.active ? micLatency() + 0.05 : 0;
     if (judging()) {
       for (const j of scorer.missed(heard - lag)) {
-        sheet?.mark(j.key, 'miss');
-        strip.push({ x: tl.onsets[j.key].beat / tl.beats, ms: null });
+        if (!run || j.pass === shownPass) sheet?.mark(j.key, 'miss');
+        const ptl = phraseTl(j.pass);
+        strip.push({ x: ptl.onsets[j.key].beat / ptl.beats, ms: null });
         drawStrip();
       }
     }
@@ -776,6 +846,7 @@ function renderBook(): void {
       .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)
       .join('')}</div>
     <button class="row solo" data-id="M"><span class="id">00</span><span class="ttl">Just the click</span><span class="when">a metronome, and nothing else</span></button>
+    <button class="row solo" data-id="E"><span class="id">∞</span><span class="ttl">Endless</span><span class="when">four new bars at a time, for as long as you play</span></button>
     ${BOOK.sections
       .map(
         (sec) => `
@@ -830,17 +901,19 @@ function renderSheet(): void {
   const prev = neighbour(-1);
   const next = neighbour(1);
   const solo = ex.id === 'M';
+  const endless = ex.id === ENDLESS_ID;
   host.innerHTML = `
     <header class="exhead">
       <button class="nudge" id="prev" aria-label="Previous exercise" ${prev ? '' : 'disabled'}>‹</button>
       <div class="what">
-        <p class="tag"><span class="id">${solo ? 'The click' : ex.id}</span>${solo ? '' : dotsHtml(ex.level)}${ex.when ? `<span class="when">${ex.when}</span>` : ''}</p>
-        <h1>${ex.title}</h1>
+        <p class="tag"><span class="id">${solo ? 'The click' : endless ? 'Endless' : ex.id}</span>${solo || endless ? '' : dotsHtml(ex.level)}${ex.when ? `<span class="when">${ex.when}</span>` : ''}</p>
+        <h1 id="chapter">${endless ? '' : ex.title}</h1>
       </div>
       <button class="nudge" id="next" aria-label="Next exercise" ${next ? '' : 'disabled'}>›</button>
     </header>
     ${ex.hist ? `<p class="hist">${ex.hist}</p>` : ''}
     ${ex.note ? `<p class="note">${ex.note}</p>` : ''}
+    ${endless ? '<p class="note" id="chapterline" aria-live="polite"></p>' : ''}
     ${solo ? `<div class="chips" id="beats">${[2, 3, 4, 5, 6, 7].map((n) => `<button data-beats="${n}" aria-pressed="${tl.bars[0].len === n}">${n}</button>`).join('')}<span class="when">beats in a bar</span></div>` : ''}
     <div class="systems" id="systems"></div>
     ${ex.twist ? `<p class="twist"><b>Twist</b> ${ex.twist}</p>` : ''}
@@ -863,6 +936,26 @@ function renderSheet(): void {
   sheet = new Sheet($('systems'));
   sheet.load(ex, tl);
   renderTempo();
+}
+
+function renderPhrase(p: Phrase, next: Phrase): void {
+  const h = document.getElementById('chapter');
+  if (h) h.textContent = p.chapter;
+  const line = document.getElementById('chapterline');
+  if (line) line.textContent = p.line;
+  const host = document.getElementById('systems');
+  if (!host || !sheet) return;
+  // The page holds this phrase and, dimmed underneath, the one coming next.
+  sheet.load({ ...p.ex, parts: [p.ex.parts[0], next.ex.parts[0]] }, p.tl);
+  const lines = host.querySelectorAll<HTMLElement>('.sys');
+  const ahead = p.ex.parts[0].systems.length;
+  for (let i = ahead; i < lines.length; i++) lines[i].classList.add('ahead');
+  if (lines[ahead]) {
+    const cap = document.createElement('p');
+    cap.className = 'upnext';
+    cap.textContent = `Next: ${next.chapter}`;
+    lines[ahead].before(cap);
+  }
 }
 
 function renderTempo(): void {
@@ -956,7 +1049,7 @@ function renderKitOverlay(): void {
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('kit').innerHTML = `
     <div class="kitbar">
-      <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
+      <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id === ENDLESS_ID ? '∞' : ex.id}</span><span class="ttl">${ex.title}</span></button>
       <div class="sounds" id="kits" role="group" aria-label="Sound">
         ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
         ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
@@ -1053,7 +1146,7 @@ function renderLog(): void {
               (d) => `<section class="day"><p class="tag">${fmtDay.format(d.at)}</p>${d.entries
                 .map(
                   (e) => `<button class="row" data-id="${e.id}">
-                    <span class="id">${e.id === 'M' ? '00' : e.id}</span><span class="ttl">${e.title}</span>
+                    <span class="id">${e.id === 'M' ? '00' : e.id === ENDLESS_ID ? '∞' : e.id}</span><span class="ttl">${e.title}</span>
                     <span class="when">${e.bpm} bpm · ${dur(e.seconds)}${e.passes ? ` · ${e.clean}/${e.passes} clean` : ''}${e.mean !== null ? ` · ${sayLean(e.mean)}` : ''}</span>
                   </button>`,
                 )
@@ -1114,6 +1207,7 @@ function setOpt(k: keyof typeof transport.opts, v: boolean): void {
   saved[k] = v;
   persist();
   syncToggles();
+  if (k === 'demo') rewriteEndless();
 }
 
 async function toggleListen(): Promise<void> {
@@ -1206,6 +1300,11 @@ function bind(): void {
     }
     const row = t.closest<HTMLElement>('.row[data-id]');
     if (row) {
+      if (row.dataset.id === ENDLESS_ID) {
+        void selectEndless();
+        if (wide) row.blur();
+        return;
+      }
       const next = row.dataset.id === 'M' ? clickOnly() : exerciseById(row.dataset.id ?? '');
       if (next) select(next);
       // On a desk the keyboard plays the kit next: it should not find a button still focused.
@@ -1398,7 +1497,9 @@ bind();
 show(view);
 void chooseKit(saved.kit, false);
 requestAnimationFrame(frame);
+// Endless was last on the stand: put it back (its bars load on demand).
+if (saved.last === ENDLESS_ID) void selectEndless(null);
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, set frozen(on: boolean) { frozen = on; }, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts }) } });
+  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, set frozen(on: boolean) { frozen = on; }, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts, run, shownPass }) } });
 }

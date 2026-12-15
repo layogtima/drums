@@ -79,7 +79,7 @@ try {
   // ── the book ────────────────────────────────────────────────────────────
   await settle();
   check('opens on the book', (await view()) === 'book');
-  check('lists every exercise', (await page.locator('#book .row[data-id]').count()) === 105);
+  check('lists every exercise, the click and Endless', (await page.locator('#book .row[data-id]').count()) === 106);
   check('no dock on the book', !(await page.locator('#dock').isVisible()));
   await shot('01-book');
   await page.locator('#parts [data-part="drill"]').tap();
@@ -482,6 +482,37 @@ try {
   await wide.waitForTimeout(300);
   check('Esc leaves it, and the desk is back', await wide.evaluate(() => !document.body.classList.contains('viz') && document.body.classList.contains('wide') && !!document.getElementById('book').offsetParent));
   if ((await wide.locator('[data-opt="demo"]').getAttribute('aria-pressed')) === 'true') await wide.locator('[data-opt="demo"]').click();
+  // ── endless ──────────────────────────────────────────────────────────────
+  await wide.locator('#book .row[data-id="E"]').click();
+  await wide.waitForTimeout(800);
+  const endless = () => wide.evaluate(() => ({
+    pass: window.__hit.state().shownPass,
+    chapter: document.getElementById('chapter')?.textContent ?? '',
+    line: document.getElementById('chapterline')?.textContent ?? '',
+    now: document.querySelectorAll('#systems .sys:not(.ahead)').length,
+    ahead: document.querySelectorAll('#systems .sys.ahead').length,
+    next: document.querySelector('#systems .upnext')?.textContent ?? '',
+    ts: document.querySelectorAll('#systems .sys:not(.ahead) text.ts').length,
+  }));
+  const e0 = await endless();
+  check('Endless opens on its first chapter, with the next phrase waiting underneath', e0.chapter === 'Settle in.' && e0.line.length > 20 && e0.now === 2 && e0.ahead === 2 && e0.next.startsWith('Next:'), JSON.stringify(e0));
+  check('and its time signature is on the first line only', e0.ts === 2, `${e0.ts} figures`);
+  await wide.evaluate(() => { const t = window.__hit.transport; t.opts.countIn = false; t.setBpm(240); });
+  await wide.keyboard.press('Space');
+  await wide.waitForTimeout(4600);
+  const e1 = await endless();
+  check('every four bars it turns the page to a new phrase', e1.pass >= 1 && e1.chapter !== e0.chapter, JSON.stringify(e1));
+  await wide.locator('[data-opt="demo"]').click();
+  await wide.waitForTimeout(8500);
+  const e2 = await endless();
+  check('with the demo on, it shows off', ['The drop.', 'Break.', 'Ride it out.', 'Fill city.', 'Lock in.'].includes(e2.chapter), JSON.stringify(e2));
+  await wide.screenshot({ path: `${SHOTS}/18-endless-desk.png` });
+  await wide.keyboard.press('Space');
+  await wide.waitForTimeout(300);
+  check('stopping sets up a fresh story from the top', (await endless()).pass === 0);
+  await wide.locator('[data-opt="demo"]').click();
+  await wide.evaluate(() => { const t = window.__hit.transport; t.opts.countIn = true; t.setBpm(80); });
+
   await wide.setViewportSize({ width: 1920, height: 1080 });
   await wide.locator('#book .row[data-id="G2"]').click();
   await wide.waitForTimeout(500);

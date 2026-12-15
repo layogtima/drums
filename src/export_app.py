@@ -73,6 +73,79 @@ def exercise(ex):
     return out
 
 
+# ── endless mode ─────────────────────────────────────────────────────────────
+# Every distinct 4/4 bar in the book, engraved alone, so the app can join any two into a
+# line. Each is drawn at width EW with its clef; a bar that follows another on the same
+# line is cropped from ECROP, after the clef, and laid on top of the first one's barline.
+
+ENDLESS = ROOT / 'app' / 'src' / 'endless.json'
+ECROP = 8.5
+EW = (100.4 + ECROP) / 2
+
+
+def kind_of(evs, free):
+    if free:
+        return 'free'
+    letters = set(''.join(e['n'] for e in evs))
+    onsets = sorted({e['t'] for e in evs})
+    keeps_time = bool(letters & {'h', 'r'})
+    snares = len({e['t'] for e in evs if 's' in e['n']})
+    if not keeps_time and (letters & {'t', 'f'} or snares >= 5):
+        return 'fill'
+    if keeps_time and 'b' in letters and letters & {'s', 'k'}:
+        return 'groove'
+    if len(onsets) <= 3:
+        return 'sparse'
+    return 'other'
+
+
+def endless(raw):
+    seen, out = {}, []
+    for part_id, ex in raw:
+        for part in ex.get('parts') or [ex]:
+            if tuple(part.get('time', (4, 4))) != (4, 4):
+                continue
+            prev = None
+            for text in part['bars'].split('|'):
+                text = ' '.join(text.split())
+                if text == '%':
+                    text = prev
+                if not text:
+                    continue
+                prev = text
+                if text in seen:
+                    item = seen[text]
+                    item['level'] = min(item['level'], ex['level'])
+                    if part_id == 'show':
+                        item['from'] = 'show'
+                    continue
+                bar = events(dict(bars=text))[0]
+                meta = []
+                svg = engrave.render(text, time=(4, 4), width=EW, per_line=1, where=f'endless {ex["id"]}',
+                                     tag=True, meta=meta, final=False)[0]
+                svg = svg.replace('#000', 'currentColor')
+                inner = svg[svg.index('>') + 1:svg.rindex('</svg>')]
+                m = meta[0]
+                item = dict(svg=inner, top=m['top'], height=m['height'], bar=bar,
+                            kind=kind_of(bar['events'], bar['free']),
+                            crash=any(e['t'] == 0 and 'c' in e['n'] for e in bar['events']),
+                            level=ex['level'], dense=len({e['t'] for e in bar['events']}),
+                            **{'from': part_id})
+                seen[text] = item
+                out.append(item)
+                if not ENDLESS_META:
+                    ENDLESS_META.update(x0=m['bars'][0]['x0'], x1=m['bars'][0]['x1'], staff=m['staff'])
+    ENDLESS.write_text(json.dumps(dict(w=EW, crop=ECROP, **ENDLESS_META, bars=out), ensure_ascii=False,
+                                  separators=(',', ':')))
+    kinds = {}
+    for item in out:
+        kinds[item['kind']] = kinds.get(item['kind'], 0) + 1
+    print(f'wrote {ENDLESS.relative_to(ROOT)}: {len(out)} bars {kinds}, {ENDLESS.stat().st_size // 1024} KB')
+
+
+ENDLESS_META = {}
+
+
 def walk(items):
     for item in items:
         kind = item.get('kind', 'ex')
@@ -83,7 +156,7 @@ def walk(items):
 
 
 def main():
-    sections = []
+    sections, raw = [], []
     # The booklet's pages, with the app's own show-off pieces slipped in after Go wild.
     pages = [p for p in content.pages('A4') if 'items' in p]
     last_wild = max(i for i, p in enumerate(pages) if p['tag'].startswith('Go wild'))
@@ -97,6 +170,7 @@ def main():
             kind = item.get('kind', 'ex')
             if kind == 'ex':
                 sec['items'].append(dict(kind='ex', **exercise(item)))
+                raw.append((part, item))
             elif kind == 'html':
                 sec['items'].append(dict(kind='html', html=item['html']))
         sections.append(sec)
@@ -108,6 +182,7 @@ def main():
                                  what=e['what']) for e in reversed(editions.EDITIONS)])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(dict(sections=sections, edition=edition), ensure_ascii=False, separators=(',', ':')))
+    endless(raw)
     n = sum(1 for s in sections for i in s['items'] if i['kind'] == 'ex')
     print(f'wrote {OUT.relative_to(ROOT)}: {len(sections)} sections, {n} exercises, {OUT.stat().st_size // 1024} KB')
 

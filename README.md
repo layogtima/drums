@@ -43,6 +43,7 @@ Every line is new, and each one comes with a ladder of tempos to climb. Any prin
 - **A kit of its own.** A watercolour painting of a drum kit that plays when you touch it, when you type, or when you plug in an electronic kit.
 - **It listens to you.** Press listen and play your own drums. It tells you, in plain words, whether you rushed, dragged or sat right on the beat.
 - **38 show-off pieces.** Grooves worth learning so you can play them for someone – from a two-bar ending to a disco four-on-the-floor.
+- **Endless.** Four new bars at a time, for as long as you keep playing. Each phrase comes with a line about what to listen for, and the story asks a little more each time round. Switch on the demo and it plays the wildest grooves and fills in the book, forever.
 - **Sounds worth practising to.** A real acoustic kit, recorded softly and loudly, or one of the drum machines that made the eighties sound the way they did.
 
 <p align="center">

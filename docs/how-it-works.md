@@ -126,6 +126,17 @@ Thirty-eight pieces written to be played for someone, in the Show off part of th
 
 They use nothing beyond quarter and eighth notes. They are original, built on beats and habits that belong to everybody, and they live in `src/songs.py`. Glitterball and Motor City are also printed on page 19 of the booklet.
 
+## Endless
+
+The ∞ row in the book list. It never loops: every four bars it puts a new phrase on the page, with the one after it dimmed underneath.
+
+- **The bars.** `src/export_app.py` takes every distinct bar in 4/4 from the book and the show-off pieces (309 of them), engraves each one alone, and sorts it: groove, fill, sparse, your-own-bar or other. That goes to `app/src/endless.json`, which the app loads only when Endless is picked (about 30 KB compressed).
+- **The story.** `app/src/endless.ts` writes four bars at a time by chapter, round and round: *Settle in* (one groove ×4), *An answer* (groove ×3 and a fill), *Somewhere new* (a crash into a new groove), *Your turn* (two bars blank), *Quiet now* (sparse bars), *Bring it home* (two fills). Each chapter has a line or two of what to listen for.
+- **Getting harder.** Bars are graded 1–3 by how many separate moments they ask for. Each full round raises the ceiling by half a grade; a clean pass nudges it up and a rough one eases it down.
+- **Demo.** With the demo on, the chapters change to show-off ones (*The drop*, *Break*, *Fill city*…), using the busiest bars from the show-off pieces, with no blank bars. Switching the demo rewrites every phrase not yet on its way to the speakers.
+- **The joins.** Each bar is engraved with its clef at the same width, so two can sit on one line: the second is cropped after its clef and laid on the first one's barline. The time signature is kept on the phrase's first line only.
+- **The transport.** `Transport.next` is asked for each pass's timeline just before that pass is scheduled, so a new phrase lands exactly on its bar line. Every phrase is 16 beats, so pass numbers, scoring and the playhead work as they do for any exercise.
+
 ## Listening
 
 Press **listen** and allow the microphone. While the transport runs, every hit it hears is matched to the nearest written note:
