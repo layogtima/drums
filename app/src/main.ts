@@ -12,6 +12,7 @@ import { Kit, voiceColor } from './kit';
 import { ALL_KITS, KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
 import { band, type Onset } from './onset';
+import { Pacer } from './pace';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
 import { Room } from './room';
 import { CLEAN, Scorer, grade, sayEven, sayHit, sayLean, summarize, verdict, type PassStats } from './score';
@@ -53,6 +54,8 @@ const transport = new Transport(audio, tl);
 transport.opts = { click: saved.click, sub: saved.sub, demo: saved.demo, countIn: saved.countIn };
 transport.listener = scorer;
 
+const pacer = new Pacer();
+const listenBtn = $('listen');
 const canvas = $<HTMLCanvasElement>('stage');
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 room.mount($<HTMLCanvasElement>('paper'));
@@ -273,12 +276,15 @@ function stop(): void {
   if (view === 'log') renderLog();
 }
 
+let bpmTimer = 0;
 function setBpm(bpm: number): void {
   const before = transport.bpm;
   transport.setBpm(bpm);
   if (transport.bpm === before) return;
   saved.bpm[ex.id] = transport.bpm;
-  persist();
+  // A held − or + changes the tempo nine times a second: it is written down once it settles.
+  clearTimeout(bpmTimer);
+  bpmTimer = window.setTimeout(persist, 300);
   if (session) {
     // The pass in progress straddles two tempos: it does not count.
     const pass = Math.floor(transport.beatAt(audio.now) / tl.beats);
@@ -317,7 +323,7 @@ function onHit(time: number): void {
 function onMic(o: Onset): void {
   const b = band(o);
   const color = b === 'low' ? CORAL : b === 'mid' ? YELLOW : WHITE;
-  const f = floor();
+  const f = kit.visible ? kit.floor() : null;
   const loudness = 0.35 + Math.min(1, o.peak * 2.5) * 0.65;
   // The visualizer and the painted kit cannot tell a tom from a snare by ear, only low from middle from high.
   const voice: Voice = b === 'low' ? 'kick' : b === 'mid' ? 'snare' : 'hatC';
@@ -418,11 +424,6 @@ let dirty = true;
 
 let drawnAt = 0;
 
-/** The kit stands on a floor that is a live scope. Where there is no kit, there is no floor. */
-function floor(): ReturnType<Kit['floor']> {
-  return kit.visible ? kit.floor() : null;
-}
-
 function frame(ms: number): void {
   const now = ms / 1000;
   const dt = Math.min(0.05, now - T);
@@ -486,12 +487,14 @@ function frame(ms: number): void {
   }
   sheet?.tick(T);
 
-  if (ear.active) $('listen').style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
+  if (ear.active) listenBtn.style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
 
   kit.still = calm.matches;
   room.still = calm.matches;
   const kitMoving = kit.step(T, dt);
-  placeKitFoot();
+  // The kit stands on a floor that is a live scope. Where there is no kit, there is no floor.
+  const floor = kit.visible ? kit.floor() : null;
+  placeKitFoot(floor);
   const out = audio.scope();
   const mic = ear.active ? ear.scope() : null;
   lights.still = calm.matches;
@@ -505,7 +508,8 @@ function frame(ms: number): void {
   // but twenty times a second is plenty for that, and kinder to a phone's battery.
   // The visualizer never stops turning, unless it has been asked to hold still.
   const busy = dirty || kitMoving || room.active || loud || transport.playing || (viz && (!calm.matches || lights.energy > 0.01));
-  if (!viz) pace(dt, busy);
+  // Slow frames while things move: draw the stage a little less sharp (see pace.ts).
+  if (!viz && pacer.frame(dt, busy, Math.min(window.devicePixelRatio || 1, 2))) layout();
   if (busy || (!calm.matches && now - drawnAt > 0.05)) {
     dirty = false;
     drawnAt = now;
@@ -513,7 +517,7 @@ function frame(ms: number): void {
     if (viz) {
       if (!frozen) lights.draw(ctx, innerWidth, innerHeight, dpr);
     } else {
-      room.draw(ctx, innerWidth, innerHeight, T, floor(), out, mic);
+      room.draw(ctx, innerWidth, innerHeight, T, floor, out, mic);
       if (kit.visible) kit.draw(ctx, dpr);
     }
   }
@@ -528,36 +532,6 @@ function pulseDot(i: number, color: string): void {
   room.ripple(r.left + r.width / 2, r.top + r.height / 2, color, i === 0 ? 0.3 : 0.18, T, r.width / 2, r.height / 2);
 }
 
-/**
- * How sharp the stage is drawn, as a share of the screen's own pixel density. It starts at full and
- * steps down by itself if frames come slowly while things move, then climbs back when they are quick again.
- * The painting and the lines are soft, so a step down is hard to see; a stutter is not.
- */
-const SHARP = [1, 0.85, 0.7, 0.55];
-let sharp = 0;
-let slowFor = 0;
-let quickFor = 0;
-
-function pace(dt: number, busy: boolean): void {
-  if (!busy || dt <= 0) return;
-  if (dt > 1 / 40) {
-    slowFor += dt;
-    quickFor = 0;
-  } else if (dt < 1 / 55) {
-    quickFor += dt;
-    slowFor = Math.max(0, slowFor - dt * 0.5);
-  }
-  if (slowFor > 0.6 && sharp < SHARP.length - 1 && Math.min(window.devicePixelRatio || 1, 2) * SHARP[sharp + 1] >= 0.9) {
-    sharp++;
-    slowFor = 0;
-    layout();
-  } else if (quickFor > 6 && sharp > 0) {
-    sharp--;
-    quickFor = 0;
-    layout();
-  }
-}
-
 /** The sound choice sits under the painting like a caption, on the floor the kit stands on. */
 let footAt = '';
 let footH = 64;
@@ -570,8 +544,7 @@ function layKit(x0: number, y0: number, x1: number, y1: number): void {
   kitBox = { x0, x1 };
   kit.layout(x0, y0, x1, y1);
 }
-function placeKitFoot(): void {
-  const f = kit.visible ? kit.floor() : null;
+function placeKitFoot(f: ReturnType<Kit['floor']>): void {
   const at = f ? `${Math.round(f.x0)},${Math.round(f.x1)},${Math.round(f.y)}` : '';
   if (at === footAt) return;
   footAt = at;
@@ -606,9 +579,13 @@ function placeDeskKit(): void {
 
 function layout(): void {
   // Past two pixels to the point nobody can see the difference, and every frame pays for it.
-  dpr = Math.min(window.devicePixelRatio || 1, 2) * SHARP[sharp];
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
+  dpr = Math.min(window.devicePixelRatio || 1, 2) * pacer.share;
+  // Setting a canvas's size clears it and reallocates it, even to the size it already has.
+  const cw = Math.round(innerWidth * dpr);
+  const ch = Math.round(innerHeight * dpr);
+  if (canvas.width !== cw) canvas.width = cw;
+  if (canvas.height !== ch) canvas.height = ch;
+  sheet?.remeasure();
   const cs = getComputedStyle($('safe'));
   const m = Math.min(18, Math.max(6, Math.min(innerWidth, innerHeight) * 0.025));
   const dockTop = $('dock').getBoundingClientRect().top;
@@ -1246,8 +1223,11 @@ function drawStrip(): void {
   g.fillStyle = 'rgba(255,255,255,0.5)';
   g.fillText('EARLY', 8, 9);
   g.fillText('LATE', 8, h - 8);
-  for (const p of [...stripBefore, ...strip]) {
-    g.globalAlpha = stripBefore.includes(p) ? 0.3 : 1;
+  const n = stripBefore.length;
+  for (let i = 0; i < n + strip.length; i++) {
+    // The pass before, faintly, under the one being played.
+    const p = i < n ? stripBefore[i] : strip[i - n];
+    g.globalAlpha = i < n ? 0.3 : 1;
     const x = 6 + p.x * (w - 12);
     if (p.ms === null) {
       g.strokeStyle = PLUM;
@@ -1525,7 +1505,7 @@ async function toggleListen(): Promise<void> {
   if (listenStarting) return;
   if (ear.active) {
     ear.stop();
-    $('listen').style.removeProperty('--lv');
+    listenBtn.style.removeProperty('--lv');
     syncToggles();
     say('');
     return;
@@ -1791,7 +1771,15 @@ function bind(): void {
     },
     { passive: true },
   );
-  window.addEventListener('resize', layout);
+  // A window being dragged fires resize many times a frame: once a frame is enough.
+  let resizing = 0;
+  window.addEventListener('resize', () => {
+    if (resizing) return;
+    resizing = requestAnimationFrame(() => {
+      resizing = 0;
+      layout();
+    });
+  });
   wideMq.addEventListener('change', () => {
     // Controls hidden on one side of the line mean something else on the other: bring them back first.
     if (clean) setClean(false, false);

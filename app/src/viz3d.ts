@@ -892,6 +892,13 @@ export class Deep implements Lights {
   private heardOut: Heard | null = null;
   private heardMic: Heard | null = null;
   private band = new Float32Array(BANDS);
+  // Scratch for draw(): made once, cleared and refilled every frame.
+  private readonly mVP = new Float32Array(16);
+  private readonly mModes = new Float32Array(8);
+  private readonly mSkin = new Float32Array(8);
+  private readonly mGain = new Float32Array(LAYERS);
+  private readonly mGrow = new Float32Array(LAYERS);
+  private readonly mSwell = new Float32Array(LAYERS);
   private wave = new Float32Array(WAVE);
   // life
   private breathPh = 0;
@@ -1274,7 +1281,7 @@ export class Deep implements Lights {
     const far = 60;
     const P = [1 / tan[0], 0, 0, 0, 0, 1 / tan[1], 0, 0, -shift[0], -shift[1], (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
     const V = [right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1];
-    const VP = new Float32Array(16);
+    const VP = this.mVP;
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) VP[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
 
     const body = mulM(mulM(turn([0, 0, 1], this.tumble[2]), turn([1, 0, 0], this.tumble[0])), turn([0, 1, 0], this.tumble[1]));
@@ -1320,7 +1327,7 @@ export class Deep implements Lights {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     gl.bindVertexArray(this.meshVao);
-    const modes = new Float32Array(8);
+    const modes = this.mModes.fill(0);
     modes[0] = bodyR / BODY - 1;
     modes[1] = this.squash.x;
     modes[2] = 0.1 * b[2];
@@ -1353,7 +1360,7 @@ export class Deep implements Lights {
     const { spike, needle } = this;
     const thorn = [spike, this.spikeW, needle, 0.075];
     const crownRot = mulM(body, turn([0, 1, 0], this.twist));
-    const skin = new Float32Array(8);
+    const skin = this.mSkin.fill(0);
     skin[0] = 0.6 * this.swellLag + 0.04 * this.breath(0.1) * (this.still ? 0.4 : 1);
     skin[2] = 0.14 * b[2];
     skin[3] = 0.14 * b[3];
@@ -1377,9 +1384,9 @@ export class Deep implements Lights {
     gl.drawElements(gl.TRIANGLES, this.meshCount, gl.UNSIGNED_SHORT, 0);
 
     // the walls
-    const gain = new Float32Array(LAYERS);
-    const grow = new Float32Array(LAYERS);
-    const swell = new Float32Array(LAYERS);
+    const gain = this.mGain.fill(0);
+    const grow = this.mGrow.fill(0);
+    const swell = this.mSwell.fill(0);
     const lit = (i: number): number => (0.6 + 0.1 * this.awake) * (1 + 0.25 * this.lumTom[i]);
     gain[L.wallV] = lit(0);
     gain[L.wallF] = lit(1);

@@ -14,6 +14,8 @@ interface Line {
   sys: Sys;
   /** The loop-bar index of the system's first bar. */
   first: number;
+  /** Where the drawing sits inside its card, in pixels: measured once, and again when the page changes size. */
+  geo: { x: number; y: number; w: number; h: number } | null;
 }
 
 const key = (bar: number, t: number): string => `${bar}:${Math.round(t * 100)}`;
@@ -25,7 +27,16 @@ export class Sheet {
   private current: Line | null = null;
   private lit = new Map<SVGGElement, number>();
 
-  constructor(private readonly host: HTMLElement) {}
+  /** The page changed size (a turned phone, a folded column): the lines are measured again when next needed. */
+  private readonly watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.remeasure());
+
+  constructor(private readonly host: HTMLElement) {
+    this.watch?.observe(host);
+  }
+
+  remeasure(): void {
+    for (const l of this.lines) l.geo = null;
+  }
 
   load(ex: Exercise, tl: Timeline): void {
     this.tl = tl;
@@ -44,7 +55,7 @@ export class Sheet {
         head.className = 'head';
         el.appendChild(head);
         this.host.appendChild(el);
-        const line: Line = { el, head, sys, first: offset + sys.bars[0].index };
+        const line: Line = { el, head, sys, first: offset + sys.bars[0].index, geo: null };
         this.lines.push(line);
         for (const g of el.querySelectorAll<SVGGElement>('g.ev')) {
           const k = key(offset + Number(g.dataset.b), Number(g.dataset.t));
@@ -79,13 +90,18 @@ export class Sheet {
     const slot = line.sys.bars[bi - line.first];
     const frac = Math.min(1, Math.max(0, (beat - bar.start) / bar.len));
     const { sys } = line;
-    // Measured against the drawing itself, which sits inside the card's padding.
-    const svg = line.el.firstElementChild as SVGSVGElement;
-    const box = svg.getBoundingClientRect();
-    const card = line.el.getBoundingClientRect();
-    const x = box.left - card.left + ((slot.x0 + (slot.x1 - slot.x0) * frac) / sys.width) * box.width;
-    const top = box.top - card.top + ((sys.staff[0] - sys.top) / sys.height) * box.height;
-    const bottom = box.top - card.top + ((sys.staff[1] - sys.top) / sys.height) * box.height;
+    // Measured against the drawing itself, which sits inside the card's padding. Measuring forces the
+    // browser to lay the page out, so it is done once per line and kept until the page changes size.
+    if (!line.geo) {
+      const box = (line.el.firstElementChild as SVGSVGElement).getBoundingClientRect();
+      const card = line.el.getBoundingClientRect();
+      if (box.width === 0) return;
+      line.geo = { x: box.left - card.left, y: box.top - card.top, w: box.width, h: box.height };
+    }
+    const g = line.geo;
+    const x = g.x + ((slot.x0 + (slot.x1 - slot.x0) * frac) / sys.width) * g.w;
+    const top = g.y + ((sys.staff[0] - sys.top) / sys.height) * g.h;
+    const bottom = g.y + ((sys.staff[1] - sys.top) / sys.height) * g.h;
     line.head.style.transform = `translate(${x.toFixed(1)}px, ${(top - 6).toFixed(1)}px)`;
     line.head.style.height = `${(bottom - top + 12).toFixed(1)}px`;
   }

@@ -923,15 +923,24 @@ export class Kit {
       // Its pedal, inside its motion: the beater swings in to the head, the footboard goes down.
       const kp = this.P.kickPedal;
       const pw = 0.42 * Math.max(wake, this.wake(kp));
-      for (const [id, move] of [
-        ['kickPedal', (x: number, y: number) => (ctx.translate(x, y), ctx.rotate(0.05 * kickP), ctx.translate(-x, -y))],
-        ['kickBeater', (x: number, y: number) => (ctx.translate(x, y), ctx.scale(1 - 0.05 * kickP, 1 - 0.16 * kickP), ctx.translate(-x, -y))],
-      ] as const) {
-        const part = this.art?.layers[id];
-        if (!part) continue;
+      const board = this.art?.layers.kickPedal;
+      if (board) {
+        const [x, y] = PAINT.kickPedal.pivot;
         ctx.save();
-        move(...PAINT[id].pivot);
-        this.paint(part, pw);
+        ctx.translate(x, y);
+        ctx.rotate(0.05 * kickP);
+        ctx.translate(-x, -y);
+        this.paint(board, pw);
+        ctx.restore();
+      }
+      const beater = this.art?.layers.kickBeater;
+      if (beater) {
+        const [x, y] = PAINT.kickBeater.pivot;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1 - 0.05 * kickP, 1 - 0.16 * kickP);
+        ctx.translate(-x, -y);
+        this.paint(beater, pw);
         ctx.restore();
       }
     }
