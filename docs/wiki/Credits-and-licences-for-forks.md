@@ -12,13 +12,13 @@ This project is copyleft, which means it comes with freedoms and one simple prom
 ## A credit line that does the job
 Put something like this in your book's colophon, your app's credits and your README:
 
-> Based on "Hit things. On time." by layogtima (drums.layogtima.com, github.com/layogtima/drums), licensed under CC BY-SA 4.0. Changed by YOUR NAME.
+> Based on "Hit things. On time." by Amit (layogtima) (drums.layogtima.com, github.com/layogtima/drums), licensed under CC BY-SA 4.0. Changed by YOUR NAME.
 
 ## What isn't covered
 A few things in the repository aren't under either licence, and a fork that's shared publicly should look at them:
-- **The painted kit** (`app/src/assets/kit-painted.webp`, and the screenshots that show it) was made with Canva's AI image tool, so Canva's terms decide how it can be used. Consider [swapping it for your own](Swap-the-painted-kit).
+- **The painted kit** (`app/src/assets/kit-painted.webp`, the book's copy and the single instruments cut from it in `src/assets/`, and the screenshots that show it) was made with Canva's AI image tool, so Canva's terms decide how it can be used. Consider [swapping it for your own](Swap-the-painted-kit.md).
 - **The nine "Classic" sounds** (`app/public/sounds/*.wav`, `set/sounds/`): where they came from isn't recorded, so they're not covered either.
-- **The typefaces** aren't included. See [Change the colours and the type](Change-the-colours-and-the-type) for an open alternative.
+- **The typefaces** aren't included. See [Change the colours and the type](Change-the-colours-and-the-type.md) for an open alternative.
 - **The Wood kit** is public domain (CC0), so it's yours to use however you like.
 - **The drum machines** aren't in the repository; they're fetched from the Strudel project's collection and keep their own terms.
 

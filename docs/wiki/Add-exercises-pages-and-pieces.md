@@ -38,7 +38,7 @@ ex('D32', 'Ghost town', 3, 'h8*8 / b s b s',
 ```
 
 - The **id** (`D32`) must be new. The app remembers your progress by it, so never reuse or renumber an old one.
-- The **level** is 1, 2 or 3 – the dots beside the title. The build is strict about levels 1 and 2: they may only use the snare, hi-hat and bass drum, quarter notes and quarter or half rests, in 4/4. Anything fancier is level 3.
+- The **level** is 1, 2 or 3 – the dots beside the title. The build is strict about levels 1 and 2: they may only use the snare, hi-hat and bass drum, quarter notes and quarter or half rests, in 4/4, with no more than two limbs landing together at level 1 and three at level 2. Anything fancier is level 3.
 - `tempos` are the circles a player climbs. `note` is the line underneath. There's also `twist` (a variation to try) and `when` (a little label beside the title).
 
 ## Adding a page
@@ -49,6 +49,10 @@ P.append(dict(tag='Drills 6', title='Ghost notes.', app='Hear this page',
               intro='A sentence or two about what this page is for.',
               items=[ ex(...), ex(...) ]))
 ```
+
+- `tag` isn't printed. It files the page under a part in the app (see below), so it still has to be there.
+- `app='Hear this page'` puts the small line at the foot of the page that points to the app. Leave it out and there's none.
+- `prop=('snare', 17)` stands a painted instrument above the title, 17 mm tall. The names are the files in `src/assets/props/`.
 
 Two rules to know before you add one:
 - **Pages come in fours.** A stapled booklet is folded sheets, four pages to a sheet, so the build refuses any other count. Add four pages, or swap one out for each you add.
@@ -71,4 +75,4 @@ The show-off pieces are in `src/songs.py`. They only appear in the app (apart fr
 If your changes are going to print, add an entry at the end of `src/editions.py`: the next number, the date, and a sentence on what changed. Rebuild the book and export to the app. The edition number and the moment the file was made go on the back cover, so anyone holding a copy can tell which one it is, and the app lists every edition.
 
 ## Checking your music
-Every bar has to add up to its time signature, and the engraver checks that for you – `pnpm book` stops and tells you which bar is short. To hear it, open the exercise in the app and turn on **demo**.
+Every bar has to add up to its time signature, and the engraver checks that for you – the build and `pnpm book` both stop and tell you which bar is short. To hear it, open the exercise in the app and turn on **demo**.

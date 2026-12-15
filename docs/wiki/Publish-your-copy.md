@@ -17,7 +17,7 @@ Then rebuild the book, so the QR code changes too, and remake the share image an
 
 ```sh
 python3 src/build.py
-cd app && node scripts/share-media.mjs
+cd app && pnpm share-media
 ```
 
 Scan the new QR code with your phone before you print anything.

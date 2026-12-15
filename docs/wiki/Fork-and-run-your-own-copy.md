@@ -21,7 +21,7 @@ cd drums
 You need Python 3 (nothing else to install for it), Google Chrome, which turns the pages into a PDF, and poppler, which checks the page count (`brew install poppler` on a Mac, `apt install poppler-utils` on Linux).
 
 ```sh
-python3 src/build.py          # both sizes
+python3 src/build.py          # both sizes (about a quarter of an hour)
 python3 src/build.py A4       # just one
 ```
 
@@ -50,7 +50,7 @@ pnpm book         # the same as: python3 ../src/export_app.py
 ## 5. Check nothing broke
 ```sh
 cd app
-pnpm verify       # type-check, unit tests, the whole app driven in Chrome, and the visualiser's no-flash test
+pnpm verify       # type-check, lint, format check, unit tests, the whole app driven in Chrome, and the visualiser's no-flash test
 ```
 
-Now you have a copy of your own. Next: [publish it](Publish-your-copy), or start [making it yours](Home).
+Now you have a copy of your own. Next: [publish it](Publish-your-copy.md), or start [making it yours](Home.md).

@@ -6,14 +6,14 @@ The whole thing is painted with four colours: a deep purple, a plum, a coral and
 
 | Where | What it colours | What to edit |
 |---|---|---|
-| `src/style.css` | the printed book | `--purple`, `--plum`, `--coral`, `--yellow` on the first line |
+| `src/style.css` | the printed book | `--purple`, `--plum`, `--coral`, `--yellow` in the `:root` line near the top |
 | `src/content.py` | the book's cover dots and a few drawings | `PURPLE, PLUM, CORAL, YELLOW` near the top |
-| `app/src/style.css` | the app's words, buttons and panels | `--purple`, `--plum`, `--coral`, `--yellow` in the first `:root` block |
+| `app/src/style.css` | the app's words, buttons and panels | `--purple`, `--plum`, `--coral`, `--yellow` in the `:root` block at the top |
 | `app/src/palette.ts` | everything the app *draws*: the kit's glow, the ripples, the paper, the visualiser's own colours | `PURPLE`, `PLUM`, `CORAL`, `YELLOW` |
 | `app/index.html` and `app/public/site.webmanifest` | the phone's address bar and the installed app | `theme-color`, `background_color`, `theme_color` |
 | `app/public/icon.svg`, `favicon.svg` | the icons | the `fill` of each shape |
 
-Keep the CSS and the `palette.ts` values the same, or the drawn parts and the written parts will drift apart.
+Keep the CSS and the `palette.ts` values the same, or the drawn parts and the written parts will drift apart. One of the app's tests (`app/test/palette.test.ts`) fails if they don't agree; when you change the four colours, change the values it expects too.
 
 ## The background
 The app sits on a purple sinking towards black. Those darker shades are separate, so you can move them on their own:
@@ -24,7 +24,7 @@ The app sits on a purple sinking towards black. Those darker shades are separate
 It can be done, but it's more than a colour swap. The app was designed for the dark: its text colours (`--ink`, `--dim`, `--quiet`, `--faint`) are shades of white, the glow is added light (which vanishes on a pale background), and the painted kit was lit for a dark stage. Start with the variables above and `--ink`, then look at `app/src/room.ts` and `app/src/kit.ts`, where glow is drawn with the `'lighter'` blend.
 
 ## The visualiser
-It has two colour sets you can switch between with the word at its top right. **ours** follows `palette.ts`. **neon** is its own set, in `app/src/viz3d.ts` – look for `const NEON`.
+It has two colour sets, swapped with the three dots in its top bar. The booklet's set follows `palette.ts` (`HOUSE` in `app/src/viz3d.ts`). Neon is its own set, in the same file – look for `const NEON`.
 
 ## Each drum's colour
 When a drum is struck it glows in its own colour, set in `TINT` in `app/src/kit.ts`. They're mixes of the four, so they follow your palette; change them there if you'd like, say, every cymbal gold.

@@ -1,5 +1,5 @@
 // Stills of the visualiser in a few states, at phone and desktop size, for looking at.
-// Run `pnpm build` first. Usage: node scripts/vizshots.mjs [outDir]
+// Run `pnpm build` first. Usage: pnpm vizshots [outDir]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';

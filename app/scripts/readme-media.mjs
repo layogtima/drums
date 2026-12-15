@@ -1,7 +1,7 @@
 // Moving pictures and stills for the README, saved to ../docs/media/.
 // Run `pnpm build` first. Needs Google Chrome and ffmpeg.
-// Usage: node scripts/readme-media.mjs            (everything)
-//        node scripts/readme-media.mjs desk viz   (only some)
+// Usage: pnpm readme-media            (everything)
+//        pnpm readme-media desk viz   (only some)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright-core';

@@ -4,7 +4,7 @@
 // right where an instrument touches another one; everywhere else the painting's own
 // edge is the outline. Outlines are in the painting's pixels (1084 x 742).
 //
-//   node scripts/book-props.mjs        (after scripts/painted-kit.py; writes src/assets/props/)
+//   pnpm book-props        (after scripts/painted-kit.py; writes src/assets/props/)
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
