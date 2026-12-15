@@ -60,7 +60,7 @@ Keys: `Space` plays and stops, `↑` `↓` change the tempo by one (`Shift` for 
 
 **Full** (in the bar at the bottom on a phone, at the top right on a desk, and in the visualiser) fills the screen; **Fit** goes back. It is hidden where the browser has no full screen: on an iPhone, Share, then Add to Home Screen does the same.
 
-At the foot of the book: **On paper.** downloads the printed booklet (A4 or US Letter), and **Who did what** opens the credits, the licence and the AI disclosure.
+At the foot of the book: **On paper.** downloads the printed booklet (A4 or US Letter), and **About** opens the credits, the licence and the AI disclosure.
 
 ## The kit's sound
 

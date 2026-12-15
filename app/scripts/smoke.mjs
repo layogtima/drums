@@ -98,7 +98,7 @@ try {
   await page.locator('#about').scrollIntoViewIfNeeded();
   await page.locator('#about').tap();
   await settle();
-  check('the small print opens, credits and all', await page.evaluate(() => {
+  check('About opens, credits and all', await page.evaluate(() => {
     const d = document.getElementById('aboutbox');
     return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /checked by a human/i.test(d.textContent) && !/Claude|Anthropic/.test(d.textContent);
   }));

@@ -891,7 +891,7 @@ function renderBook(): void {
         <ol reversed>${BOOK.edition.history.map((e) => `<li><b>${e.name}</b>, ${e.date}. ${e.what}</li>`).join('')}</ol>
       </details>
     </section>
-    <p class="colophon">All ${EXERCISES.length} lines are original, and you can start with any of them. <button id="about" class="link">Who did what</button></p>`;
+    <p class="colophon"><button id="about" class="link">About</button></p>`;
   filterBook();
 }
 
