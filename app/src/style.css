@@ -1308,15 +1308,7 @@ body.viz #vizbar {
   pointer-events: none;
 }
 
-#vizclose {
-  pointer-events: auto;
-  height: 36px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
+
 
 #vizhint {
   flex: 1;
@@ -1325,25 +1317,8 @@ body.viz #vizbar {
   transition: opacity 0.6s;
 }
 
-#vizlook,
-#vizbar .full {
+#vizbar .ib {
   pointer-events: auto;
-  height: 36px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-#vizbar .hide {
-  pointer-events: auto;
-  height: 36px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dim);
 }
 
 body.viz.playing #vizhint {
@@ -1955,4 +1930,42 @@ body.clean.peek #unclean {
   body.clean:not(.viz) #kit .sounds {
     transition: none;
   }
+}
+
+/* Icon buttons: the kit's bar and the visualiser's. A comfortable target round a small line drawing. */
+.ib {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--dim);
+  transition: color 0.15s;
+}
+
+.ib:hover,
+.ib:focus-visible {
+  color: var(--ink);
+}
+
+.kitbar .acts {
+  gap: 2px;
+}
+
+#labels[aria-pressed='false'] {
+  color: var(--quiet);
+}
+
+.ib .swatch {
+  width: 20px;
+  height: 20px;
+}
+
+#vizbar {
+  gap: 4px;
+}
+
+#vizhint {
+  margin: 0 12px;
 }

@@ -30,7 +30,7 @@ try {
     await page.locator('#nav button[data-go="kit"]').click();
     await page.locator('#viz').click();
     await wait(800);
-    if ((await page.locator('#vizlook').textContent()) !== 'ours') await page.locator('#vizlook').click();
+    if ((await page.locator('#vizlook').getAttribute('data-look')) !== 'ours') await page.locator('#vizlook').click();
     await page.addStyleTag({ content: '#vizbar, #dock, #toast { display: none !important; }' });
     await page.evaluate(() => { for (let i = 0; i < 8; i++) window.__hit.lights.beat(true); });
     const hit = (v, vel = 1) => page.evaluate(([v, vel]) => window.__hit.lights.hit(v, vel), [v, vel]);

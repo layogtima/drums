@@ -359,6 +359,8 @@ export class Kit {
   visible = false;
   /** The keyboard plays the kit even while it is not shown (the visualiser, or folded away). */
   keys = false;
+  /** The drums' names and key letters. Off, it is just the painting. */
+  labels = true;
   /** A hit by a person: touch, key or MIDI. Not the demo. */
   onHit: ((voice: Voice, vel: number) => void) | null = null;
   /** Anything struck, with its edge as the screen sees it: centre and radii, in CSS pixels. */
@@ -761,8 +763,10 @@ export class Kit {
     const base = this.art.base;
     ctx.drawImage(this.sized?.base ?? base, 0, 0, base.width, base.height);
     for (const p of this.pieces) if (!p.ghost && p.id !== 'kickPedal') this.piece(p);
-    this.names();
-    if (this.fine.matches) this.caps();
+    if (this.labels) {
+      this.names();
+      if (this.fine.matches) this.caps();
+    }
     ctx.restore();
   }
 

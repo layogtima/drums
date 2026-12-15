@@ -643,7 +643,7 @@ def pages(fmt):
                       'as you credit this book and share alike. The code is <b>GPL-3.0</b>.</p>'
                       f'<p>The source, the PDFs and every change are at <b>{REPO}</b></p>'
                       '<h3>Made by</h3>'
-                      f'<p><b>layogtima</b>, layogtima.com. Every exercise in it is original.</p>'
+                      f'<p><b>Amit</b> (layogtima), layogtima.com. Every exercise in it is original.</p>'
                       f'<p>This is the <b>{editions.name().lower()}</b>, and this file was made on {editions.made()}. '
                       'The edition is also on the back cover, and the app lists every edition and what changed, '
                       'so you can tell whether your copy is the latest.</p>'
@@ -660,9 +660,8 @@ def pages(fmt):
                       '<p>Afro-Cuban clave. Carnatic konnakol. Brazilian samba. Japanese taiko. '
                       'Carlton Barrett and Jamaican reggae. Detroit soul. Disco.</p>'
                       '<h3>Made with AI, checked by a human</h3>'
-                      '<p>AI wrote nearly all the code and the first draft of every line, and painted the kit, all '
-                      'to layogtima’s direction. layogtima plays every line, reads every page and signs off every '
-                      'fix.</p>'
+                      '<p>AI tools helped write the code, draft the words and paint the kit, all to Amit’s '
+                      'direction. Amit plays every exercise and reads every page before it goes in.</p>'
                       f'<p class="loud">Found a wrong note? Please open an issue at {REPO}.</p></div>'
                       '</div></div>')]))
 

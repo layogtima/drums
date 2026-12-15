@@ -29,6 +29,7 @@ const saved = load();
 const audio = new Audio();
 const room = new Room();
 const kit = new Kit(audio);
+kit.labels = saved.labels;
 /** The flat visualizer, until the deep one has been opened and found to work. */
 let lights: Lights = new Viz();
 let deep: boolean | null = null;
@@ -620,6 +621,11 @@ const ICON = {
   narrow: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 6.5h-5v-5M9.5 6.5 15 1M1.5 9.5h5v5M6.5 9.5 1 15"/></svg>',
   full: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>',
   fit: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>',
+  viz: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><circle cx="8" cy="8" r="5.2" stroke-dasharray="1.6 1.6"/><path d="M8 .8v1.4M8 13.8v1.4M.8 8h1.4M13.8 8h1.4"/></svg>',
+  midi: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><circle cx="4.6" cy="8" r=".7"/><circle cx="11.4" cy="8" r=".7"/><circle cx="5.6" cy="5.2" r=".7"/><circle cx="10.4" cy="5.2" r=".7"/><circle cx="8" cy="4.2" r=".7"/><path d="M7 12.2h2"/></svg>',
+  labels: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8.6V2.4a.6.6 0 0 1 .6-.6h6.2l5.6 5.6a.9.9 0 0 1 0 1.3l-4.9 4.9a.9.9 0 0 1-1.3 0z"/><circle cx="5" cy="5" r="1.1"/></svg>',
+  eye: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z"/><circle cx="8" cy="8" r="2.1"/></svg>',
+  eyeOff: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z"/><circle cx="8" cy="8" r="2.1"/><path d="M2.2 13.8 13.8 2.2"/></svg>',
   shuffle: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h3c3 0 4 7 7 7h3M12.5 9.5l2 2-2 2M1.5 11.5h3c1.2 0 2-1 2.7-2.3M9 6.5c.7-1.2 1.5-2 2.5-2h3M12.5 2.5l2 2-2 2"/></svg>',
 };
 
@@ -673,7 +679,8 @@ function setViz(on: boolean): void {
     document.body.classList.toggle('deep', deep);
   }
   lights.neon = saved.neon;
-  $('vizlook').textContent = saved.neon ? 'neon' : 'ours';
+  renderLook();
+  renderHide();
   $('vizlook').hidden = !deep;
   document.body.classList.toggle('viz', on);
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -704,16 +711,31 @@ function setClean(on: boolean, redraw = true): void {
   }
   document.body.classList.toggle('clean', on);
   document.body.classList.remove('peek');
-  for (const b of document.querySelectorAll<HTMLElement>('button.hide')) {
-    b.textContent = on ? 'show' : 'hide';
-    b.setAttribute('aria-pressed', String(on));
-    b.title = on ? 'Show the controls (C)' : 'Hide the controls (C)';
-  }
+  renderHide();
   if (on && !cleanTold) {
     cleanTold = true;
     toast(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Controls hidden. Move to the edge of the screen to find them, or press C.' : 'Controls hidden. The eye in the corner brings them back.');
   }
   if (redraw) show(view);
+}
+
+function renderHide(): void {
+  for (const b of document.querySelectorAll<HTMLElement>('button.hide')) {
+    b.innerHTML = clean ? ICON.eye : ICON.eyeOff;
+    b.setAttribute('aria-pressed', String(clean));
+    b.setAttribute('aria-label', clean ? 'Show the controls' : 'Hide the controls');
+    b.title = clean ? 'Show the controls (C)' : 'Hide the controls (C)';
+  }
+}
+
+/** The visualiser's colour switch shows the colours it is using. */
+function renderLook(): void {
+  const b = $('vizlook');
+  const dots = saved.neon ? ['#ff3d5a', '#3d7bff', '#34e08a'] : [CORAL, YELLOW, PLUM];
+  b.innerHTML = `<svg class="ico swatch" viewBox="0 0 16 16" aria-hidden="true">${dots.map((c, i) => `<circle cx="${3.6 + i * 4.4}" cy="8" r="2.6" fill="${c}" stroke="none"/>`).join('')}</svg>`;
+  b.dataset.look = saved.neon ? 'neon' : 'ours';
+  b.setAttribute('aria-label', `Colours: ${saved.neon ? 'neon' : 'the book’s'}. Change them`);
+  b.title = saved.neon ? 'Neon colours (switch to the book’s)' : 'The book’s colours (switch to neon)';
 }
 
 /** With the controls hidden, a pointer near any edge of the screen shows them for a moment. */
@@ -940,9 +962,10 @@ function renderKitOverlay(): void {
         ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
       </div>
       <span class="acts">
-        <button class="midi" id="viz">visualiser</button>
-        <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
-        <button class="midi hide" aria-pressed="${clean}">${clean ? 'show' : 'hide'}</button>
+        <button class="ib" id="viz" aria-label="Visualiser" title="Visualiser">${ICON.viz}</button>
+        <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
+        <button class="ib" id="labels" aria-pressed="${saved.labels}" aria-label="Names on the drums" title="${saved.labels ? 'Hide' : 'Show'} the names on the drums">${ICON.labels}</button>
+        <button class="ib hide" aria-pressed="${clean}" aria-label="${clean ? 'Show' : 'Hide'} the controls" title="${clean ? 'Show' : 'Hide'} the controls (C)">${clean ? ICON.eye : ICON.eyeOff}</button>
         <button class="widen" id="widen" aria-pressed="false"></button>
       </span>
     </div>
@@ -1232,9 +1255,10 @@ function bind(): void {
       setClean(!clean);
       return;
     }
-    if (t.id === 'midi') void kit.connectMidi();
-    if (t.id === 'viz' || t.id === 'vizclose') {
-      setViz(t.id === 'viz');
+    if (t.closest('#midi')) void kit.connectMidi();
+    const vb = t.closest<HTMLElement>('#viz, #vizclose');
+    if (vb) {
+      setViz(vb.id === 'viz');
       return;
     }
     if (t.id === 'about') {
@@ -1249,11 +1273,18 @@ function bind(): void {
       toggleFull();
       return;
     }
-    if (t.id === 'vizlook') {
+    if (t.closest('#labels')) {
+      saved.labels = !saved.labels;
+      kit.labels = saved.labels;
+      persist();
+      renderKitOverlay();
+      return;
+    }
+    if (t.closest('#vizlook')) {
       saved.neon = !saved.neon;
       persist();
       lights.neon = saved.neon;
-      t.textContent = saved.neon ? 'neon' : 'ours';
+      renderLook();
       return;
     }
     const widen = t.closest<HTMLElement>('#widen');

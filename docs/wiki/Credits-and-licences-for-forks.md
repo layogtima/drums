@@ -27,4 +27,4 @@ A few things in the repository aren't under either licence, and a fork that's sh
 ## The dedication and the AI note
 The book is dedicated to Rahul, the drum teacher whose lessons it began in. In your own edition the dedication is yours to keep or to change; the credit to the original book is the part the licence asks for.
 
-The original says plainly that AI drafted nearly all of it and that a person checked every line. If you change the book, keep that note truthful about *your* version: say what you wrote, what was generated, and who checked it.
+The original says plainly that AI tools helped make it and that a person checks every exercise and page. If you change the book, keep that note truthful about *your* version: say what you wrote, what was generated, and who checked it.

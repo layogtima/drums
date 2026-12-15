@@ -102,9 +102,9 @@ The words and music are [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt); the programs a
 
 **Sounds:** the Versilian Community Sample Library (CC0), and the Strudel project's shared drum machine samples.
 
-By **[layogtima](https://layogtima.com)**.
+By **Amit** ([layogtima](https://layogtima.com)).
 
-**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima's direction. Then layogtima plays every line, reads every page and signs off every fix. Found a wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
+**Made with AI, checked by a human.** AI tools helped write the code, draft the words and paint the kit, all to Amit's direction. Amit plays every exercise and reads every page before it goes in. Found a wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
 
 ---
 

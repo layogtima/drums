@@ -37,6 +37,8 @@ export interface Saved {
   variants: Record<string, Record<string, number>>;
   /** The visualizer's colours: the neon it was modelled on, or the booklet's four. */
   neon: boolean;
+  /** The kit's names and key letters showing. */
+  labels: boolean;
   /** On a desk: whether the book (left) and the kit (right) columns are open. Both shut is focus mode. */
   bookOpen: boolean;
   pageOpen: boolean;
@@ -61,6 +63,7 @@ const DEFAULTS: Saved = {
   kit: 'wood',
   variants: {},
   neon: true,
+  labels: true,
   bookOpen: true,
   pageOpen: true,
   kitOpen: true,

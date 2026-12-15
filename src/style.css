@@ -213,7 +213,5 @@ header.ph .pn span { position: relative; }
 .inpaint .kitlab { position: relative; flex: 0 0 84mm; }
 .inpaint .kitlab img { display: block; width: 100%; height: auto; }
 .inpaint .kitlab span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 5.6pt;
-  font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--purple);
-  text-shadow: 0 0 1.2mm #fff, 0 0 0.6mm #fff; }
-.inpaint .kitlab span.on { text-shadow: none; }
+  font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--purple); }
 .inpaint .box { flex: 1; }

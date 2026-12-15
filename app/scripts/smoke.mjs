@@ -317,7 +317,7 @@ try {
   check('it is drawn in depth, or has fallen back to flat', depth !== null, depth ? 'in depth' : 'flat: no WebGL 2 here');
   if (depth) {
     await page.locator('#vizlook').tap();
-    check('the colours can be swapped, and it is remembered', (await page.locator('#vizlook').textContent()) === 'ours' && (await hit(() => window.__hit.saved.neon)) === false);
+    check('the colours can be swapped, and it is remembered', (await page.locator('#vizlook').getAttribute('data-look')) === 'ours' && (await hit(() => window.__hit.saved.neon)) === false);
     await page.locator('#vizlook').tap();
   }
   const mid = await hit(() => ({ x: innerWidth / 2, y: (40 + document.getElementById('dock').getBoundingClientRect().top) / 2 }));
@@ -454,6 +454,9 @@ try {
     await wide.keyboard.press('KeyC');
     await wide.waitForTimeout(150);
     check('C brings everything back as it was', await wide.evaluate(() => !document.body.classList.contains('clean') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nobook')));
+    await wide.locator('#labels').click();
+    check('the names on the drums can be hidden, and it is remembered', await wide.evaluate(() => !window.__hit.kit.labels && window.__hit.saved.labels === false));
+    await wide.locator('#labels').click();
   }
   await wide.locator('#viz').click();
   await wide.waitForTimeout(400);

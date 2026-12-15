@@ -37,7 +37,7 @@ Not with a switch, yet. The stickings are written with the right hand leading, s
 The kit lowers its own drawing resolution when a device can't keep up, then raises it again when it can. If it still stutters, turn on your phone's reduce motion setting: the kit stops drifting between hits and the room keeps still.
 
 ### Who made it, and how?
-layogtima wrote and directed it, and it's dedicated to Rahul, a drum teacher. AI wrote nearly all the code and the first draft of every line, and painted the kit; layogtima plays every line, reads every page and signs off every fix. The full credits are in [LICENSE.md](https://github.com/layogtima/drums/blob/main/LICENSE.md).
+Amit (layogtima) made it, and it's dedicated to Rahul, a drum teacher. AI tools helped write the code, draft the words and paint the kit, all to Amit's direction. Amit plays every exercise and reads every page before it goes in. The full credits are in [LICENSE.md](https://github.com/layogtima/drums/blob/main/LICENSE.md).
 
 ### I found a wrong note.
 Thank you! [Open an issue](https://github.com/layogtima/drums/issues) and say which page and which bar. A photo of the page helps.
