@@ -772,8 +772,7 @@ function renderDeskbar(): void {
     const side = b.dataset.side as 'book' | 'kit';
     const on = side === 'book' ? saved.bookOpen : saved.kitOpen;
     b.setAttribute('aria-pressed', String(on));
-    if (side === 'book') b.title = `${on ? 'Hide' : 'Show'} the book  [`;
-    if (side === 'kit') b.title = `${on ? 'Hide' : 'Show'} the kit  ]`;
+    b.title = `${on ? 'Hide' : 'Show'} the ${side} (${side === 'book' ? '[' : ']'})`;
   }
   renderWiden();
 }
@@ -1127,7 +1126,7 @@ function renderSheet(): void {
         <span class="streak" id="streak" aria-label="clean passes in a row"><i></i><i></i><i></i></span>
         <span class="when" id="streaksay"></span>
       </div>
-      <button class="link" id="zero" hidden>Sure you were on time? Tap, and I’ll count that as on time from now on.</button>
+      <button class="link" id="zero" hidden>Sure you were on time? Say so here, and I’ll count that as on time from now on.</button>
     </section>
     <label class="notes"><span class="tag">Notes to self</span>
       <textarea id="notes" rows="3" placeholder="What did your teacher say? What went wrong, and what will you try tomorrow?">${esc(saved.notes[ex.id] ?? '')}</textarea>
@@ -1254,21 +1253,21 @@ function renderKitOverlay(): void {
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id === ENDLESS_ID ? '∞' : ex.id}</span><span class="ttl">${ex.title}</span></button>
       <span class="acts">
         <button class="ib" id="viz" aria-label="Visualiser" title="Visualiser">${ICON.viz}</button>
-        <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
+        <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="Play from a MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
         <button class="ib" id="labels" aria-pressed="${saved.labels}" aria-label="Names on the drums" title="${saved.labels ? 'Hide' : 'Show'} the names on the drums">${ICON.labels}</button>
         <button class="ib hide" aria-label="${clean ? 'Show' : 'Hide'} the controls" title="${clean ? 'Show' : 'Hide'} the controls (C)">${clean ? ICON.eye : ICON.eyeOff}</button>
         <button class="widen" id="widen"></button>
       </span>
     </div>
     <div class="kitfoot" id="kitfoot">
-      <div class="sounds" id="kits" role="group" aria-label="Sound">
+      <div class="sounds" id="kits" role="group" aria-label="Kit">
         ${row
           .map((id) => {
             const d = kitDef(id);
             return d ? `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${d.blurb}">${d.short ?? d.name}</button>` : '';
           })
           .join('')}
-        <button class="more" id="moremachines" aria-expanded="${drawerOpen}" aria-controls="drawer" title="Every kit and drum machine (I next, U back)">More</button>
+        <button class="more" id="moremachines" aria-expanded="${drawerOpen}" aria-controls="drawer" title="Every kit and drum machine (I and U step through them)">More</button>
         ${def.bank && Object.values(kitCounts).some((n) => n > 1) ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
       </div>
       <div class="drawer" id="drawer" ${drawerOpen ? '' : 'hidden'} role="group" aria-label="Every kit">${drawerList()}</div>
@@ -1507,7 +1506,7 @@ async function toggleListen(): Promise<void> {
     return;
   }
   if (!window.isSecureContext || !Ear.supported) {
-    toast('Browsers only lend out the microphone on a secure (https) address. Start the app with “pnpm phone”.');
+    toast('Browsers only lend out the microphone on a secure (https) address, and this one isn’t.');
     return;
   }
   listenStarting = true;
