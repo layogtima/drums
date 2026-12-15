@@ -1726,6 +1726,11 @@ body.wide #nav {
   display: none;
 }
 
+/* While columns slide, whatever hangs past the screen's edge is cut off, not scrolled to. */
+body.wide.folding {
+  overflow: clip;
+}
+
 body.wide.nobook #book,
 body.wide.nokit #kit,
 body.wide.nopage #sheet,

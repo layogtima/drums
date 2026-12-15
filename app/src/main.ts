@@ -414,6 +414,7 @@ function frame(ms: number): void {
   const now = ms / 1000;
   const dt = Math.min(0.05, now - T);
   T = now;
+  stepFold();
 
   if (transport.playing && session) {
     const heard = audio.now - audio.outputLatency;
@@ -558,6 +559,15 @@ function placeKitFoot(): void {
   el.style.top = `${Math.round(f.y + 14)}px`;
 }
 
+/** On a desk the kit has the right-hand column to itself, above the metronome (unless it is folded away). */
+function placeDeskKit(): void {
+  const m = Math.min(18, Math.max(6, Math.min(innerWidth, innerHeight) * 0.025));
+  const dockTop = $('dock').getBoundingClientRect().top;
+  const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
+  const r = $('kit').getBoundingClientRect();
+  if (r.width > 0) kit.layout(r.left + m, r.top + 84, r.right - m, bottom);
+}
+
 function layout(): void {
   // Past two pixels to the point nobody can see the difference, and every frame pays for it.
   dpr = Math.min(window.devicePixelRatio || 1, 2) * SHARP[sharp];
@@ -571,9 +581,7 @@ function layout(): void {
     // Controls hidden: the kit has the whole screen.
     kit.layout((parseFloat(cs.paddingLeft) || 0) + m, (parseFloat(cs.paddingTop) || 0) + m, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, innerHeight - (parseFloat(cs.paddingBottom) || 0) - m);
   } else if (wide) {
-    // The kit has the right-hand column to itself, above the metronome (unless it is folded away).
-    const r = $('kit').getBoundingClientRect();
-    if (r.width > 0) kit.layout(r.left + m, r.top + 84, r.right - m, bottom);
+    placeDeskKit();
   } else {
     const top = (parseFloat(cs.paddingTop) || 0) + 52;
     kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
@@ -597,11 +605,10 @@ function show(next: View): void {
   const noBook = wide && !saved.bookOpen;
   const noKit = wide && !saved.kitOpen;
   const noPage = wide && !saved.pageOpen;
-  document.body.classList.toggle('nobook', noBook);
-  document.body.classList.toggle('nokit', noKit);
-  document.body.classList.toggle('nopage', noPage);
-  deskGrid(noBook, noPage, noKit);
-  kit.visible = !viz && (wide ? !noKit : next === 'kit');
+  applyFold(noBook, noPage, noKit, foldNext);
+  foldNext = false;
+  // A kit that is sliding away stays drawn until it has gone.
+  kit.visible = !viz && (wide ? !document.body.classList.contains('nokit') : next === 'kit');
   // With the kit folded away the keyboard still plays it, as in the visualiser.
   kit.keys = viz || noKit;
   for (const b of document.querySelectorAll<HTMLElement>('#nav button')) b.setAttribute('aria-current', String(b.dataset.go === next));
@@ -629,25 +636,123 @@ function setSides(book: boolean, page: boolean, kitOpen: boolean, wasHiding?: 'p
   saved.bookOpen = book;
   saved.pageOpen = page;
   saved.kitOpen = kitOpen;
+  foldNext = true;
   show(view);
 }
 
-/** The desk's columns, from what is open. The metronome sits under the kit, or under the page when the kit is away. */
-function deskGrid(noBook: boolean, noPage: boolean, noKit: boolean): void {
-  const st = document.body.style;
+/**
+ * The desk's columns, from what is open: always three tracks (book, page, kit), a folded one at
+ * zero, so that folding and unfolding can slide. The metronome sits under the kit, or under the
+ * page when the kit is away.
+ */
+function deskTracks(noBook: boolean, noPage: boolean, noKit: boolean): { cols: string; areas: string } {
+  const book = noBook ? '0px' : 'clamp(300px, 24vw, 360px)';
+  const page = noPage ? '0px' : 'minmax(0, 1fr)';
+  const kitCol = noKit ? '0px' : noPage ? 'minmax(0, 1fr)' : 'minmax(380px, 34vw)';
+  const under = noKit ? `'book dock kit'` : `'book main dock'`;
+  return { cols: `${book} ${page} ${kitCol}`, areas: `'bar bar bar' 'book main kit' ${under}` };
+}
+
+const FOLD_MS = 460;
+let foldNext = false;
+let fold: { t0: number; from: number[]; to: number[]; end: () => void } | null = null;
+
+const trackPx = (): number[] => getComputedStyle(document.body).gridTemplateColumns.split(' ').map((v) => parseFloat(v) || 0);
+const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/**
+ * Fold the desk's columns to match what is open. From a switch, the columns slide: the book
+ * slides out to the left, the kit (painting and all) out to the right, the page fades, and the
+ * metronome settles into its new place. Reduced motion, or anything else, just snaps.
+ */
+function applyFold(noBook: boolean, noPage: boolean, noKit: boolean, animate: boolean): void {
+  const body = document.body;
+  const st = body.style;
+  fold?.end();
   if (!wide) {
+    for (const [c, on] of [['nobook', noBook], ['nokit', noKit], ['nopage', noPage]] as const) body.classList.toggle(c, on);
     st.gridTemplateColumns = st.gridTemplateRows = st.gridTemplateAreas = '';
     return;
   }
-  const cols: string[] = [];
-  const top: string[] = [];
-  const bottom: string[] = [];
-  if (!noBook) cols.push('clamp(300px, 24vw, 360px)'), top.push('book'), bottom.push('book');
-  if (!noPage) cols.push('minmax(0, 1fr)'), top.push('main'), bottom.push(noKit ? 'dock' : 'main');
-  if (!noKit) cols.push(noPage ? 'minmax(0, 1fr)' : 'minmax(380px, 34vw)'), top.push('kit'), bottom.push('dock');
-  st.gridTemplateColumns = cols.join(' ');
+  const was = { book: body.classList.contains('nobook'), kit: body.classList.contains('nokit'), page: body.classList.contains('nopage') };
+  const moves = { book: was.book !== noBook, kit: was.kit !== noKit, page: was.page !== noPage };
+  const { cols, areas } = deskTracks(noBook, noPage, noKit);
   st.gridTemplateRows = 'auto minmax(0, 1fr) auto';
-  st.gridTemplateAreas = [cols.map(() => 'bar'), top, bottom].map((r) => `'${r.join(' ')}'`).join(' ');
+  const snap = () => {
+    body.classList.toggle('nobook', noBook);
+    body.classList.toggle('nokit', noKit);
+    body.classList.toggle('nopage', noPage);
+    st.gridTemplateAreas = areas;
+    st.gridTemplateColumns = cols;
+  };
+  if (!animate || calm.matches || !(moves.book || moves.kit || moves.page) || st.gridTemplateColumns === '') {
+    snap();
+    return;
+  }
+  const from = trackPx();
+  // Columns coming back show now, so they can slide in; columns going stay until they have gone.
+  if (!noBook) body.classList.remove('nobook');
+  if (!noKit) body.classList.remove('nokit');
+  if (!noPage) body.classList.remove('nopage');
+  st.gridTemplateAreas = areas;
+  st.gridTemplateColumns = cols;
+  const to = trackPx();
+  st.gridTemplateColumns = from.map((v) => `${v}px`).join(' ');
+  body.classList.add('folding');
+
+  // A moving column keeps its open width and is pinned to its outer edge, so it slides rather than squashes.
+  const pinned: HTMLElement[] = [];
+  const pin = (el: HTMLElement, w: number, side: string) => {
+    el.style.width = `${w}px`;
+    el.style.justifySelf = side;
+    pinned.push(el);
+  };
+  if (moves.book) pin($('book'), Math.max(from[0], to[0]), 'unsafe end');
+  if (moves.kit) pin($('kit'), Math.max(from[2], to[2]), 'start');
+  const faders: Animation[] = [];
+  if (moves.page) {
+    for (const el of [$('sheet'), $('log')]) {
+      pin(el, Math.max(from[1], to[1]), 'start');
+      faders.push(el.animate(noPage ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], noPage ? { duration: FOLD_MS * 0.35, easing: 'ease-in', fill: 'both' } : { duration: FOLD_MS * 0.4 + 140, delay: FOLD_MS * 0.65, easing: 'ease-out', fill: 'both' }));
+    }
+  }
+  // The metronome changes column when the kit comes or goes: it fades into its new place.
+  if (moves.kit || moves.page) {
+    $('dock').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: FOLD_MS * 0.45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+  }
+
+  fold = {
+    t0: performance.now(),
+    from,
+    to,
+    end: () => {
+      fold = null;
+      for (const el of pinned) el.style.width = el.style.justifySelf = '';
+      for (const a of faders) {
+        if (noPage) a.cancel();
+        else a.finished.then(() => a.cancel(), () => {});
+      }
+      body.classList.remove('folding');
+      snap();
+      kit.visible = !viz && !noKit;
+      layout();
+    },
+  };
+}
+
+/** One step of a fold, from the frame loop: the tracks move, and the kit's painting follows its column. */
+function stepFold(): void {
+  if (!fold) return;
+  const t = Math.min(1, (performance.now() - fold.t0) / FOLD_MS);
+  const e = ease(t);
+  const f = fold;
+  document.body.style.gridTemplateColumns = f.from.map((a, i) => `${a + (f.to[i] - a) * e}px`).join(' ');
+  if (t >= 1) {
+    f.end();
+    return;
+  }
+  placeDeskKit();
+  dirty = true;
 }
 
 /** The desk bar: a panel switch at each edge, filled while that column shows. */
