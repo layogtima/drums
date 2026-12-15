@@ -9,7 +9,7 @@ The book and the app share one source: every exercise is written once, in `src/`
 | `src/`, `out/` | The printed booklet. `src/` is its source (Python), `out/` the print-ready PDFs in A4 and US Letter. |
 | `app/` | The practice room: a phone-first web app with the book's notation, thirty-eight show-off pieces, a metronome, a drum kit to play, and an ear that listens to you and says whether you were late. |
 | `set/` | The stand-alone drum set page the app's kit grew out of. |
-| `docs/` | This page, and the pictures in the README (`app/scripts/readme-media.mjs` makes them). |
+| `docs/` | This page; `wiki/`, the source of the GitHub wiki (the FAQ and the guides to forking and customising); and the pictures in the README (`app/scripts/readme-media.mjs` makes them). |
 
 ## The booklet
 
@@ -180,6 +180,8 @@ pnpm verify     # all three
 **Keeping it quick.** The paper behind everything is painted once per screen size into its own canvas (`#paper`), so the stage is only cleared each frame. The painting is shrunk once to the size it is shown at, rather than every frame. The painted edges on the dots, the play button and the underlines are fixed shapes used as masks (`--drop1` to `--drop3` and `--brush` in `style.css`), not a live filter. The stage is drawn at no more than two pixels per point, and if frames come slowly while things move it lowers its own resolution a step at a time, then climbs back once they are quick again.
 
 `node scripts/readme-media.mjs` (after `pnpm build`; needs ffmpeg and poppler) remakes the README's banner, clips and stills in `docs/media/` (each clip also as an MP4, for sharing). Name some to make only those: `banner desk viz phone stills`.
+
+`node scripts/share-media.mjs` (after `python3 src/build.py`; needs ffmpeg and poppler) makes the link-preview picture `public/og.jpg` (1200×630, from the book's cover, a music page and the painted kit) and the app icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `favicon.ico`) from `public/icon.svg` and `public/favicon.svg`. The tags that use them are at the top of `index.html`.
 
 Open the page with `?debug` for a `window.__hit` handle on the transport, scorer, ear and kit.
 
