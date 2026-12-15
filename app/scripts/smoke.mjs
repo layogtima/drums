@@ -468,6 +468,16 @@ try {
     await wide.locator('#widen').click();
     await settled();
     check('and gives the desk back as it was', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nokit')));
+    // The visualiser's metronome runs the full width, even when the kit was folded away first.
+    await wide.keyboard.press('BracketRight');
+    await settled();
+    await wide.evaluate(() => document.getElementById('viz').click());
+    await wide.waitForTimeout(400);
+    check('the visualiser’s metronome is full width, whatever was folded', await wide.evaluate(() => document.body.classList.contains('viz') && Math.round(document.getElementById('dock').getBoundingClientRect().width) === innerWidth));
+    await wide.keyboard.press('Escape');
+    await wide.waitForTimeout(400);
+    await wide.keyboard.press('BracketRight');
+    await settled();
     // Hide the controls: just the kit, the whole screen; the edge, C or Esc bring them back.
     const shown = (sel) => wide.evaluate((q) => getComputedStyle(document.querySelector(q)).visibility === 'visible', sel);
     await wide.locator('#kit button.hide').click();

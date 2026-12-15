@@ -1420,8 +1420,13 @@ body.viz.wide {
   flex-direction: column;
 }
 
-body.viz.wide #dock {
+/* Whatever was folded before, the visualiser's metronome runs the full width. */
+body.viz.wide #dock,
+body.viz.wide.nokit #dock,
+body.viz.wide.nopage #dock {
   width: 100%;
+  max-width: none;
+  justify-self: stretch;
   margin: auto 0 0;
   padding-left: calc(50% - 260px);
   padding-right: calc(50% - 260px);
