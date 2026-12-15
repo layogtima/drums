@@ -298,11 +298,17 @@ try {
   if (machine === '909') {
     const counts = await hit(() => window.__hit.state().kitCounts);
     check('a drum machine loads from Strudel’s library', counts.bd > 1 && counts.sd > 1, JSON.stringify(counts));
+    const before = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
     await page.locator('#shuffle').tap();
     await settle(1500);
-    check('shuffling picks new variants', /bd:\d+ sd:\d+/.test((await page.locator('#chosen').textContent()) ?? ''), await page.locator('#chosen').textContent());
+    const after = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
+    check('shuffling picks new variants, without showing any codes', before !== after && !/bd:\d/.test(await page.locator('#kit').textContent()), after);
     await shot('12-kit-909');
   } else console.log('  note  no route to the drum machine samples: that check was skipped');
+  check('the sound is chosen under the painting', await hit(() => {
+    const foot = document.getElementById('kitfoot').getBoundingClientRect();
+    return foot.top > window.__hit.kit.floor().y && foot.bottom < document.getElementById('dock').getBoundingClientRect().top;
+  }));
   await page.locator('#kits [data-kit="wood"]').tap();
   await settle(600);
   check('back on the acoustic kit', (await hit(() => window.__hit.audio.kit.id)) === 'wood');

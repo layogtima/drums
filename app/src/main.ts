@@ -9,7 +9,7 @@ import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
 import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { Kit, voiceColor } from './kit';
-import { KITS, KIT_ORDER, MACHINES_URL, localBank, machineBank, shuffled, spell, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { KITS, KIT_ORDER, MACHINES_URL, localBank, machineBank, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
 import { band, type Onset } from './onset';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
@@ -477,6 +477,7 @@ function frame(ms: number): void {
   kit.still = calm.matches;
   room.still = calm.matches;
   const kitMoving = kit.step(T, dt);
+  placeKitFoot();
   const out = audio.scope();
   const mic = ear.active ? ear.scope() : null;
   lights.still = calm.matches;
@@ -541,6 +542,20 @@ function pace(dt: number, busy: boolean): void {
     quickFor = 0;
     layout();
   }
+}
+
+/** The sound choice sits under the painting like a caption, on the floor the kit stands on. */
+let footAt = '';
+function placeKitFoot(): void {
+  const f = kit.visible ? kit.floor() : null;
+  const at = f ? `${Math.round(f.x0)},${Math.round(f.x1)},${Math.round(f.y)}` : '';
+  if (at === footAt) return;
+  footAt = at;
+  const el = document.getElementById('kitfoot');
+  if (!el || !f) return;
+  el.style.left = `${Math.round(f.x0)}px`;
+  el.style.width = `${Math.round(f.x1 - f.x0)}px`;
+  el.style.top = `${Math.round(f.y + 14)}px`;
 }
 
 function layout(): void {
@@ -1045,15 +1060,10 @@ function drawStrip(): void {
 
 function renderKitOverlay(): void {
   const def = KITS[saved.kit];
-  const chosen = spell(saved.variants[saved.kit] ?? {}, kitCounts);
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('kit').innerHTML = `
     <div class="kitbar">
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id === ENDLESS_ID ? '∞' : ex.id}</span><span class="ttl">${ex.title}</span></button>
-      <div class="sounds" id="kits" role="group" aria-label="Sound">
-        ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
-        ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
-      </div>
       <span class="acts">
         <button class="ib" id="viz" aria-label="Visualiser" title="Visualiser">${ICON.viz}</button>
         <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
@@ -1062,7 +1072,14 @@ function renderKitOverlay(): void {
         <button class="widen" id="widen" aria-pressed="false"></button>
       </span>
     </div>
-    <p class="hint">${keys ? 'Play the letters you see on the drums. Hold Z to open the hi-hat.' : 'Tap any drum to play it. Hold the left pedal down to open the hi-hat.'}</p>`;
+    <div class="kitfoot" id="kitfoot">
+      <div class="sounds" id="kits" role="group" aria-label="Sound">
+        ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
+        ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
+      </div>
+      <p class="hint">${keys ? 'Play the letters on the drums. Hold Z to open the hi-hat.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
+    </div>`;
+  footAt = '';
   renderWiden();
 }
 
@@ -1101,7 +1118,7 @@ async function chooseKit(id: KitId, announce = true): Promise<void> {
     } else bank = localBank(id === 'classic' ? 'classic' : 'wood', document.baseURI);
     await audio.useKit(def, bank);
     if (saved.kit !== id || !announce) return;
-    say(def.bank ? spell(saved.variants[id] ?? {}, kitCounts) : '');
+    say('');
     if (!transport.playing) audio.preview();
   } catch {
     if (saved.kit !== id) return;
