@@ -99,7 +99,7 @@ try {
   await settle();
   check('the small print opens, credits and all', await page.evaluate(() => {
     const d = document.getElementById('aboutbox');
-    return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /Checked by a human/.test(d.textContent) && !/Claude|Anthropic/.test(d.textContent);
+    return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /checked by a human/i.test(d.textContent) && !/Claude|Anthropic/.test(d.textContent);
   }));
   await shot('01a-about');
   await page.locator('#aboutclose').tap();
@@ -435,15 +435,34 @@ try {
     await wide.waitForTimeout(150);
     check('page and kit are never both away', await wide.evaluate(() => !!document.getElementById('sheet').offsetParent && !document.getElementById('kit').offsetParent));
     await side('kit').click();
+    await wide.keyboard.press('BracketLeft');
     await wide.waitForTimeout(150);
     await wide.locator('#widen').click();
     await wide.locator('#widen').click();
     await wide.waitForTimeout(150);
     check('and gives the desk back as it was', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nokit')));
+    // Hide the controls: just the kit, the whole screen; the edge, C or Esc bring them back.
+    const shown = (sel) => wide.evaluate((q) => getComputedStyle(document.querySelector(q)).visibility === 'visible', sel);
+    await wide.locator('#kit button.hide').click();
+    await wide.mouse.move(720, 450);
+    await wide.waitForTimeout(2300);
+    check('hide leaves only the kit', !(await shown('#deskbar')) && !(await shown('#dock')) && !(await shown('#kit .kitbar')) && (await wide.evaluate(() => document.body.classList.contains('nopage'))));
+    await wide.mouse.move(720, 895);
+    await wide.waitForTimeout(350);
+    check('the bottom edge brings the controls back for a moment', await shown('#dock'));
+    await wide.keyboard.press('KeyC');
+    await wide.waitForTimeout(150);
+    check('C brings everything back as it was', await wide.evaluate(() => !document.body.classList.contains('clean') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nobook')));
   }
   await wide.locator('#viz').click();
   await wide.waitForTimeout(400);
   check('the visualizer has its own Full control', await wide.locator('#vizbar .full').isVisible());
+  await wide.locator('#vizbar .hide').click();
+  await wide.waitForTimeout(500);
+  check('the visualiser can hide its controls too', await wide.evaluate(() => getComputedStyle(document.getElementById('vizbar')).visibility === 'hidden' && getComputedStyle(document.getElementById('dock')).visibility === 'hidden'));
+  await wide.keyboard.press('Escape');
+  await wide.waitForTimeout(150);
+  check('Esc shows them again, still in the visualiser', await wide.evaluate(() => document.body.classList.contains('viz') && !document.body.classList.contains('clean')));
   check('the visualizer fills the desk', await wide.evaluate(() => document.body.classList.contains('viz') && !document.getElementById('book').offsetParent && !!document.getElementById('dock').offsetParent));
   await wide.keyboard.press('KeyS');
   await wide.waitForTimeout(50);

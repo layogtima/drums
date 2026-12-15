@@ -12,24 +12,24 @@
 
 # Hit things. On time.
 
-A free drum book, and the practice room that goes with it.
+A free drum book, and a practice room that goes with it.
 
-For anyone a few lessons in, with a kit, a practice pad, or a table. Print the book, prop your phone on the stand, and play.
+It's for anyone a few lessons in – with a drum kit, a practice pad, or just a table and two pencils. Print the book, prop your phone up on the music stand, and play.
 
 ## The book
 
-Twenty-four pages, written to sit open on a music stand.
+Twenty-four pages, written to sit open on a music stand while you play.
 
 | | |
 |---|---|
-| **Warm-up** | 15 lines to wake up the hands and feet |
-| **Drills** | 31 lines, from quarter notes to your first fills |
-| **Go wild** | Pieces, trading fours, a solo with rules |
-| **The lab** | 15 experiments from drum history: clave, konnakol, samba, taiko, odd time, phasing |
-| **History** | A short history of hitting things, in 25 dates |
-| **Receipts** | A practice log, and blank grids to write your own |
+| **Warm-up** | 15 lines to wake up your hands and feet |
+| **Drills** | 31 lines that take you from quarter notes to your first fills |
+| **Go wild** | Pieces to play, fours to trade, and a solo with a few rules |
+| **The lab** | 15 experiments borrowed from drumming around the world: clave, konnakol, samba, taiko, odd time signatures, phasing |
+| **History** | How we got from hand drums to the drum kit, in 25 dates |
+| **Receipts** | A practice log, and blank grids for writing beats of your own |
 
-Every line is new, and every line has tempos to tick off. Print it at any shop that does stapled booklets: 24 pages, [A4](out/hit-things-on-time-A4.pdf) or [US Letter](out/hit-things-on-time-Letter.pdf). Print as many as you like.
+Every line is new, and each one comes with a ladder of tempos to climb. Any print shop that makes stapled booklets can print it: 24 pages, [A4](out/hit-things-on-time-A4.pdf) or [US Letter](out/hit-things-on-time-Letter.pdf). Print as many as you like.
 
 ## The practice room
 
@@ -39,11 +39,11 @@ Every line is new, and every line has tempos to tick off. Print it at any shop t
   <img src="docs/media/desk.webp" alt="The practice room on a computer: Glitterball playing, the notation with a moving playhead beside a watercolour drum kit that answers every note." width="100%">
 </p>
 
-- **Every line in the book, playable.** The notation, with a playhead and a metronome.
-- **A kit to play.** A painted watercolour kit. Tap it, play it from the keyboard, or plug in an electronic kit.
-- **It listens.** Press listen and play your real drums. It tells you, in words, whether you rushed, dragged or nailed it.
-- **38 show-off pieces.** Grooves to learn and play for someone, from a two-bar ending to four on the floor.
-- **Sounds worth practising to.** A real acoustic kit recorded at several loudnesses, or a classic drum machine.
+- **Every line in the book, ready to play.** The music scrolls past with a playhead, and a metronome keeps you honest.
+- **A kit of its own.** A watercolour painting of a drum kit that plays when you touch it, when you type, or when you plug in an electronic kit.
+- **It listens to you.** Press listen and play your own drums. It tells you, in plain words, whether you rushed, dragged or sat right on the beat.
+- **38 show-off pieces.** Grooves worth learning so you can play them for someone – from a two-bar ending to a disco four-on-the-floor.
+- **Sounds worth practising to.** A real acoustic kit, recorded softly and loudly, or one of the drum machines that made the eighties sound the way they did.
 
 <p align="center">
   <img src="docs/media/phone-book.jpg" alt="The book on a phone" width="30%">
@@ -55,21 +55,48 @@ Every line is new, and every line has tempos to tick off. Print it at any shop t
 
 ### The visualiser
 
-Turn the kit into a living cell. It breathes with the metronome; the bass drum swells it, the snare makes it bristle. It never flashes.
+What does a drum beat look like? Here it's a living cell. It breathes with the metronome, swells when the bass drum lands and bristles when the snare cracks – and it never flashes at you.
 
 <p align="center">
   <img src="docs/media/visualiser.webp" alt="The visualiser: a glowing cell that swells and bristles with each drum." width="70%">
 </p>
 
+## Questions people ask
+
+**Is it really free?** Yes, the book and the app both. There are no accounts and no adverts, and nothing you play leaves your device.
+
+**Can I print copies for my students, or sell them?** Yes. Keep the credit and the licence, and print as many as you like.
+
+**Does it hear which drum I hit?** No, only *when* you hit: it tells you whether you were early, late or right on the beat.
+
+**Can I plug in my electronic kit?** Yes, over MIDI, in Chrome and Edge.
+
+More in the [FAQ](docs/wiki/FAQ.md).
+
+## Make it your own
+
+Fork it, and it's yours to reshape. A teacher can add their own exercises, a school can paint it in its own colours, a drummer in São Paulo can translate it and fill the lab with samba. These guides show you where each change lives:
+
+| I want to… | Guide |
+|---|---|
+| run my own copy | [Fork and run your own copy](docs/wiki/Fork-and-run-your-own-copy.md) |
+| put it on my own address, with my own QR code | [Publish your copy](docs/wiki/Publish-your-copy.md) |
+| change the colours or the typeface | [Change the colours and the type](docs/wiki/Change-the-colours-and-the-type.md) |
+| add exercises, pages or show-off pieces | [Add exercises, pages and pieces](docs/wiki/Add-exercises-pages-and-pieces.md) |
+| add a drum machine or my own recorded kit | [Change the sounds](docs/wiki/Change-the-sounds.md) |
+| use my own painting of a kit | [Swap the painted kit](docs/wiki/Swap-the-painted-kit.md) |
+| rename it, rewrite it or translate it | [Change the name, the words or the language](docs/wiki/Change-the-name-the-words-or-the-language.md) |
+| share my version properly | [Credits and licences for forks](docs/wiki/Credits-and-licences-for-forks.md) |
+
 ## Free, and meant to be shared
 
-Copyleft. Print it, change it, hand it out, sell it if you like: just keep the credit and keep it open. More copies are welcome.
+This is copyleft. You can print it, change it, give it away, even sell it – as long as you keep the credit and keep it open for the next person. The more copies there are, the better.
 
 The words and music are [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt); the programs are [GPL-3.0](LICENSE-GPL-3.0.txt). [LICENSE.md](LICENSE.md) says what covers what.
 
 ## Thanks
 
-**Dedicated to [Rahul](https://www.instagram.com/rahul.fl_/),** teacher, and the reason these notes exist.
+**Dedicated to [Rahul](https://www.instagram.com/rahul.fl_/)** – teacher, and the reason these notes exist at all.
 
 **Borrowed from:** Swiss and Basel drum corps. Charles Ashworth. William F. Ludwig. Baby Dodds and the New Orleans second line. Jo Jones. Gene Krupa. Kenny Clarke. Earl Palmer. Bo Diddley. Joe Morello. Clyde Stubblefield. Gregory Coleman. Earl Young. Steve Reich. Afro-Cuban clave. Carnatic konnakol. Brazilian samba. Japanese taiko. Carlton Barrett and Jamaican reggae. Detroit soul. Disco.
 
@@ -77,8 +104,8 @@ The words and music are [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt); the programs a
 
 By **[layogtima](https://layogtima.com)**.
 
-**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima's direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
+**Made with AI, checked by a human.** AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima's direction. Then layogtima plays every line, reads every page and signs off every fix. Found a wrong note? [Open an issue](https://github.com/layogtima/drums/issues).
 
 ---
 
-**For the curious:** how the book is engraved, how the app hears you, and how to build both yourself → [docs/how-it-works.md](docs/how-it-works.md)
+**Curious how it works?** How the music is engraved, how the app hears you play, and how to build both yourself: [docs/how-it-works.md](docs/how-it-works.md)

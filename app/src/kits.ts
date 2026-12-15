@@ -124,11 +124,11 @@ const CLASSIC: KitDef['parts'] = {
 };
 
 export const KITS: Record<KitId, KitDef> = {
-  wood: { id: 'wood', name: 'Wood', blurb: 'Real drums. No two hits alike.', room: 1, drift: 0.012, parts: WOOD },
-  '909': { id: '909', name: '909', blurb: 'Roland TR-909, 1983. House and techno.', bank: 'RolandTR909', room: 0.5, drift: 0, parts: MACHINE },
-  '808': { id: '808', name: '808', blurb: 'Roland TR-808, 1980. The cowbell is the ride.', bank: 'RolandTR808', room: 0.4, drift: 0, parts: MACHINE },
-  linn: { id: 'linn', name: 'Linn', blurb: 'LinnDrum, 1982. The sound of eighties pop.', bank: 'LinnDrum', room: 0.6, drift: 0, parts: MACHINE },
-  classic: { id: 'classic', name: 'Classic', blurb: 'The first nine samples. Small and quick.', room: 0.5, drift: 0.012, parts: CLASSIC },
+  wood: { id: 'wood', name: 'Wood', blurb: 'A real acoustic kit, recorded hit by hit, so no two strokes sound quite the same.', room: 1, drift: 0.012, parts: WOOD },
+  '909': { id: '909', name: '909', blurb: 'The Roland TR-909, from 1983 – the drum machine that house and techno were built on.', bank: 'RolandTR909', room: 0.5, drift: 0, parts: MACHINE },
+  '808': { id: '808', name: '808', blurb: 'The Roland TR-808, from 1980. It has no ride cymbal, so its cowbell steps in.', bank: 'RolandTR808', room: 0.4, drift: 0, parts: MACHINE },
+  linn: { id: 'linn', name: 'Linn', blurb: 'The LinnDrum, from 1982 – you’ve heard it on half the pop records of the eighties.', bank: 'LinnDrum', room: 0.6, drift: 0, parts: MACHINE },
+  classic: { id: 'classic', name: 'Classic', blurb: 'The nine sounds this kit first began with: small, quick and dry.', room: 0.5, drift: 0.012, parts: CLASSIC },
 };
 
 export const KIT_ORDER: KitId[] = ['wood', '909', '808', 'linn', 'classic'];

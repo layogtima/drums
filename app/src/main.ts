@@ -86,6 +86,11 @@ let last: PassStats | null = null;
 /** How loud the click is at the microphone, when it can hear it at all. */
 let clickPeak = 0;
 let wakeLock: WakeLockSentinel | null = null;
+/** Controls hidden: only the kit, or only the visualiser. They come back near the edges of the screen. */
+let clean = false;
+let cleanSides: { book: boolean; page: boolean; kit: boolean } | null = null;
+let peekTimer = 0;
+let cleanTold = false;
 
 const micLatency = (): number => saved.micLatency ?? audio.outputLatency + 0.03;
 const judging = (): boolean => ear.active || (session?.kitHits ?? 0) > 0;
@@ -146,7 +151,7 @@ function play(): void {
   transport.start();
   if (!transport.playing) {
     session = null;
-    toast('No sound in this browser.');
+    toast('This browser won’t play sound, I’m afraid.');
     return;
   }
   navigator.wakeLock
@@ -285,7 +290,7 @@ function calibrate(): void {
   saved.micLatency = delays[delays.length >> 1];
   clickPeak = peaks[peaks.length >> 1];
   persist();
-  say('Heard the click. In sync.');
+  say('I heard the click – we’re in step now.');
 }
 
 function closePass(pass: number): void {
@@ -319,7 +324,7 @@ function closePass(pass: number): void {
     renderTempo();
     renderBookRow(ex.id);
     room.ripple(innerWidth / 2, innerHeight / 2, YELLOW, 1, T);
-    toast(`Three clean at ${transport.bpm}. Circle it. Then try ${transport.bpm + 5}.`);
+    toast(`Three clean passes at ${transport.bpm}! That tempo is circled. Ready for ${transport.bpm + 5}?`);
   }
 }
 
@@ -476,7 +481,10 @@ function layout(): void {
   const m = Math.min(18, Math.max(6, Math.min(innerWidth, innerHeight) * 0.025));
   const dockTop = $('dock').getBoundingClientRect().top;
   const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
-  if (wide) {
+  if (clean && !viz) {
+    // Controls hidden: the kit has the whole screen.
+    kit.layout((parseFloat(cs.paddingLeft) || 0) + m, (parseFloat(cs.paddingTop) || 0) + m, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, innerHeight - (parseFloat(cs.paddingBottom) || 0) - m);
+  } else if (wide) {
     // The kit has the right-hand column to itself, above the metronome (unless it is folded away).
     const r = $('kit').getBoundingClientRect();
     if (r.width > 0) kit.layout(r.left + m, r.top + 84, r.right - m, bottom);
@@ -493,6 +501,7 @@ function layout(): void {
 function show(next: View): void {
   // On a wide screen the book and the kit are always there; only the middle changes.
   if (wide && (next === 'book' || next === 'kit')) next = 'sheet';
+  if (clean && !viz && !wide && next !== 'kit') setClean(false, false);
   view = next;
   saved.view = next;
   persist();
@@ -583,6 +592,10 @@ function renderWiden(): void {
 let bookBeforeWide = true;
 
 function deskSide(side: string): void {
+  if (clean && !viz) {
+    setClean(false);
+    return;
+  }
   const { bookOpen: b, pageOpen: p, kitOpen: k } = saved;
   if (side === 'book') setSides(!b, p, k);
   else if (side === 'kit') setSides(b, p, !k, 'kit');
@@ -627,7 +640,7 @@ function toggleFull(): void {
     if (document.exitFullscreen) void document.exitFullscreen().catch(() => {});
     else d.webkitExitFullscreen?.();
   } else if (el.requestFullscreen) {
-    void el.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('This browser said no to full screen.'));
+    void el.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('This browser won’t go full screen.'));
   } else (el as unknown as WebkitEl).webkitRequestFullscreen?.();
 }
 
@@ -650,6 +663,7 @@ renderFull();
 
 function setViz(on: boolean): void {
   if (on === viz) return;
+  if (!on && clean) setClean(false, false);
   viz = on;
   // The deep one is made the first time it is wanted: it is a lot to build for nothing.
   if (on && deep === null) {
@@ -665,6 +679,53 @@ function setViz(on: boolean): void {
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('vizhint').textContent = keys ? 'Play the keys, or press play. Esc to leave.' : 'Touch it. The middle is the bass drum.';
   show(view);
+}
+
+/** Where hiding the controls means anything: the visualiser, or the kit when it is what you are looking at. */
+const kitInView = (): boolean => viz || (wide ? saved.kitOpen : view === 'kit');
+
+/**
+ * Hide the controls, or bring them back. On a desk the kit gets the whole screen while they are
+ * hidden, and the columns come back as they were.
+ */
+function setClean(on: boolean, redraw = true): void {
+  if (on === clean || (on && !kitInView())) return;
+  clean = on;
+  if (on && wide && !viz) {
+    cleanSides = { book: saved.bookOpen, page: saved.pageOpen, kit: saved.kitOpen };
+    saved.bookOpen = false;
+    saved.pageOpen = false;
+    saved.kitOpen = true;
+  } else if (!on && cleanSides) {
+    saved.bookOpen = cleanSides.book;
+    saved.pageOpen = cleanSides.page;
+    saved.kitOpen = cleanSides.kit;
+    cleanSides = null;
+  }
+  document.body.classList.toggle('clean', on);
+  document.body.classList.remove('peek');
+  for (const b of document.querySelectorAll<HTMLElement>('button.hide')) {
+    b.textContent = on ? 'show' : 'hide';
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Show the controls (C)' : 'Hide the controls (C)';
+  }
+  if (on && !cleanTold) {
+    cleanTold = true;
+    toast(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Controls hidden. Move to the edge of the screen to find them, or press C.' : 'Controls hidden. The eye in the corner brings them back.');
+  }
+  if (redraw) show(view);
+}
+
+/** With the controls hidden, a pointer near any edge of the screen shows them for a moment. */
+function peek(e: PointerEvent): void {
+  if (!clean || e.pointerType === 'touch') return;
+  const z = 64;
+  const near = e.clientX < z || e.clientY < z || e.clientX > innerWidth - z || e.clientY > innerHeight - z;
+  const over = (e.target as Element | null)?.closest?.('#vizbar, #dock, #nav, #deskbar, .kitbar, .sounds, #unclean');
+  if (!near && !over) return;
+  document.body.classList.add('peek');
+  clearTimeout(peekTimer);
+  peekTimer = window.setTimeout(() => document.body.classList.remove('peek'), 1800);
 }
 
 const dotsHtml = (level: number): string => `<span class="lv l${level}" aria-label="level ${level} of 3"><i></i><i></i><i></i></span>`;
@@ -694,7 +755,7 @@ function renderBook(): void {
     <div class="chips" id="parts">${parts
       .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)
       .join('')}</div>
-    <button class="row solo" data-id="M"><span class="id">00</span><span class="ttl">Just the click</span><span class="when">a metronome, nothing else</span></button>
+    <button class="row solo" data-id="M"><span class="id">00</span><span class="ttl">Just the click</span><span class="when">a metronome, and nothing else</span></button>
     ${BOOK.sections
       .map(
         (sec) => `
@@ -717,10 +778,10 @@ function renderBook(): void {
     <section class="paper">
       <p class="tag">The book</p>
       <h2>On paper.</h2>
-      <p class="intro">The same lines as a 24-page booklet, ready to print and staple. Print it, change it, hand it out. More copies are welcome.</p>
+      <p class="intro">Everything here also comes as a 24-page booklet, ready to print and staple. You’re free to print it, change it and give it away – the more copies out in the world, the better.</p>
       <p class="dl"><a href="./hit-things-on-time-A4.pdf" download>A4</a><a href="./hit-things-on-time-Letter.pdf" download>US Letter</a></p>
     </section>
-    <p class="colophon">Every line is original. ${EXERCISES.length} of them. Start anywhere. <button id="about" class="link">Who did what</button></p>`;
+    <p class="colophon">All ${EXERCISES.length} lines are original, and you can start with any of them. <button id="about" class="link">Who did what</button></p>`;
   filterBook();
 }
 
@@ -773,7 +834,7 @@ function renderSheet(): void {
       <button class="link" id="zero" hidden>Sure you were on time? Tap, and I’ll count that as on time from now on.</button>
     </section>
     <label class="notes"><span class="tag">Notes to self</span>
-      <textarea id="notes" rows="3" placeholder="What the teacher said. What went wrong. What to try tomorrow.">${esc(saved.notes[ex.id] ?? '')}</textarea>
+      <textarea id="notes" rows="3" placeholder="What did your teacher say? What went wrong, and what will you try tomorrow?">${esc(saved.notes[ex.id] ?? '')}</textarea>
     </label>`;
   sheet = new Sheet($('systems'));
   sheet.load(ex, tl);
@@ -788,7 +849,7 @@ function renderTempo(): void {
   host.innerHTML =
     ex.tempos
       .map((t) => `<button data-bpm="${t}" class="${isCleared(saved, ex.id, t) ? 'cleared' : ''}" aria-pressed="${t === bpm}">${t}</button>`)
-      .join('') + `<span class="when">${ex.id === 'M' ? 'tap the number below to set it by ear' : 'three clean runs, then circle it'}</span>`;
+      .join('') + `<span class="when">${ex.id === 'M' ? 'tap the number below in time to set it by ear' : 'three clean passes and a tempo is circled'}</span>`;
 }
 
 function renderFeedback(line: string, free = false): void {
@@ -807,7 +868,7 @@ function renderFeedback(line: string, free = false): void {
   $('stats').textContent = bits.join(' · ');
   const n = session?.streak ?? 0;
   [...$('streak').children].forEach((el, i) => el.classList.toggle('on', i < n));
-  $('streaksay').textContent = free ? '' : n > 0 ? `${n} clean in a row. Three circles the tempo.` : 'Three clean in a row circles the tempo.';
+  $('streaksay').textContent = free ? '' : n > 0 ? `${n} clean in a row – three and the tempo is circled.` : 'Play three clean passes in a row and this tempo is circled.';
   $('zero').hidden = !(ear.active && last.hit >= 4 && Math.abs(last.mean) > 15 && last.spread < 40);
   drawStrip();
 }
@@ -874,13 +935,14 @@ function renderKitOverlay(): void {
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
       <button class="midi" id="viz">visualiser</button>
       <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
+      <button class="midi hide" aria-pressed="${clean}">${clean ? 'show' : 'hide'}</button>
       <button class="widen" id="widen" aria-pressed="false"></button>
     </div>
     <div class="sounds" id="kits" role="group" aria-label="Sound">
       ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
       ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
     </div>
-    <p class="hint">${keys ? 'Play the keys shown. Hold Z to open the hi-hat.' : 'Tap the drums. Hold the left pedal to open the hi-hat.'}</p>`;
+    <p class="hint">${keys ? 'Play the letters you see on the drums. Hold Z to open the hi-hat.' : 'Tap any drum to play it. Hold the left pedal down to open the hi-hat.'}</p>`;
   renderWiden();
 }
 
@@ -910,7 +972,7 @@ async function chooseKit(id: KitId, announce = true): Promise<void> {
   try {
     let bank: Bank;
     if (def.bank) {
-      if (announce) say(`Fetching the ${def.name}…`);
+      if (announce) say(`Fetching the ${def.name} – one moment…`);
       const map = await machineMap();
       if (saved.kit !== id) return;
       kitCounts = variantCounts(map, def.bank);
@@ -971,9 +1033,9 @@ function renderLog(): void {
                 .join('')}</section>`,
             )
             .join('')
-        : '<p class="empty">Nothing yet. Play something for more than a few seconds and it lands here.</p>'
+        : '<p class="empty">Nothing here yet. Play anything for more than a few seconds and it will be written down here.</p>'
     }
-    <p class="colophon">Kept on this device only.</p>`;
+    <p class="colophon">This log stays on this device and goes nowhere else.</p>`;
 }
 
 // ── dock ─────────────────────────────────────────────────────────────────────
@@ -1036,20 +1098,20 @@ async function toggleListen(): Promise<void> {
     return;
   }
   if (!window.isSecureContext || !Ear.supported) {
-    toast('The microphone only works on a secure (https) address. Start the app with “pnpm phone”.');
+    toast('Browsers only lend out the microphone on a secure (https) address. Start the app with “pnpm phone”.');
     return;
   }
   try {
     await ear.start(audio);
   } catch {
-    toast('No microphone. Check this site’s permission in the browser.');
+    toast('I can’t reach a microphone. Check that this site is allowed to use it in the browser’s settings.');
     return;
   }
   // The demo through a speaker would be heard as you playing. Off, unless asked for again.
   if (transport.opts.demo) setOpt('demo', false);
   syncToggles();
-  say('Listening.');
-  if (saved.micLatency === null) toast('Listening. Leave count in on: I use those clicks to get in sync with you.');
+  say('Listening…');
+  if (saved.micLatency === null) toast('I’m listening. Leave the count-in on – I use those first clicks to get in step with you.');
 }
 
 // Tap the tempo in: the average gap between the last few taps.
@@ -1060,7 +1122,7 @@ function tapTempo(): void {
   taps.push(now);
   if (taps.length > 5) taps.shift();
   if (taps.length < 2) {
-    say('Tap again, in time.');
+    say('And again, in time…');
     return;
   }
   const gap = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
@@ -1159,7 +1221,11 @@ function bind(): void {
       saved.micLatency = micLatency() + last.mean / 1000;
       persist();
       t.hidden = true;
-      toast('Done. That now counts as on time.');
+      toast('Done. From now on, that’s what on time means.');
+      return;
+    }
+    if (t.closest('button.hide, #unclean')) {
+      setClean(!clean);
       return;
     }
     if (t.id === 'midi') void kit.connectMidi();
@@ -1175,7 +1241,7 @@ function bind(): void {
       ($('aboutbox') as HTMLDialogElement).close();
       return;
     }
-    if (t.classList.contains('full')) {
+    if (t.closest('.full')) {
       toggleFull();
       return;
     }
@@ -1214,7 +1280,9 @@ function bind(): void {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Escape' && viz) setViz(false);
+    if (e.code === 'Escape' && clean) setClean(false);
+    else if (e.code === 'Escape' && viz) setViz(false);
+    else if (e.code === 'KeyC' && !e.repeat && (clean || kitInView())) setClean(!clean);
     else if (wide && !viz && e.code === 'BracketLeft') deskSide('book');
     else if (wide && !viz && e.code === 'BracketRight') deskSide('kit');
     else if (wide && !viz && e.code === 'Backslash') {
@@ -1232,6 +1300,7 @@ function bind(): void {
   });
 
   window.addEventListener('pointerdown', () => audio.unlock(), { capture: true, once: true });
+  window.addEventListener('pointermove', peek, { passive: true });
   // The part filter sticks to the top of the book; it only needs a backdrop once it has.
   $('book').addEventListener(
     'scroll',

@@ -33,7 +33,7 @@ describe('scoring a pass', () => {
   it('notices dragging', () => {
     const s = new Scorer();
     pass(s, Array.from({ length: 16 }, () => 52));
-    expect(verdict(s.close(0))).toBe('Dragging a little. Lean in.');
+    expect(verdict(s.close(0))).toBe('Dragging a little. Lean forward into the beat.');
   });
 
   it('notices scatter that averages out', () => {
@@ -42,7 +42,7 @@ describe('scoring a pass', () => {
     const stats = s.close(0);
     expect(Math.abs(stats.mean)).toBeLessThan(1);
     expect(stats.spread).toBeGreaterThan(50);
-    expect(verdict(stats)).toBe('Uneven. Some early, some late.');
+    expect(verdict(stats)).toBe('Uneven: some notes came early, some late. Try it a touch slower.');
   });
 
   it('counts missing notes and reports each once', () => {
@@ -54,7 +54,7 @@ describe('scoring a pass', () => {
     const stats = s.close(0);
     expect(stats.missed).toBe(3);
     expect(stats.clean).toBe(false);
-    expect(verdict(stats)).toBe('3 notes went missing.');
+    expect(verdict(stats)).toBe('3 notes slipped by without being played.');
   });
 
   it('tells a flam from an extra note', () => {
@@ -93,7 +93,7 @@ describe('scoring a pass', () => {
   it('says so when nothing was heard', () => {
     const stats = summarize(0, [{ key: 0, pass: 0, ms: null }, { key: 1, pass: 0, ms: null }], 0, 0);
     expect(stats.heard).toBe(false);
-    expect(verdict(stats)).toMatch(/Heard nothing/);
+    expect(verdict(stats)).toMatch(/didn’t hear a thing/);
   });
 
   it('grades single hits', () => {

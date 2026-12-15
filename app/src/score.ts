@@ -150,17 +150,17 @@ export function summarize(pass: number, judged: Judged[], extras: number, flams:
 
 /** One line about a pass, in the booklet's voice. Words only: nobody practises in milliseconds. */
 export function verdict(s: PassStats): string {
-  if (!s.expected) return s.heard ? 'Your bar. No notes from me.' : '';
-  if (!s.heard) return 'Heard nothing. Mic on? Hit harder.';
+  if (!s.expected) return s.heard ? 'This bar is all yours – I’ll just listen.' : '';
+  if (!s.heard) return 'I didn’t hear a thing. Is the microphone on? Try playing a little louder.';
   const off = Math.abs(s.mean);
-  if (s.clean) return off <= 12 && s.spread <= 18 ? 'Clean. Annoyingly so.' : 'Clean.';
+  if (s.clean) return off <= 12 && s.spread <= 18 ? 'Clean, and right in the middle of every beat!' : 'Clean. Every note where it belongs.';
   if (s.hit / s.expected < 0.5) return `${s.missed} of ${s.expected} notes went missing.`;
-  if (s.mean < -CLEAN.mean) return off > 60 ? 'Rushing. Wait for the click.' : 'Rushing a little. Let the click lead.';
-  if (s.mean > CLEAN.mean) return off > 60 ? 'Dragging. Catch the click up.' : 'Dragging a little. Lean in.';
-  if (s.spread > CLEAN.spread) return 'Uneven. Some early, some late.';
-  if (s.missed > s.expected * (1 - CLEAN.hitShare)) return s.missed === 1 ? 'One note went missing.' : `${s.missed} notes went missing.`;
+  if (s.mean < -CLEAN.mean) return off > 60 ? 'Rushing – you’re ahead of the click. Let it come to you.' : 'Rushing a little. Let the click lead the way.';
+  if (s.mean > CLEAN.mean) return off > 60 ? 'Dragging – the click keeps arriving first. Catch it up.' : 'Dragging a little. Lean forward into the beat.';
+  if (s.spread > CLEAN.spread) return 'Uneven: some notes came early, some late. Try it a touch slower.';
+  if (s.missed > s.expected * (1 - CLEAN.hitShare)) return s.missed === 1 ? 'One note slipped by without being played.' : `${s.missed} notes slipped by without being played.`;
   if (s.extras > 1) return `${s.extras} notes that aren’t on the page.`;
-  return 'Close.';
+  return 'Close – very nearly there.';
 }
 
 /** One hit against its note, in words. */

@@ -1,16 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Hit things. On time. A drum kit practice room</title>
-    <meta name="description" content="A free practice room for the drum kit: a metronome, 104 lines of notation that play themselves, a kit to tap, and an ear that tells you if you were late. The companion to a printable, copyleft practice book." />
+    <meta name="description" content="A free practice room for the drum kit. The music plays along with you, a painted kit answers when you tap it, and it listens to tell you whether you rushed." />
+    <meta name="author" content="layogtima" />
+    <link rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/" />
     <link rel="canonical" href="https://drums.layogtima.com/" />
+    <!-- Link previews: crawlers read this as served, so it lives here, not in the script. The card is made by scripts/share-media.mjs. -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hit things. On time." />
+    <meta property="og:locale" content="en_GB" />
     <meta property="og:url" content="https://drums.layogtima.com/" />
-    <meta property="og:title" content="Hit things. On time." />
-    <meta property="og:description" content="A free drum kit practice room: notation that plays itself, a kit to tap, and an ear that tells you if you were late." />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:title" content="Hit things. On time. A drum book and a practice room" />
+    <meta property="og:description" content="A free drum book to print, and a practice room that plays along with you and listens back." />
+    <meta property="og:image" content="https://drums.layogtima.com/og.jpg" />
+    <meta property="og:image:secure_url" content="https://drums.layogtima.com/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The words “Hit things. On time.” and “A free book to print, and an app that plays along and listens back”, beside the book’s cover, a page of drum music and a watercolour drum kit. drums.layogtima.com" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Hit things. On time." />
+    <meta name="twitter:description" content="A free drum book to print, and a practice room that plays along with you and listens back." />
+    <meta name="twitter:image" content="https://drums.layogtima.com/og.jpg" />
+    <meta name="twitter:image:alt" content="The words “Hit things. On time.” and “A free book to print, and an app that plays along and listens back”, beside the book’s cover, a page of drum music and a watercolour drum kit. drums.layogtima.com" />
     <meta name="theme-color" content="#2b0d38" />
     <meta name="color-scheme" content="dark" />
     <meta name="application-name" content="Hit things" />
@@ -18,9 +33,77 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="./favicon.ico" sizes="32x32" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="./site.webmanifest" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "@id": "https://drums.layogtima.com/#app",
+          "name": "Hit things. On time.",
+          "url": "https://drums.layogtima.com/",
+          "description": "A free practice room for the drum kit. The music plays along with you, a painted kit answers when you tap it, and it listens to tell you whether you rushed.",
+          "applicationCategory": "MusicApplication",
+          "operatingSystem": "Any (runs in a web browser)",
+          "inLanguage": "en-GB",
+          "isAccessibleForFree": true,
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "GBP"
+          },
+          "image": "https://drums.layogtima.com/og.jpg",
+          "author": {
+            "@id": "https://layogtima.com/#me"
+          },
+          "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+          "codeRepository": "https://github.com/layogtima/drums",
+          "workExample": {
+            "@id": "https://drums.layogtima.com/#book"
+          }
+        },
+        {
+          "@type": "Book",
+          "@id": "https://drums.layogtima.com/#book",
+          "name": "Hit things. On time.",
+          "description": "A 24-page drum kit practice book: warm-ups, drills, pieces, experiments from drum history and a practice log.",
+          "numberOfPages": 24,
+          "bookFormat": "https://schema.org/EBook",
+          "inLanguage": "en-GB",
+          "isAccessibleForFree": true,
+          "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "author": {
+            "@id": "https://layogtima.com/#me"
+          },
+          "encoding": [
+            {
+              "@type": "MediaObject",
+              "name": "A4",
+              "encodingFormat": "application/pdf",
+              "contentUrl": "https://drums.layogtima.com/hit-things-on-time-A4.pdf"
+            },
+            {
+              "@type": "MediaObject",
+              "name": "US Letter",
+              "encodingFormat": "application/pdf",
+              "contentUrl": "https://drums.layogtima.com/hit-things-on-time-Letter.pdf"
+            }
+          ]
+        },
+        {
+          "@type": "Person",
+          "@id": "https://layogtima.com/#me",
+          "name": "layogtima",
+          "url": "https://layogtima.com"
+        }
+      ]
+    }
+    </script>
   </head>
   <body data-view="book">
     <canvas id="paper" aria-hidden="true"></canvas>
@@ -80,29 +163,32 @@
       <button id="vizclose" aria-label="Leave the visualiser">close</button>
       <span id="vizhint"></span>
       <button id="vizlook" aria-label="Change the colours" hidden></button>
+      <button class="hide" aria-pressed="false">hide</button>
       <button class="full" aria-label="Full screen" hidden>Full</button>
     </div>
+
+    <button id="unclean" aria-label="Show the controls" title="Show the controls (C)"><svg class="ico" viewBox="0 0 20 14" aria-hidden="true"><path d="M1.5 7S5 1.5 10 1.5 18.5 7 18.5 7 15 12.5 10 12.5 1.5 7 1.5 7z"/><circle cx="10" cy="7" r="2.6"/></svg></button>
 
     <dialog id="aboutbox" aria-label="About">
       <button class="close" id="aboutclose">close</button>
       <p class="tag">Small print</p>
       <h2>Who did what.</h2>
       <h3 class="rahul">Dedicated to Rahul.</h3>
-      <p>Teacher. The reason these notes exist. Every page began at a lesson. <a href="https://www.instagram.com/rahul.fl_/" target="_blank" rel="noopener">instagram.com/rahul.fl_</a></p>
+      <p>My teacher, and the reason these notes exist at all: every page began at one of Rahul’s lessons. <a href="https://www.instagram.com/rahul.fl_/" target="_blank" rel="noopener">instagram.com/rahul.fl_</a></p>
       <h4>Yours to copy</h4>
-      <p class="loud">Print it. Change it. Hand it out. More copies welcome.</p>
-      <p>Words and music: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Share and adapt, even for money. Credit the book; share alike. Code: <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a>.</p>
-      <p>Source, PDFs, every change: <a href="https://github.com/layogtima/drums" target="_blank" rel="noopener">github.com/layogtima/drums</a></p>
+      <p class="loud">Print it, change it, give it away. The more copies there are, the happier we’ll be.</p>
+      <p>Words and music: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. You may share and adapt it, even for money, as long as you credit the book and share what you make on the same terms. Code: <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a>.</p>
+      <p>The source, the PDFs and every change ever made: <a href="https://github.com/layogtima/drums" target="_blank" rel="noopener">github.com/layogtima/drums</a></p>
       <h4>Borrowed from</h4>
       <p>Swiss and Basel drum corps. Charles Ashworth. William F. Ludwig. Baby Dodds and the New Orleans second line. Jo Jones. Gene Krupa. Kenny Clarke. Earl Palmer. Bo Diddley. Joe Morello. Clyde Stubblefield. Gregory Coleman. Earl Young. Steve Reich. Afro-Cuban clave. Carnatic konnakol. Brazilian samba. Japanese taiko. Carlton Barrett and Jamaican reggae. Detroit soul. Disco.</p>
-      <h4>Made with AI. Checked by a human.</h4>
-      <p>AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima’s direction. layogtima plays every line, reads every page and signs off every fix. Wrong note? <a href="https://github.com/layogtima/drums/issues" target="_blank" rel="noopener">Open an issue.</a></p>
+      <h4>Made with AI, checked by a human</h4>
+      <p>AI wrote nearly all the code and the first draft of every line, and painted the kit, to layogtima’s direction. Then layogtima plays every line, reads every page and signs off every fix. Found a wrong note? <a href="https://github.com/layogtima/drums/issues" target="_blank" rel="noopener">Open an issue.</a></p>
       <h4>Made by</h4>
-      <p><a href="https://layogtima.com" target="_blank" rel="noopener">layogtima</a>. Every exercise is original.</p>
+      <p><a href="https://layogtima.com" target="_blank" rel="noopener">layogtima</a>. Every exercise and piece here is original.</p>
       <h4>Sounds</h4>
       <p>Wood kit: the <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">Versilian Community Sample Library</a> (public domain, CC0). Drum machines: the sample banks shared by the <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a> project.</p>
       <h4>Full screen on an iPhone</h4>
-      <p>Safari has no full-screen button. Share, then Add to Home Screen.</p>
+      <p>Safari on an iPhone has no full-screen button, but there’s a way round it: tap Share, then Add to Home Screen.</p>
     </dialog>
 
     <div id="toast" role="status" aria-live="polite"></div>
