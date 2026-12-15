@@ -15,7 +15,8 @@ import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { toggleFull, watchFull } from './fullscreen';
 import { ICON, ICON_PLAY, ICON_STOP } from './icons';
 import { Kit, voiceColor } from './kit';
-import { ALL_KITS, KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { KitBar } from './kitbar';
+import { kitDef } from './kits';
 import { Ear } from './listen';
 import { logHtml } from './logview';
 import { band, type Onset } from './onset';
@@ -67,6 +68,22 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** The visualiser has the screen. */
 let viz = false;
 const book = new BookList($('book'), saved, () => persist());
+/** What is written over the painted kit, and which kit is sounding. */
+const kitbar = new KitBar($('kit'), {
+  saved,
+  audio,
+  kit,
+  persist: () => persist(),
+  say: (text) => say(text),
+  toast: (text) => toast(text),
+  playing: () => transport.playing,
+  stand: () => ({ id: ex.id, title: ex.title }),
+  clean: () => clean,
+  rendered: () => {
+    footAt = '';
+    renderWiden();
+  },
+});
 /** The desk's three columns, and the slide when one folds. */
 const desk = new Desk({
   calm: () => calm.matches,
@@ -146,7 +163,7 @@ function select(next: Exercise, go: View | null = 'sheet'): void {
   stripBefore = [];
   persist();
   renderSheet();
-  renderKitOverlay();
+  kitbar.render();
   renderDots(tl.bars[0].len, -1);
   renderTempo();
   say('');
@@ -964,164 +981,6 @@ function drawStrip(): void {
   g.globalAlpha = 1;
 }
 
-function renderKitOverlay(): void {
-  const def = kitDef(saved.kit) ?? KITS.wood;
-  const row = kitRow(saved.kitUse, saved.kit);
-  const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  $('kit').innerHTML = `
-    <div class="kitbar">
-      <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id === ENDLESS_ID ? '∞' : ex.id}</span><span class="ttl">${ex.title}</span></button>
-      <span class="acts">
-        <button class="ib" id="viz" aria-label="Visualiser" title="Visualiser">${ICON.viz}</button>
-        <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="Play from a MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
-        <button class="ib" id="labels" aria-pressed="${saved.labels}" aria-label="Names on the drums" title="${saved.labels ? 'Hide' : 'Show'} the names on the drums">${ICON.labels}</button>
-        <button class="ib hide" aria-label="${clean ? 'Show' : 'Hide'} the controls" title="${clean ? 'Show' : 'Hide'} the controls (C)">${clean ? ICON.eye : ICON.eyeOff}</button>
-        <button class="widen" id="widen"></button>
-      </span>
-    </div>
-    <div class="kitfoot" id="kitfoot">
-      <div class="sounds" id="kits" role="group" aria-label="Kit">
-        ${row
-          .map((id) => {
-            const d = kitDef(id);
-            return d ? `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${d.blurb}">${d.short ?? d.name}</button>` : '';
-          })
-          .join('')}
-        <button class="more" id="moremachines" aria-expanded="${drawerOpen}" aria-controls="drawer" title="Every kit and drum machine (I and U step through them)">More</button>
-        ${def.bank && Object.values(kitCounts).some((n) => n > 1) ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
-      </div>
-      <div class="drawer" id="drawer" ${drawerOpen ? '' : 'hidden'} role="group" aria-label="Every kit">${drawerList()}</div>
-      <p class="hint">${keys ? 'Letters play the drums. Z opens the hi-hat. I and U change the kit.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
-    </div>`;
-  footAt = '';
-  renderWiden();
-  const d = document.getElementById('drawer');
-  if (d) {
-    d.scrollTop = drawerScroll;
-    d.addEventListener('scroll', () => (drawerScroll = d.scrollTop), { passive: true });
-  }
-}
-
-/**
- * Every kit, under its maker, opened from More: it slides up over the foot of the painting and
- * stays open while you try them, so one tap loads a kit and plays it, and the next tap another.
- */
-let drawerOpen = false;
-let drawerScroll = 0;
-
-function drawerList(): string {
-  const makers = new Map<string, [KitId, string][]>([['Here', KIT_ORDER.map((id) => [id, KITS[id].name])]]);
-  for (const [bank, maker, model] of MACHINE_LIST) {
-    const id = machineId(bank);
-    if (!id.startsWith('m:')) continue;
-    if (!makers.has(maker)) makers.set(maker, []);
-    makers.get(maker)!.push([id, model]);
-  }
-  return [...makers]
-    .map(([maker, list]) => `<p><span class="mk">${maker}</span><span class="ms">${list.map(([id, model]) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${model}</button>`).join('')}</span></p>`)
-    .join('');
-}
-
-function setDrawer(open: boolean): void {
-  drawerOpen = open;
-  const d = document.getElementById('drawer');
-  if (!d) return;
-  d.hidden = !open;
-  document.getElementById('moremachines')?.setAttribute('aria-expanded', String(open));
-  if (open) {
-    d.classList.add('rise');
-    d.addEventListener('animationend', () => d.classList.remove('rise'), { once: true });
-    // Start on the kit that is sounding.
-    const here = d.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (here && !drawerScroll) d.scrollTop = Math.max(0, here.offsetTop - d.clientHeight / 2);
-  }
-}
-
-/** I and U: the next kit, or the one before, through every kit there is. */
-let kitSayTimer = 0;
-function stepKit(by: number): void {
-  const n = ALL_KITS.length;
-  let at = Math.max(0, ALL_KITS.indexOf(saved.kit));
-  let id = saved.kit;
-  // Offline, the drum machines can't be fetched: step past them, to the kits that ship with the app.
-  for (let i = 0; i < n; i++) {
-    at = (at + by + n) % n;
-    id = ALL_KITS[at];
-    if (!machinesDown || !kitDef(id)?.bank) break;
-  }
-  if (id === saved.kit) return;
-  void chooseKit(id, true).then(() => {
-    if (saved.kit !== id) return;
-    say(kitDef(id)?.name ?? '');
-    clearTimeout(kitSayTimer);
-    kitSayTimer = window.setTimeout(() => saved.kit === id && say(''), 1600);
-  });
-}
-
-// ── the kit's sound ──────────────────────────────────────────────────────────
-
-/** How many variants the current drum machine has of each sound. Empty for the kits that ship with the app. */
-let kitCounts: Record<string, number> = {};
-let machines: Promise<SampleMap> | null = null;
-/** The kit that last loaded: where a failed one falls back to. */
-let kitLive: KitId = 'wood';
-/** A drum machine could not be fetched (offline, most likely). Cleared the next time one can. */
-let machinesDown = false;
-
-/** Strudel's map of drum machine samples: fetched once, the first time a machine is picked. */
-function machineMap(): Promise<SampleMap> {
-  machines ??= fetch(MACHINES_URL)
-    .then((r) => (r.ok ? (r.json() as Promise<SampleMap>) : Promise.reject(new Error('no sample map'))))
-    .catch((e: unknown) => {
-      machines = null;
-      throw e;
-    });
-  return machines;
-}
-
-async function chooseKit(id: KitId, announce = true): Promise<void> {
-  const def = kitDef(id) ?? KITS.wood;
-  id = def.id;
-  saved.kit = id;
-  persist();
-  kitCounts = {};
-  renderKitOverlay();
-  try {
-    let bank: Bank;
-    if (def.bank) {
-      if (announce) say(`Fetching the ${def.name} – one moment…`);
-      const map = await machineMap();
-      if (saved.kit !== id) return;
-      kitCounts = variantCounts(map, def.bank);
-      bank = machineBank(map, def.bank, saved.variants[id]);
-      renderKitOverlay();
-    } else bank = localBank(id === 'classic' ? 'classic' : 'wood', document.baseURI);
-    await audio.useKit(def, bank);
-    if (saved.kit !== id) return;
-    kitLive = id;
-    if (def.bank) machinesDown = false;
-    if (!announce) return;
-    say('');
-    if (!transport.playing) audio.preview();
-  } catch {
-    if (saved.kit !== id) return;
-    say('');
-    toast(def.bank ? `Couldn’t fetch the ${def.name}. It needs the internet.` : `Couldn’t load ${def.name}.`);
-    if (def.bank) machinesDown = true;
-    // Back to what was playing; and if that was this one, to the kit that ships with the app.
-    if (id !== 'wood') void chooseKit(kitLive !== id ? kitLive : 'wood', false);
-  }
-}
-
-/** A drum machine has several of most sounds. Pick a fresh one of each. */
-function shuffleKit(): void {
-  const id = saved.kit;
-  // Nothing to choose between until the machine's samples are known.
-  if (!kitDef(id)?.bank || !Object.keys(kitCounts).length) return;
-  saved.variants[id] = shuffled(kitCounts, saved.variants[id]);
-  void chooseKit(id);
-}
-
 function renderLog(): void {
   $('log').innerHTML = logHtml(saved.log, saved.cleared);
 }
@@ -1271,7 +1130,7 @@ function bind(): void {
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     // A tap anywhere but the list, its button or the drums closes the list of kits.
-    if (drawerOpen && !t.closest('#drawer, #moremachines, #stage')) setDrawer(false);
+    if (kitbar.drawerOpen && !t.closest('#drawer, #moremachines, #stage')) kitbar.setDrawer(false);
     const go = t.closest<HTMLElement>('[data-go]');
     if (go) {
       show(go.dataset.go as View);
@@ -1356,7 +1215,7 @@ function bind(): void {
       return;
     }
     if (t.id === 'moremachines') {
-      setDrawer(!drawerOpen);
+      kitbar.setDrawer(!kitbar.drawerOpen);
       return;
     }
 
@@ -1368,7 +1227,7 @@ function bind(): void {
       saved.labels = !saved.labels;
       kit.labels = saved.labels;
       persist();
-      renderKitOverlay();
+      kitbar.render();
       return;
     }
     if (t.closest('#vizlook')) {
@@ -1386,11 +1245,11 @@ function bind(): void {
     }
     const pick = t.closest<HTMLElement>('[data-kit]');
     if (pick) {
-      void chooseKit(pick.dataset.kit as KitId);
+      void kitbar.choose(pick.dataset.kit ?? 'wood');
       return;
     }
     if (t.closest('#shuffle')) {
-      shuffleKit();
+      kitbar.shuffle();
       return;
     }
   });
@@ -1411,8 +1270,8 @@ function bind(): void {
     // Space, Enter and the arrows belong to a button, link or fold-out that has the focus.
     const own = e.target instanceof Element && !!e.target.closest('button, a[href], summary, input, select');
     if (own && (e.code === 'Space' || e.code === 'Enter' || e.code.startsWith('Arrow'))) return;
-    if (e.code === 'Escape' && drawerOpen) setDrawer(false);
-    else if ((e.code === 'KeyI' || e.code === 'KeyU') && !e.repeat) stepKit(e.code === 'KeyI' ? 1 : -1);
+    if (e.code === 'Escape' && kitbar.drawerOpen) kitbar.setDrawer(false);
+    else if ((e.code === 'KeyI' || e.code === 'KeyU') && !e.repeat) kitbar.step(e.code === 'KeyI' ? 1 : -1);
     else if (e.code === 'Escape' && clean) setClean(false);
     else if (e.code === 'Escape' && viz) setViz(false);
     else if (e.code === 'KeyC' && !e.repeat && (clean || kitInView())) setClean(!clean);
@@ -1497,7 +1356,7 @@ if (!kitDef(saved.kit)) saved.kit = 'wood';
 transport.setBpm(defaultBpm(ex));
 book.render();
 renderSheet();
-renderKitOverlay();
+kitbar.render();
 renderDots(tl.bars[0].len, -1);
 syncPlay();
 syncToggles();
@@ -1505,11 +1364,11 @@ wireAbout();
 watchFull();
 bind();
 show(view);
-void chooseKit(saved.kit, false);
+void kitbar.choose(saved.kit, false);
 requestAnimationFrame(frame);
 // Endless was last on the stand: put it back (its bars load on demand).
 if (saved.last === ENDLESS_ID) void selectEndless(null);
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, set frozen(on: boolean) { frozen = on; }, saved, onMic, chooseKit, setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts, run, shownPass }) } });
+  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, set frozen(on: boolean) { frozen = on; }, saved, onMic, chooseKit: (id: string, announce?: boolean) => kitbar.choose(id, announce), setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts: kitbar.counts, run, shownPass }) } });
 }
