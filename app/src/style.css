@@ -826,10 +826,31 @@ svg.music .ev.now {
   padding: calc(var(--sat) + 12px) calc(var(--sar) + 16px) 0 calc(var(--sal) + 16px);
 }
 
+/* The kit's bar: what's playing and the sounds on the left, the ways out on the right. On a phone the
+   sounds take a line of their own under it; on a desk they share the line, and the ways out wrap under
+   them only if the column is too narrow. */
 .kitbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+}
+
+.kitbar .acts {
   display: flex;
   align-items: center;
   gap: 18px;
+  margin-left: auto;
+}
+
+.kitbar .sounds {
+  order: 3;
+  flex-basis: 100%;
+}
+
+body.wide .kitbar .sounds {
+  order: 0;
+  flex-basis: auto;
 }
 
 .nowplaying {
@@ -854,7 +875,6 @@ svg.music .ev.now {
 
 .midi {
   flex: none;
-  margin-left: auto;
   height: 36px;
   font-size: 10px;
   font-weight: 800;
@@ -866,10 +886,6 @@ svg.music .ev.now {
 /* the way into the visualizer sits beside it */
 #viz {
   color: var(--dim);
-}
-
-#viz + .midi {
-  margin-left: 0;
 }
 
 .midi[data-state='live'] {

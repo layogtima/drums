@@ -935,14 +935,16 @@ function renderKitOverlay(): void {
   $('kit').innerHTML = `
     <div class="kitbar">
       <button class="nowplaying" data-go="sheet"><span class="id">${ex.id === 'M' ? '00' : ex.id}</span><span class="ttl">${ex.title}</span></button>
-      <button class="midi" id="viz">visualiser</button>
-      <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
-      <button class="midi hide" aria-pressed="${clean}">${clean ? 'show' : 'hide'}</button>
-      <button class="widen" id="widen" aria-pressed="false"></button>
-    </div>
-    <div class="sounds" id="kits" role="group" aria-label="Sound">
-      ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
-      ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
+      <div class="sounds" id="kits" role="group" aria-label="Sound">
+        ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
+        ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Shuffle the variants" title="Shuffle the variants">${ICON.shuffle}</button><span id="chosen">${chosen}</span>` : ''}
+      </div>
+      <span class="acts">
+        <button class="midi" id="viz">visualiser</button>
+        <button class="midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}">midi</button>
+        <button class="midi hide" aria-pressed="${clean}">${clean ? 'show' : 'hide'}</button>
+        <button class="widen" id="widen" aria-pressed="false"></button>
+      </span>
     </div>
     <p class="hint">${keys ? 'Play the letters you see on the drums. Hold Z to open the hi-hat.' : 'Tap any drum to play it. Hold the left pedal down to open the hi-hat.'}</p>`;
   renderWiden();
