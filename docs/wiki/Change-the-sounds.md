@@ -1,14 +1,15 @@
 # Change the sounds
 
-The kit's sound can be changed in the row of names under the kit: **Wood**, **909**, **808**, **Linn** and **Classic**. They're all listed in `app/src/kits.ts`, and adding your own is mostly a matter of adding a line there.
+The kit's sound can be changed in the row of names under the kit: **Wood**, **909**, **808**, **Linn** and **Classic**, and **More** opens every other drum machine in Strudel's library, sixty of them, by maker. They're all listed in `app/src/kits.ts`, and adding your own is mostly a matter of adding a line there.
 
 ## Add another drum machine
 The drum machines aren't stored in the app at all. They come from the large shared collection that the [Strudel](https://strudel.cc) project keeps on GitHub, and they're fetched the moment someone chooses one. Dozens of classic machines are in there. To add one:
 
 1. Open the [collection's list](https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json) and find the machine's bank name – names like `RolandTR707` or `AkaiLinn`. Each bank has sounds named `bd`, `sd`, `hh` and so on.
-2. In `app/src/kits.ts`, add its id to `KitId`, give it an entry in `KITS` (copy the `909` line and change the `name`, `blurb` and `bank`), and add the id to `KIT_ORDER` where you'd like it to appear.
+2. If it isn't under **More** already, add a line to `MACHINE_LIST` in `app/src/kits.ts`: the bank name, the maker and the model.
+3. To give it a place in the row itself, add it to `KITS` (copy the `909` line and change the `name`, `blurb` and `bank`) and its id to `KIT_ORDER`.
 
-That's all; the app works out how many versions of each sound the machine has, and **shuffle** picks among them. If the machine has no ride or no tom, look at how the `808` borrows its cowbell for the ride.
+That's all; the app works out how many versions of each sound the machine has, and **shuffle** picks among them. If the machine has no ride, no toms or no crash, the nearest sound it has stands in, so you don't need to do anything about it.
 
 ## Add your own recorded kit
 Sounds that come with the app live in `app/public/sounds/`. The **Wood** kit there shows the whole idea: several recordings of each drum at different loudnesses, so a harder stroke is a different recording, not just a louder one.

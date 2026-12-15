@@ -32,7 +32,8 @@ export interface Saved {
   micLatency: number | null;
   part: string;
   /** Which kit is sounding. */
-  kit: 'wood' | '909' | '808' | 'linn' | 'classic';
+  /** A kit id: see kitDef() in kits.ts. */
+  kit: string;
   /** For the drum machines: which variant of each sound, per kit. */
   variants: Record<string, Record<string, number>>;
   /** The visualizer's colours: the neon it was modelled on, or the booklet's four. */

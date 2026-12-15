@@ -986,7 +986,8 @@ svg.music .ev.now {
   gap: 0 4px;
 }
 
-.sounds [data-kit] {
+.sounds [data-kit],
+.sounds .more {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1002,7 +1003,8 @@ svg.music .ev.now {
 }
 
 
-.sounds [data-kit]:hover {
+.sounds [data-kit]:hover,
+.sounds .more:hover {
   color: var(--dim);
 }
 
@@ -1835,7 +1837,7 @@ body.wide #toast {
   text-underline-offset: 3px;
 }
 
-#aboutbox {
+:is(#aboutbox, #machinebox) {
   width: min(100vw, 600px);
   max-width: 100vw;
   height: 100dvh;
@@ -1850,25 +1852,25 @@ body.wide #toast {
   overflow-y: auto;
 }
 
-#aboutbox::backdrop {
+:is(#aboutbox, #machinebox)::backdrop {
   background: rgba(9, 3, 11, 0.8);
 }
 
 /* Opening: the sheet rises a little and fades in over a dimming room. Closing runs it backwards
    (main.ts adds .closing, waits for the animation, then closes the dialog). */
-#aboutbox[open] {
+:is(#aboutbox, #machinebox)[open] {
   animation: sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#aboutbox[open]::backdrop {
+:is(#aboutbox, #machinebox)[open]::backdrop {
   animation: veil-in 0.32s ease-out;
 }
 
-#aboutbox.closing {
+:is(#aboutbox, #machinebox).closing {
   animation: sheet-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-#aboutbox.closing::backdrop {
+:is(#aboutbox, #machinebox).closing::backdrop {
   animation: veil-out 0.22s ease-in forwards;
 }
 
@@ -1889,10 +1891,10 @@ body.wide #toast {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #aboutbox[open],
-  #aboutbox[open]::backdrop,
-  #aboutbox.closing,
-  #aboutbox.closing::backdrop {
+  :is(#aboutbox, #machinebox)[open],
+  :is(#aboutbox, #machinebox)[open]::backdrop,
+  :is(#aboutbox, #machinebox).closing,
+  :is(#aboutbox, #machinebox).closing::backdrop {
     animation-duration: 0.01s;
   }
   @keyframes sheet-in {
@@ -1900,7 +1902,7 @@ body.wide #toast {
   }
 }
 
-#aboutbox .close {
+:is(#aboutbox, #machinebox) .close {
   position: sticky;
   top: 0;
   float: right;
@@ -1912,7 +1914,7 @@ body.wide #toast {
   color: var(--dim);
 }
 
-#aboutbox .tag {
+:is(#aboutbox, #machinebox) .tag {
   margin: 6px 0 4px;
   font-size: 10px;
   font-weight: 800;
@@ -1929,7 +1931,7 @@ body.wide #toast {
   color: var(--coral);
 }
 
-#aboutbox h4 {
+:is(#aboutbox, #machinebox) h4 {
   margin: 28px 0 6px;
   font-size: 10px;
   font-weight: 800;
@@ -1938,19 +1940,19 @@ body.wide #toast {
   color: var(--coral);
 }
 
-#aboutbox p {
+:is(#aboutbox, #machinebox) p {
   margin: 0 0 10px;
   color: var(--dim);
 }
 
-#aboutbox .loud {
+:is(#aboutbox, #machinebox) .loud {
   font-size: 18px;
   font-weight: 800;
   line-height: 1.25;
   color: var(--ink);
 }
 
-#aboutbox a {
+:is(#aboutbox, #machinebox) a {
   color: var(--ink);
   text-decoration-color: var(--coral);
   text-underline-offset: 3px;
@@ -2069,3 +2071,50 @@ body.clean.peek #unclean {
 #vizhint {
   margin: 0 12px;
 }
+
+/* The drum machines: every one, by maker. The one playing is underlined like the tempo. */
+#machinebox h2 {
+  margin: 44px 0 10px;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+#machinebox .machines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 0 -9px;
+}
+
+#machinebox .machines [data-kit] {
+  position: relative;
+  height: 36px;
+  padding: 0 9px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dim);
+  transition: color 0.15s;
+}
+
+#machinebox .machines [data-kit]:hover {
+  color: var(--ink);
+}
+
+#machinebox .machines [data-kit][aria-pressed='true'] {
+  color: var(--ink);
+}
+
+#machinebox .machines [data-kit][aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 5px;
+  height: 3px;
+  background: var(--coral);
+  -webkit-mask: var(--brush) center / 100% 100% no-repeat;
+  mask: var(--brush) center / 100% 100% no-repeat;
+}
+
+

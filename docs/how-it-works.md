@@ -69,8 +69,9 @@ Every kit is named in a row under the top of the kit; the one playing is underli
 | Kit | What it is |
 |---|---|
 | **Wood** | The default: an acoustic kit. Every drum has three to five loudness layers and two takes of each, so a harder hit is a different recording, not the same one turned up, and no take plays twice running. A short room reverb sits around it. |
-| **909**, **808**, **Linn** | Drum machines. Each has several variants of most sounds; the shuffle icon beside the names picks a new one of each and shows the choice the way Strudel writes it (`bd:3 sd:11 hh:2`). The 808 has no ride, so its cowbell stands in. |
+| **909**, **808**, **Linn** | Drum machines. Each has several variants of most sounds; the shuffle icon beside the names picks a new one of each. The 808 has no ride, so its cowbell stands in. |
 | **Classic** | The nine samples the drum set page came with. |
+| **More** | Every other machine in Strudel's library that has at least a kick, a snare and a hi-hat: 60 of them, listed by maker in `MACHINE_LIST` in `kits.ts`. One picked from the sheet joins the row (as `m:` and its bank name, e.g. `m:RolandTR707`). Where a machine lacks a tom or a cymbal, the nearest sound it has stands in, pitched to fit, so every drum on the kit always plays. |
 
 Sound names and banks follow [Strudel](https://strudel.cc): `bd sd hh oh cr rd ht mt lt rim`, a bank per machine, a number per variant.
 

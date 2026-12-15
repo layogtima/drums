@@ -308,6 +308,17 @@ try {
     const after = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
     check('shuffling picks new variants, without showing any codes', before !== after && !/bd:\d/.test(await page.locator('#kit').textContent()), after);
     await shot('12-kit-909');
+    // Every other machine sits behind More, by maker; one picked from there joins the row.
+    await page.locator('#moremachines').tap();
+    await settle(400);
+    check('More lists every drum machine, by maker', (await page.locator('#machinelist [data-kit]').count()) >= 60 && (await page.locator('#machinelist h4').count()) > 15 && (await page.locator('#machinelist [data-kit="909"]').getAttribute('aria-pressed')) === 'true');
+    await shot('12b-machines');
+    await page.locator('#machinelist [data-kit="m:RolandTR707"]').tap();
+    for (let i = 0; i < 40 && machine !== 'm:RolandTR707'; i++) {
+      machine = await hit(() => window.__hit.audio.kit.id);
+      if (machine !== 'm:RolandTR707') await page.waitForTimeout(250);
+    }
+    check('picking one closes the sheet, loads it, and puts it in the row', machine === 'm:RolandTR707' && !(await hit(() => document.getElementById('machinebox').open)) && (await page.locator('#kits [data-kit="m:RolandTR707"]').getAttribute('aria-pressed')) === 'true', machine);
   } else console.log('  note  no route to the drum machine samples: that check was skipped');
   check('the sound is chosen under the painting', await hit(() => {
     const foot = document.getElementById('kitfoot').getBoundingClientRect();

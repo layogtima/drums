@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITS, KIT_ORDER, filesOf, layerFor, localBank, machineBank, shuffled, spell, variantCounts, type SampleMap, type Voice } from '../src/kits';
+import { KITS, KIT_ORDER, MACHINE_LIST, filesOf, kitDef, machineId, layerFor, localBank, machineBank, shuffled, spell, variantCounts, type SampleMap, type Voice } from '../src/kits';
 
 const VOICES: Voice[] = ['kick', 'snare', 'rim', 'hatC', 'hatO', 'hatPedal', 'crashL', 'crashR', 'ride', 'rideBell', 'tom1', 'tom2', 'floor'];
 const BASE = 'http://localhost/';
@@ -61,6 +61,22 @@ describe('the kits', () => {
     }
     // No ride on this one: the cowbell stands in.
     expect(KITS['808'].parts.ride.find((p) => bank[p.s])?.s).toBe('cb');
+  });
+
+  it('knows every other machine by id, and the row’s three by their own', () => {
+    expect(machineId('RolandTR909')).toBe('909');
+    expect(machineId('LinnDrum')).toBe('linn');
+    expect(kitDef('m:RolandTR707')?.bank).toBe('RolandTR707');
+    expect(kitDef('m:RolandTR707')?.name).toBe('Roland TR-707');
+    expect(kitDef('m:Nonsense')).toBeUndefined();
+    expect(new Set(MACHINE_LIST.map(([b]) => b)).size).toBe(MACHINE_LIST.length);
+  });
+
+  it('plays every drum, even on a machine with only a kick, a snare and an open hi-hat', () => {
+    const tiny: SampleMap = { _base: 'https://x/', Tiny_bd: ['bd.wav'], Tiny_sd: ['sd.wav'], Tiny_oh: ['oh.wav'] };
+    const bank = machineBank(tiny, 'Tiny');
+    const def = kitDef('m:CasioVL1')!;
+    for (const v of VOICES) expect(def.parts[v].some((p) => bank[p.s]), v).toBe(true);
   });
 
   it('shuffling changes every sound that can change, and spells it the Strudel way', () => {

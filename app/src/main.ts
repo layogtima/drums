@@ -9,7 +9,7 @@ import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
 import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { Kit, voiceColor } from './kit';
-import { KITS, KIT_ORDER, MACHINES_URL, localBank, machineBank, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
 import { band, type Onset } from './onset';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
@@ -830,10 +830,10 @@ function isFull(): boolean {
   return !!(document.fullscreenElement ?? (document as unknown as Webkit).webkitFullscreenElement);
 }
 
-// The About sheet closes the way it opened: it plays its exit, then the dialog shuts.
+// A sheet (About, the drum machines) closes the way it opened: it plays its exit, then the dialog shuts.
 // Esc and a tap on the dimmed room outside the sheet close it the same way.
-function closeAbout(): void {
-  const d = $('aboutbox') as HTMLDialogElement;
+function closeSheet(id: string): void {
+  const d = $(id) as HTMLDialogElement;
   if (!d.open || d.classList.contains('closing')) return;
   d.classList.add('closing');
   const done = () => {
@@ -844,16 +844,16 @@ function closeAbout(): void {
   setTimeout(() => d.open && d.classList.contains('closing') && done(), 400);
 }
 
-{
-  const d = $('aboutbox') as HTMLDialogElement;
+for (const id of ['aboutbox', 'machinebox']) {
+  const d = $(id) as HTMLDialogElement;
   d.addEventListener('cancel', (e) => {
     e.preventDefault();
-    closeAbout();
+    closeSheet(id);
   });
   d.addEventListener('click', (e) => {
     if (e.target !== d) return;
     const r = d.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeAbout();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet(id);
   });
 }
 
@@ -1222,7 +1222,8 @@ function drawStrip(): void {
 }
 
 function renderKitOverlay(): void {
-  const def = KITS[saved.kit];
+  const def = kitDef(saved.kit)!;
+  const row = KIT_ORDER.includes(saved.kit) ? KIT_ORDER : [...KIT_ORDER, saved.kit];
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('kit').innerHTML = `
     <div class="kitbar">
@@ -1237,7 +1238,8 @@ function renderKitOverlay(): void {
     </div>
     <div class="kitfoot" id="kitfoot">
       <div class="sounds" id="kits" role="group" aria-label="Sound">
-        ${KIT_ORDER.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${KITS[id].blurb}">${KITS[id].name}</button>`).join('')}
+        ${row.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${kitDef(id)!.blurb}">${kitDef(id)!.short ?? kitDef(id)!.name}</button>`).join('')}
+        <button class="more" id="moremachines" title="Every drum machine in Strudel’s library">More</button>
         ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
       </div>
       <p class="hint">${keys ? 'Play the letters on the drums. Hold Z to open the hi-hat.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
@@ -1264,7 +1266,8 @@ function machineMap(): Promise<SampleMap> {
 }
 
 async function chooseKit(id: KitId, announce = true): Promise<void> {
-  const def = KITS[id];
+  const def = kitDef(id) ?? kitDef('wood')!;
+  id = def.id;
   saved.kit = id;
   persist();
   kitCounts = {};
@@ -1291,10 +1294,25 @@ async function chooseKit(id: KitId, announce = true): Promise<void> {
   }
 }
 
+/** The drum machine sheet: every machine, under its maker. */
+function renderMachines(): void {
+  const makers = new Map<string, [string, string][]>();
+  for (const [bank, maker, model] of MACHINE_LIST) {
+    if (!makers.has(maker)) makers.set(maker, []);
+    makers.get(maker)!.push([machineId(bank), model]);
+  }
+  $('machinelist').innerHTML = [...makers]
+    .map(
+      ([maker, list]) =>
+        `<h4>${maker}</h4><div class="machines">${list.map(([id, model]) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${model}</button>`).join('')}</div>`,
+    )
+    .join('');
+}
+
 /** A drum machine has several of most sounds. Pick a fresh one of each. */
 function shuffleKit(): void {
   const id = saved.kit;
-  if (!KITS[id].bank) return;
+  if (!kitDef(id)?.bank) return;
   saved.variants[id] = shuffled(kitCounts, saved.variants[id]);
   void chooseKit(id);
 }
@@ -1557,8 +1575,13 @@ function bind(): void {
       ($('aboutbox') as HTMLDialogElement).showModal();
       return;
     }
-    if (t.id === 'aboutclose') {
-      closeAbout();
+    if (t.id === 'aboutclose' || t.id === 'machineclose') {
+      closeSheet(t.id === 'aboutclose' ? 'aboutbox' : 'machinebox');
+      return;
+    }
+    if (t.id === 'moremachines') {
+      renderMachines();
+      ($('machinebox') as HTMLDialogElement).showModal();
       return;
     }
     if (t.closest('.full')) {
@@ -1587,6 +1610,7 @@ function bind(): void {
     }
     const pick = t.closest<HTMLElement>('[data-kit]');
     if (pick) {
+      if (pick.closest('#machinebox')) closeSheet('machinebox');
       void chooseKit(pick.dataset.kit as KitId);
       return;
     }
@@ -1678,7 +1702,7 @@ function bind(): void {
 
 // ── go ───────────────────────────────────────────────────────────────────────
 
-if (!KITS[saved.kit]) saved.kit = 'wood';
+if (!kitDef(saved.kit)) saved.kit = 'wood';
 transport.setBpm(defaultBpm(ex));
 renderBook();
 renderSheet();
