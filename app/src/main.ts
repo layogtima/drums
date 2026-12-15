@@ -987,6 +987,7 @@ function renderBook(): void {
         .flat()
         .map((c) => `<i style="--c:${c}"></i>`)
         .join('')}</div>
+      <p class="kicker">A drum kit practice room</p>
       <h1>Hit things.<br>On time.</h1>
     </header>
     <div class="chips" id="parts">${parts
