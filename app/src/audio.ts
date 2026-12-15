@@ -128,7 +128,8 @@ export class Audio {
     this.room = ctx.createGain();
     this.room.gain.value = 1;
     this.room.connect(verb).connect(this.kitBus);
-    void this.decodeAll(filesOf(this.spare.def, this.spare.bank));
+    // A sample that fails to load is not fatal here: useKit() reports it when the kit is chosen.
+    this.decodeAll(filesOf(this.spare.def, this.spare.bank)).catch(() => {});
     this.awake();
   }
 
@@ -155,7 +156,7 @@ export class Audio {
     this.init();
     const ctx = this.ctx;
     if (!ctx) return;
-    if (ctx.state !== 'running') void ctx.resume();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     if (this.unlocked) return;
     this.unlocked = true;
     // iOS wants a sound started inside the gesture.

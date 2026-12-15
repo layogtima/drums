@@ -922,6 +922,10 @@ export class Deep implements Lights {
   private box = { x0: 0, y0: 0, x1: 100, y1: 100 };
 
   /** The deep visualizer, or null where there is no WebGL 2 to draw it with. */
+  /** Called if the browser takes the graphics context away: nothing more can be drawn here. */
+  onLost: (() => void) | null = null;
+  private lost = false;
+
   static make(canvas: HTMLCanvasElement): Deep | null {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) return null;
@@ -938,6 +942,11 @@ export class Deep implements Lights {
     gl: WebGL2RenderingContext,
   ) {
     this.gl = gl;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.lost = true;
+      this.onLost?.();
+    });
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     this.prog.sky = this.program(SCREEN_VS, SKY_FS);
     this.prog.body = this.program(MESH_VS, BODY_FS);
@@ -1227,6 +1236,7 @@ export class Deep implements Lights {
   // ── drawing ───────────────────────────────────────────────────────────────
 
   draw(_ctx: CanvasRenderingContext2D, w: number, h: number, dpr = 1): void {
+    if (this.lost) return;
     const gl = this.gl;
     if (gl.isContextLost()) return;
     // The picture is soft by nature, so it does not need every pixel of a sharp screen.

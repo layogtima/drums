@@ -72,14 +72,73 @@ const DEFAULTS: Saved = {
   kitOpen: true,
 };
 
+const VIEWS: readonly string[] = ['book', 'sheet', 'kit', 'log'];
+
+/** A plain object: `{}`, but not null and not a list. */
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** The entries of a record that pass a test; anything else in it is dropped. */
+function keep<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
+  const out: Record<string, T> = {};
+  if (isRecord(v)) for (const [k, x] of Object.entries(v)) if (ok(x)) out[k] = x;
+  return out;
+}
+
+function logEntry(v: unknown): LogEntry | null {
+  if (!isRecord(v) || !isNumber(v.at) || typeof v.id !== 'string' || typeof v.title !== 'string' || !isNumber(v.bpm) || !isNumber(v.seconds)) return null;
+  return {
+    at: v.at,
+    id: v.id,
+    title: v.title,
+    bpm: v.bpm,
+    seconds: v.seconds,
+    passes: isNumber(v.passes) ? v.passes : 0,
+    clean: isNumber(v.clean) ? v.clean : 0,
+    mean: isNumber(v.mean) ? v.mean : null,
+    spread: isNumber(v.spread) ? v.spread : null,
+  };
+}
+
+/**
+ * What was saved, read back with suspicion: storage can hold an older shape, half a write, or anything
+ * a person typed into the developer tools. Each field is taken only if it is the kind of thing it should
+ * be; anything else falls back to its default. What comes out is always a fresh, complete `Saved`.
+ */
 export function load(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Saved {
+  const out = structuredClone(DEFAULTS);
+  let got: unknown = null;
   try {
     const raw = storage?.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Saved>) };
+    if (raw) got = JSON.parse(raw);
   } catch {
     /* unreadable: start fresh */
   }
-  return structuredClone(DEFAULTS);
+  if (!isRecord(got)) return out;
+
+  const text = (k: 'last' | 'part' | 'kit'): void => {
+    const v = got[k];
+    if (typeof v === 'string' && v) out[k] = v;
+  };
+  const flag = (k: 'click' | 'sub' | 'demo' | 'countIn' | 'neon' | 'labels' | 'bookOpen' | 'pageOpen' | 'kitOpen'): void => {
+    const v = got[k];
+    if (typeof v === 'boolean') out[k] = v;
+  };
+  text('last');
+  text('part');
+  text('kit');
+  for (const k of ['click', 'sub', 'demo', 'countIn', 'neon', 'labels', 'bookOpen', 'pageOpen', 'kitOpen'] as const) flag(k);
+  if (typeof got.view === 'string' && VIEWS.includes(got.view)) out.view = got.view as Saved['view'];
+  if (isNumber(got.micLatency)) out.micLatency = got.micLatency;
+  out.bpm = keep(got.bpm, isNumber);
+  out.notes = keep(got.notes, (x): x is string => typeof x === 'string');
+  out.kitUse = keep(got.kitUse, isNumber);
+  out.cleared = keep(got.cleared, (x): x is number[] => Array.isArray(x) && x.every(isNumber));
+  out.variants = Object.fromEntries(Object.entries(keep(got.variants, isRecord)).map(([k, v]) => [k, keep(v, isNumber)]));
+  if (Array.isArray(got.log)) out.log = got.log.map(logEntry).filter((e): e is LogEntry => e !== null);
+  // The page and the kit are never both folded away.
+  if (!out.pageOpen && !out.kitOpen) out.pageOpen = true;
+  return out;
 }
 
 export function save(state: Saved, storage: Pick<Storage, 'setItem'> | null = safeStorage()): void {

@@ -9,7 +9,7 @@ import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
 import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { Kit, voiceColor } from './kit';
-import { ALL_KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { ALL_KITS, KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
 import { band, type Onset } from './onset';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
@@ -23,7 +23,12 @@ import { Deep } from './viz3d';
 
 type View = Saved['view'];
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+/** An element that is always on the page. One that is missing is a mistake in the markup, and says which. */
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`No element with the id "${id}"`);
+  return el as T;
+};
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const saved = load();
@@ -924,7 +929,19 @@ function setViz(on: boolean): void {
   if (on && deep === null) {
     const made = Deep.make($<HTMLCanvasElement>('deep'));
     deep = !!made;
-    if (made) lights = made;
+    if (made) {
+      lights = made;
+      // The graphics card can take its picture back at any time (a sleeping laptop, a busy phone):
+      // the flat visualiser carries on from there.
+      made.onLost = () => {
+        deep = false;
+        lights = new Viz();
+        lights.neon = saved.neon;
+        document.body.classList.remove('deep');
+        $('vizlook').hidden = true;
+        dirty = true;
+      };
+    }
     document.body.classList.toggle('deep', deep);
   }
   lights.neon = saved.neon;
@@ -1253,7 +1270,7 @@ function drawStrip(): void {
 }
 
 function renderKitOverlay(): void {
-  const def = kitDef(saved.kit)!;
+  const def = kitDef(saved.kit) ?? KITS.wood;
   const row = kitRow(saved.kitUse, saved.kit);
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('kit').innerHTML = `
@@ -1269,7 +1286,12 @@ function renderKitOverlay(): void {
     </div>
     <div class="kitfoot" id="kitfoot">
       <div class="sounds" id="kits" role="group" aria-label="Sound">
-        ${row.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${kitDef(id)!.blurb}">${kitDef(id)!.short ?? kitDef(id)!.name}</button>`).join('')}
+        ${row
+          .map((id) => {
+            const d = kitDef(id);
+            return d ? `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${d.blurb}">${d.short ?? d.name}</button>` : '';
+          })
+          .join('')}
         <button class="more" id="moremachines" aria-expanded="${drawerOpen}" aria-controls="drawer" title="Every kit and drum machine (I next, U back)">More</button>
         ${def.bank && Object.values(kitCounts).some((n) => n > 1) ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
       </div>
@@ -1293,7 +1315,7 @@ let drawerOpen = false;
 let drawerScroll = 0;
 
 function drawerList(): string {
-  const makers = new Map<string, [KitId, string][]>([['Here', ALL_KITS.slice(0, KIT_ORDER.length).map((id) => [id, kitDef(id)!.name])]]);
+  const makers = new Map<string, [KitId, string][]>([['Here', KIT_ORDER.map((id) => [id, KITS[id].name])]]);
   for (const [bank, maker, model] of MACHINE_LIST) {
     const id = machineId(bank);
     if (!id.startsWith('m:')) continue;
@@ -1335,7 +1357,7 @@ function stepKit(by: number): void {
   if (id === saved.kit) return;
   void chooseKit(id, true).then(() => {
     if (saved.kit !== id) return;
-    say(kitDef(id)!.name);
+    say(kitDef(id)?.name ?? '');
     clearTimeout(kitSayTimer);
     kitSayTimer = window.setTimeout(() => saved.kit === id && say(''), 1600);
   });
@@ -1363,7 +1385,7 @@ function machineMap(): Promise<SampleMap> {
 }
 
 async function chooseKit(id: KitId, announce = true): Promise<void> {
-  const def = kitDef(id) ?? kitDef('wood')!;
+  const def = kitDef(id) ?? KITS.wood;
   id = def.id;
   saved.kit = id;
   persist();
@@ -1435,7 +1457,7 @@ function renderLog(): void {
               (d) => `<section class="day"><p class="tag">${fmtDay.format(d.at)}</p>${d.entries
                 .map(
                   (e) => `<button class="row" data-id="${e.id}">
-                    <span class="id">${e.id === 'M' ? '00' : e.id === ENDLESS_ID ? '∞' : e.id}</span><span class="ttl">${e.title}</span>
+                    <span class="id">${e.id === 'M' ? '00' : e.id === ENDLESS_ID ? '∞' : e.id}</span><span class="ttl">${esc(e.title)}</span>
                     <span class="when">${e.bpm} bpm · ${dur(e.seconds)}${e.passes ? ` · ${e.clean}/${e.passes} clean` : ''}${e.mean !== null ? ` · ${sayLean(e.mean)}` : ''}</span>
                   </button>`,
                 )
@@ -1786,9 +1808,13 @@ function bind(): void {
       return;
     }
   });
+  // Leaving the tab, or the app: the music stops, and anything waiting to be saved is saved now.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stop();
+    if (!document.hidden) return;
+    stop();
+    persist();
   });
+  window.addEventListener('pagehide', persist);
 
   kit.attach(canvas);
   let useTimer = 0;
