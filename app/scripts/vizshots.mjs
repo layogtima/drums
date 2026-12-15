@@ -51,7 +51,7 @@ try {
       await hit('kick'); await hit('snare'); await hit('tom1'); await hit('hatO'); await wait(80);
       await shot('8-ours');
       // how fast it draws
-      console.log('desk fps', await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 2000 ? requestAnimationFrame(f) : res(Math.round(n / 2)); }; requestAnimationFrame(f); })));
+      console.log('desk fps', await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(Math.round(n / 2)); }; requestAnimationFrame(f); })));
     }
     await page.close();
   }

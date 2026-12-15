@@ -34,7 +34,7 @@ async function measure(label, viewport, scale, phone, setup) {
   await wait(3000);
   const rest = await page.evaluate(() => { const t = window.__t; const r = { room: t.room.splice(0), kit: t.kit.splice(0), viz: t.viz.splice(0), frames: t.frames.splice(0) }; return r; });
   const hits = ['kick', 'hatC', 'snare', 'hatC', 'kick', 'tom1', 'snare', 'crashL'];
-  for (let i = 0; i < 24; i++) { await page.evaluate((v) => { const h = window.__hit; h.state().viz ? h.lights.hit(v, 0.9) : h.kit.show(v, 0.9); }, hits[i % 8]); await wait(125); }
+  for (let i = 0; i < 24; i++) { await page.evaluate((v) => { const h = window.__hit; if (h.state().viz) h.lights.hit(v, 0.9); else h.kit.show(v, 0.9); }, hits[i % 8]); await wait(125); }
   const busy = await page.evaluate(() => { const t = window.__t; window.__stop = true; return { room: t.room, kit: t.kit, viz: t.viz, frames: t.frames }; });
   const sharpness = await page.evaluate(() => (document.getElementById('stage').width / innerWidth / Math.min(devicePixelRatio, 2)).toFixed(2));
   const m1 = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));

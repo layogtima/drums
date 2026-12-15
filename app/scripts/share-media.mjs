@@ -3,8 +3,7 @@
 //   apple-touch-icon.png  180×180, for an iPhone's Home Screen (it ignores SVG icons)
 //   icon-192.png, icon-512.png   for the web app manifest (both safe to mask)
 //   favicon.ico           32×32, for browsers that do not take the SVG favicon
-// Uses the A4 PDF in ../out/ for the book's cover, so build the booklet first if it has changed.
-// Needs Google Chrome, poppler (pdftoppm) and ffmpeg. Usage: node scripts/share-media.mjs
+// Needs Google Chrome and ffmpeg. Usage: pnpm share-media
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,12 +12,7 @@ import { chromium } from 'playwright-core';
 
 const PUB = new URL('../public/', import.meta.url).pathname;
 const TMP = mkdtempSync(join(tmpdir(), 'share-media-'));
-const pdf = new URL('../../out/hit-things-on-time-A4.pdf', import.meta.url).pathname;
 const data = (file, type) => `data:${type};base64,${readFileSync(file).toString('base64')}`;
-const page = (n) => {
-  execFileSync('pdftoppm', ['-r', '110', '-jpeg', '-jpegopt', 'quality=92', '-f', String(n), '-l', String(n), '-singlefile', pdf, join(TMP, `p${n}`)]);
-  return data(join(TMP, `p${n}.jpg`), 'image/jpeg');
-};
 const kit = data(new URL('../src/assets/kit-painted.webp', import.meta.url).pathname, 'image/webp');
 
 // Everything written on the card is repeated in og:image:alt in index.html: change both together.

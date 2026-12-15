@@ -1284,7 +1284,10 @@ function bind(): void {
     }
     else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
-      if (!e.repeat) transport.playing ? stop() : play();
+      if (!e.repeat) {
+        if (transport.playing) stop();
+        else play();
+      }
     } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
       e.preventDefault();
       setBpm(transport.bpm + (e.code === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1));

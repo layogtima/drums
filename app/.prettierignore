@@ -1,0 +1,12 @@
+dist
+.cloudflare
+.cache
+.cert
+smoke-shots
+public
+pnpm-lock.yaml
+# Generated from the book by `pnpm book`, and by scripts/wood-kit.py
+src/book.json
+src/endless.json
+src/wood.json
+index.html
