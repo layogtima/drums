@@ -725,6 +725,33 @@ function isFull(): boolean {
   return !!(document.fullscreenElement ?? (document as unknown as Webkit).webkitFullscreenElement);
 }
 
+// The About sheet closes the way it opened: it plays its exit, then the dialog shuts.
+// Esc and a tap on the dimmed room outside the sheet close it the same way.
+function closeAbout(): void {
+  const d = $('aboutbox') as HTMLDialogElement;
+  if (!d.open || d.classList.contains('closing')) return;
+  d.classList.add('closing');
+  const done = () => {
+    d.classList.remove('closing');
+    d.close();
+  };
+  d.addEventListener('animationend', done, { once: true });
+  setTimeout(() => d.open && d.classList.contains('closing') && done(), 400);
+}
+
+{
+  const d = $('aboutbox') as HTMLDialogElement;
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeAbout();
+  });
+  d.addEventListener('click', (e) => {
+    if (e.target !== d) return;
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeAbout();
+  });
+}
+
 function toggleFull(): void {
   const d = document as unknown as Webkit;
   const el = document.documentElement;
@@ -1426,7 +1453,7 @@ function bind(): void {
       return;
     }
     if (t.id === 'aboutclose') {
-      ($('aboutbox') as HTMLDialogElement).close();
+      closeAbout();
       return;
     }
     if (t.closest('.full')) {

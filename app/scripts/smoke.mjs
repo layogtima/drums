@@ -103,7 +103,10 @@ try {
     return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /checked by a human/i.test(d.textContent) && !/Claude|Anthropic/.test(d.textContent);
   }));
   await shot('01a-about');
+  check('it opens on the dedication', await page.evaluate(() => document.querySelector('#aboutbox h2')?.textContent === 'Dedicated to Rahul.'));
   await page.locator('#aboutclose').tap();
+  check('it fades out before it shuts', await page.evaluate(() => document.getElementById('aboutbox').classList.contains('closing') && document.getElementById('aboutbox').open));
+  await page.waitForFunction(() => !document.getElementById('aboutbox').open, null, { timeout: 2000 }).catch(() => {});
   check('and closes', !(await page.evaluate(() => document.getElementById('aboutbox').open)));
   await page.evaluate(() => scrollTo(0, 0));
 

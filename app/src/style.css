@@ -1867,6 +1867,52 @@ body.wide #toast {
   background: rgba(9, 3, 11, 0.8);
 }
 
+/* Opening: the sheet rises a little and fades in over a dimming room. Closing runs it backwards
+   (main.ts adds .closing, waits for the animation, then closes the dialog). */
+#aboutbox[open] {
+  animation: sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#aboutbox[open]::backdrop {
+  animation: veil-in 0.32s ease-out;
+}
+
+#aboutbox.closing {
+  animation: sheet-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+#aboutbox.closing::backdrop {
+  animation: veil-out 0.22s ease-in forwards;
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+@keyframes sheet-out {
+  to { opacity: 0; transform: translateY(16px); }
+}
+
+@keyframes veil-in {
+  from { opacity: 0; }
+}
+
+@keyframes veil-out {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #aboutbox[open],
+  #aboutbox[open]::backdrop,
+  #aboutbox.closing,
+  #aboutbox.closing::backdrop {
+    animation-duration: 0.01s;
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; }
+  }
+}
+
 #aboutbox .close {
   position: sticky;
   top: 0;
@@ -1888,15 +1934,8 @@ body.wide #toast {
   color: var(--coral);
 }
 
-#aboutbox h2 {
-  margin: 0 0 22px;
-  font-size: 30px;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
 #aboutbox .rahul {
-  margin: 0 0 6px;
+  margin: 44px 0 10px;
   font-size: 40px;
   line-height: 1;
   letter-spacing: -0.03em;
