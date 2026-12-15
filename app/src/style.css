@@ -308,7 +308,7 @@ h2 {
   grid-template-columns: repeat(4, 1fr);
   gap: 5%;
   max-width: 200px;
-  margin: 0 0 24px;
+  margin: 0 0 44px;
 }
 
 /* Each dot is a drop of watercolour: pigment pooled at the rim, paler where it thinned, a brush's uneven edge. */
@@ -1475,7 +1475,7 @@ body.wide .hero {
 
 body.wide .cover {
   max-width: 76px;
-  margin: 0 0 16px;
+  margin: 0 0 30px;
 }
 
 body.wide .hero h1 {
