@@ -54,7 +54,7 @@ const setOpt = (page, opt, on) => page.evaluate(([opt, on]) => {
   if (b && (b.getAttribute('aria-pressed') === 'true') !== on) b.click();
 }, [opt, on]);
 
-// The banner: the book's own pages fanned out beside the painted kit, on the cover's purple.
+// The banner: the painted kit, big, with the book's cover behind it; the title and the address, and nothing else.
 // Uses the A4 PDF in ../out/, so build the booklet first if it has changed.
 async function banner() {
   const pdf = new URL('../../out/hit-things-on-time-A4.pdf', import.meta.url).pathname;
@@ -73,26 +73,19 @@ async function banner() {
   .w2 { width: 520px; height: 460px; left: -160px; top: 470px; background: radial-gradient(#802C62, transparent 70%); }
   .w3 { width: 380px; height: 300px; left: 1240px; top: 520px; background: radial-gradient(#FF5B4255, transparent 70%); }
   .grain { position: absolute; inset: 0; filter: url(#paper); opacity: .14; mix-blend-mode: soft-light; }
-  .copy { position: absolute; left: 96px; top: 170px; width: 760px; }
-  .kicker { font-size: 15px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: #FFD749; }
-  h1 { font-size: 112px; font-weight: 800; line-height: .88; letter-spacing: -.045em; margin: 26px 0 30px -4px; }
-  .line { font-size: 26px; font-weight: 600; line-height: 1.3; color: #FF5B42; max-width: 520px; }
-  .foot { position: absolute; left: 96px; bottom: 72px; font-size: 16px; font-weight: 600; letter-spacing: .08em; color: #ffffffb0; }
-  .foot b { color: #FFD749; font-weight: 700; }
-  .pg { position: absolute; width: 300px; box-shadow: 0 30px 60px #14051c99, 0 4px 12px #14051c66; border-radius: 3px; }
-  .a { left: 1220px; top: 40px; transform: rotate(7deg); }
-  .b { left: 1015px; top: 26px; transform: rotate(-2deg); }
-  .c { left: 790px; top: 60px; transform: rotate(-9deg); }
-  .kit { position: absolute; left: 1010px; top: 405px; width: 560px; filter: drop-shadow(0 26px 30px #14051caa); }
+  h1 { position: absolute; left: 96px; top: 120px; font-size: 128px; font-weight: 800; line-height: .86; letter-spacing: -.045em; }
+  .foot { position: absolute; left: 100px; bottom: 96px; font-size: 26px; font-weight: 700; letter-spacing: .04em; color: #FFD749; }
+  .pg { position: absolute; width: 240px; box-shadow: 0 30px 60px #14051c99, 0 4px 12px #14051c66; border-radius: 3px; }
+  .b { left: 1285px; top: -36px; transform: rotate(8deg); }
+  .kit { position: absolute; left: 800px; bottom: -26px; width: 780px; filter: drop-shadow(0 26px 30px #14051caa); }
   </style>
   <svg width="0" height="0" style="position:absolute"><filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="4"/><feColorMatrix type="saturate" values="0"/></filter></svg>
   <div class="wash w1"></div><div class="wash w2"></div><div class="wash w3"></div>
-  <img class="pg a" src="${pageOf(20)}"><img class="pg b" src="${pageOf(19)}"><img class="pg c" src="${pageOf(1)}">
+  <img class="pg b" src="${pageOf(1)}">
   <img class="kit" src="${kitArt}">
   <div class="grain"></div>
-  <div class="copy"><p class="kicker">A drum book + a practice room</p><h1>Hit things.<br>On time.</h1>
-  <p class="line">Twenty-four pages to print. An app that plays along, and listens back.</p></div>
-  <p class="foot"><b>drums.layogtima.com</b> &nbsp;·&nbsp; free &nbsp;·&nbsp; copyleft &nbsp;·&nbsp; print as many as you like</p>`;
+  <h1>Hit things.<br>On time.</h1>
+  <p class="foot">drums.layogtima.com</p>`;
   const page = await (await browser.newContext({ viewport: { width: 1600, height: 800 }, deviceScaleFactor: 1.5 })).newPage();
   await page.setContent(html, { waitUntil: 'load' });
   await page.screenshot({ path: `${OUT}banner.jpg`, type: 'jpeg', quality: 86 });

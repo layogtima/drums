@@ -22,28 +22,23 @@ const page = (n) => {
 const kit = data(new URL('../src/assets/kit-painted.webp', import.meta.url).pathname, 'image/webp');
 
 // Everything written on the card is repeated in og:image:alt in index.html: change both together.
+// One thing to look at (the kit), one thing to read (the title), one thing to type (the address).
 const card = `<!doctype html><meta charset="utf-8"><style>
 * { box-sizing: border-box; margin: 0; }
 body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #421454; color: #fff;
   font-family: "Avenir Next", Avenir, "Helvetica Neue", Arial, sans-serif; }
-.wash { position: absolute; border-radius: 50%; filter: blur(50px); opacity: .55; }
-.w1 { width: 620px; height: 520px; left: 600px; top: -170px; background: radial-gradient(#802C62, transparent 70%); }
-.w2 { width: 420px; height: 380px; left: -140px; top: 380px; background: radial-gradient(#802C62, transparent 70%); }
-.copy { position: absolute; left: 64px; top: 92px; width: 600px; }
-.kicker { font-size: 15px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #FFD749; }
-h1 { font-size: 96px; font-weight: 800; line-height: .9; letter-spacing: -.045em; margin: 22px 0 26px -3px; }
-.line { font-size: 25px; font-weight: 600; line-height: 1.3; color: #FF5B42; max-width: 500px; }
-.foot { position: absolute; left: 64px; bottom: 58px; font-size: 18px; font-weight: 700; letter-spacing: .06em; color: #FFD749; }
-.pg { position: absolute; width: 210px; box-shadow: 0 24px 48px #14051c99, 0 4px 10px #14051c66; border-radius: 3px; }
-.a { left: 900px; top: 60px; transform: rotate(6deg); }
-.b { left: 720px; top: 52px; transform: rotate(-7deg); }
-.kit { position: absolute; left: 690px; top: 300px; width: 450px; filter: drop-shadow(0 20px 24px #14051caa); }
+.wash { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .6; }
+.w1 { width: 760px; height: 600px; left: 520px; top: -120px; background: radial-gradient(#802C62, transparent 70%); }
+.w2 { width: 460px; height: 420px; left: -160px; top: 360px; background: radial-gradient(#802C62, transparent 70%); }
+h1 { position: absolute; left: 62px; top: 64px; font-size: 112px; font-weight: 800; line-height: .88; letter-spacing: -.045em; }
+.foot { position: absolute; left: 66px; bottom: 56px; font-size: 22px; font-weight: 700; letter-spacing: .04em; color: #FFD749; }
+.pg { position: absolute; left: 935px; top: 34px; width: 205px; transform: rotate(7deg); border-radius: 3px;
+  box-shadow: 0 24px 48px #14051c99, 0 4px 10px #14051c66; }
+.kit { position: absolute; left: 470px; bottom: -22px; width: 710px; filter: drop-shadow(0 24px 30px #14051caa); }
 </style>
 <div class="wash w1"></div><div class="wash w2"></div>
-<img class="pg a" src="${page(19)}"><img class="pg b" src="${page(1)}">
 <img class="kit" src="${kit}">
-<div class="copy"><p class="kicker">A drum book + a practice room</p><h1>Hit things.<br>On time.</h1>
-<p class="line">A free book to print, and an app that plays along and listens back.</p></div>
+<h1>Hit things.<br>On time.</h1>
 <p class="foot">drums.layogtima.com</p>`;
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });

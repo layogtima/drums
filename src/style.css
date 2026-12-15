@@ -206,7 +206,8 @@ header.ph .pn span { position: relative; }
   background: url(../src/assets/grain-dark.png) 0 0 / 54mm 54mm, url(../src/assets/grain-light.png) 0 0 / 54mm 54mm; }
 
 /* The painted kit, on the back cover */
-.back .kitpaint { position: absolute; left: 50%; top: 47%; width: 132mm; transform: translate(-50%, -50%); }
+/* As wide as the page allows: the last thing you see is the whole kit. */
+.back .kitpaint { position: absolute; left: 50%; top: 43%; width: calc(100% + 22mm); transform: translate(-50%, -50%); }
 
 /* Page 3: the kit in paint, beside what it means */
 .inpaint { display: flex; gap: 7mm; align-items: center; }
@@ -215,3 +216,9 @@ header.ph .pn span { position: relative; }
 .inpaint .kitlab span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 5.6pt;
   font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--purple); }
 .inpaint .box { flex: 1; }
+
+/* A piece of the painted kit at the foot of a page, on its outer side. */
+.prop { display: flex; justify-content: flex-end; }
+.even .prop { justify-content: flex-start; }
+.prop img { display: block; width: auto; }
+.body.pack > .prop { margin-top: auto; }

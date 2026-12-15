@@ -120,6 +120,10 @@ def render_page(page, number, width):
         return (f'<section class="sheet full {page["full"]} {side}" data-page="{number}">'
                 f'{paper(page["full"], number)}{page["html"]}</section>')
     body = ''.join(render_item(i, width) for i in page['items'])
+    if page.get('prop'):
+        # A piece of the painted kit, to carry the page's point: sized to the room the page has left.
+        name, h = page['prop']
+        body += f'<div class="prop"><img src="../src/assets/props/{name}.png" style="height:{h}mm" alt=""></div>'
     stack = ' stack' if page.get('stack') else ''
     # The title stands alone: no small label above it.
     head = (f'<header class="ph{stack}"><div class="left">'
