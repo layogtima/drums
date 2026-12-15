@@ -64,6 +64,21 @@ const browser = await chromium.launch({
   ],
 });
 
+/**
+ * Wait until something is true on the page, for up to `ms`. Running out of time isn't an error
+ * here: the check that follows says what was wrong.
+ */
+const until = (p, fn, ms = 10_000, arg = null) =>
+  p.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).then(
+    () => true,
+    () => false,
+  );
+/** True once the music is this many beats past the count-in. */
+const pastBeat = (n) => {
+  const { transport, audio } = window.__hit;
+  return transport.playing && transport.beatAt(audio.now) > n;
+};
+
 try {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -163,7 +178,7 @@ try {
   await page.locator('#play').tap();
   await settle(900);
   check('counts in', /^[1-4]$/.test((await page.locator('#say').textContent()) ?? ''), await page.locator('#say').textContent());
-  await page.waitForTimeout(3600);
+  await until(page, pastBeat, 10_000, 1);
   const playing = await hit(() => {
     const { transport, audio } = window.__hit;
     return { playing: transport.playing, beat: transport.beatAt(audio.now), peak: audio.scope()?.peak ?? 0 };
@@ -280,7 +295,11 @@ try {
     };
   });
   await page.locator('#play').tap();
-  await page.waitForTimeout(9000);
+  await until(
+    page,
+    () => window.__heard.length >= 11 && /On it|early|late/i.test(document.getElementById('say').textContent ?? ''),
+    16_000,
+  );
   const heard = await hit(() => {
     const { transport } = window.__hit;
     return {
@@ -314,7 +333,7 @@ try {
   await page.locator('#play').tap();
   await page.locator('#listen').tap();
   check('the microphone closes', !(await hit(() => window.__hit.ear.active)));
-  await settle(1500);
+  await until(page, () => (window.__hit.audio.scope()?.peak ?? 0) < 0.002, 5000);
   check('the scope goes quiet when the sound does', (await hit(() => window.__hit.audio.scope()?.peak ?? 0)) < 0.002);
 
   // ── notes and the log ───────────────────────────────────────────────────
@@ -376,7 +395,7 @@ try {
     check('a drum machine loads from Strudel’s library', counts.bd > 1 && counts.sd > 1, JSON.stringify(counts));
     const before = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
     await page.locator('#shuffle').tap();
-    await settle(1500);
+    await until(page, (was) => JSON.stringify(window.__hit.saved.variants['909'] ?? {}) !== was, 6000, before);
     const after = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
     check(
       'shuffling picks new variants, without showing any codes',
@@ -457,7 +476,7 @@ try {
   );
   if ((await page.locator('[data-opt="demo"]').getAttribute('aria-pressed')) !== 'true') await page.locator('[data-opt="demo"]').tap();
   await page.locator('#play').tap();
-  await settle(6500);
+  await until(page, () => window.__hit.lights.energy > 0.05, 12_000);
   check('the demo drives it', (await hit(() => window.__hit.lights.energy)) > 0.05, await hit(() => window.__hit.lights.energy.toFixed(2)));
   await hit(() => ['kick', 'snare', 'tom1', 'tom2', 'floor', 'hatO', 'ride'].forEach((v) => window.__hit.kit.play(v, 1)));
   await settle(70);
@@ -548,7 +567,7 @@ try {
   await wide.waitForTimeout(120);
   check('the keyboard plays the kit', (await wide.evaluate(() => window.__hit.audio.scope()?.peak ?? 0)) > 0.01);
   await wide.keyboard.press('Space');
-  await wide.waitForTimeout(5200);
+  await until(wide, pastBeat, 10_000, 1);
   for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK']) {
     await wide.keyboard.press(code);
     await wide.waitForTimeout(90);
@@ -713,7 +732,11 @@ try {
     const shown = (sel) => wide.evaluate((q) => getComputedStyle(document.querySelector(q)).visibility === 'visible', sel);
     await wide.locator('#kit button.hide').click();
     await wide.mouse.move(720, 450);
-    await wide.waitForTimeout(2300);
+    await until(
+      wide,
+      () => ['#deskbar', '#dock', '#kit .kitbar'].every((q) => getComputedStyle(document.querySelector(q)).visibility !== 'visible'),
+      6000,
+    );
     check(
       'hide leaves only the kit',
       !(await shown('#deskbar')) &&
@@ -775,7 +798,7 @@ try {
   check('the keyboard still plays in it', (await wide.evaluate(() => window.__hit.lights.energy)) > 0.3);
   if ((await wide.locator('[data-opt="demo"]').getAttribute('aria-pressed')) !== 'true') await wide.locator('[data-opt="demo"]').click();
   await wide.keyboard.press('Space');
-  await wide.waitForTimeout(6500);
+  await until(wide, pastBeat, 12_000, 2);
   await wide.evaluate(() => ['kick', 'snare', 'tom1', 'tom2', 'floor', 'hatO', 'ride'].forEach((v) => window.__hit.kit.play(v, 1)));
   await wide.waitForTimeout(70);
   await wide.screenshot({ path: `${SHOTS}/21-viz-desk.png` });
@@ -879,7 +902,7 @@ try {
   const overtaken = await wide.evaluate(() => ({ id: window.__hit.state().ex.id, run: !!window.__hit.state().run }));
   check('choosing a page while Endless loads keeps the page', overtaken.id === 'W1' && !overtaken.run, JSON.stringify(overtaken));
   await wide.locator('#book .row[data-id="E"]').click();
-  await wide.waitForTimeout(800);
+  await until(wide, () => !!window.__hit.state().run && !!document.getElementById('chapter')?.textContent, 8000);
   const endless = () =>
     wide.evaluate(() => ({
       pass: window.__hit.state().shownPass,
@@ -903,17 +926,14 @@ try {
     t.setBpm(240);
   });
   await wide.keyboard.press('Space');
-  await wide.waitForTimeout(4600);
+  await until(wide, () => window.__hit.state().shownPass >= 1 && document.getElementById('chapter')?.textContent !== 'Settle in.', 12_000);
   const e1 = await endless();
   check('every four bars it turns the page to a new phrase', e1.pass >= 1 && e1.chapter !== e0.chapter, JSON.stringify(e1));
   await wide.locator('[data-opt="demo"]').click();
-  await wide.waitForTimeout(8500);
+  const SHOWING_OFF = ['The drop.', 'Break.', 'Ride it out.', 'Fill city.', 'Lock in.'];
+  await until(wide, (names) => names.includes(document.getElementById('chapter')?.textContent ?? ''), 20_000, SHOWING_OFF);
   const e2 = await endless();
-  check(
-    'with the demo on, it shows off',
-    ['The drop.', 'Break.', 'Ride it out.', 'Fill city.', 'Lock in.'].includes(e2.chapter),
-    JSON.stringify(e2),
-  );
+  check('with the demo on, it shows off', SHOWING_OFF.includes(e2.chapter), JSON.stringify(e2));
   await wide.screenshot({ path: `${SHOTS}/18-endless-desk.png` });
   await wide.keyboard.press('Space');
   await wide.waitForTimeout(300);
