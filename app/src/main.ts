@@ -579,6 +579,7 @@ function layout(): void {
     kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
   }
   lights.place(0, (parseFloat(cs.paddingTop) || 0) + 40, innerWidth, bottom);
+  fitParts();
   dirty = true;
 }
 
@@ -898,6 +899,16 @@ function renderBook(): void {
 function filterBook(): void {
   for (const sec of document.querySelectorAll<HTMLElement>('#book .sec')) sec.hidden = saved.part !== 'all' && sec.dataset.part !== saved.part;
   for (const b of document.querySelectorAll<HTMLElement>('#parts button')) b.setAttribute('aria-pressed', String(b.dataset.part === saved.part));
+  fitParts();
+}
+
+/** Where the parts don't fit on one line, they scroll sideways: fade the edge, and keep the chosen one in view. */
+function fitParts(): void {
+  const parts = document.getElementById('parts');
+  if (!parts) return;
+  parts.classList.toggle('more', parts.scrollWidth > parts.clientWidth + 1);
+  const on = parts.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (on && parts.classList.contains('more')) parts.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth / 2 - parts.clientWidth / 2);
 }
 
 function renderBookRow(id: string): void {

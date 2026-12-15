@@ -364,21 +364,72 @@ body:not(.playing) .cover i {
   position: sticky;
   top: calc(-1 * var(--sat) - 22px);
   z-index: 2;
-  margin: 0 -20px 6px -8px;
-  padding: calc(var(--sat) + 12px) 20px 16px 0;
+  /* edge to edge of the column, so the band's soft sides fall outside the list */
+  margin: 0 -20px 6px -20px;
+  padding: calc(var(--sat) + 12px) 20px 16px 12px;
   flex-wrap: nowrap;
-  gap: 0 2px;
+  gap: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-/* Only once it has stuck to the top does it need something behind it. */
+/* Only once it has stuck to the top does it need something behind it: a band of the page's colour that
+   fades out at its sides and below, so the list slides under it rather than into a box. */
 #parts.stuck {
-  background: linear-gradient(var(--bg) calc(100% - 14px), transparent);
+  background: var(--bg);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent), linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(#000 calc(100% - 16px), transparent), linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-composite: intersect;
 }
 
+/* The parts of the book: a menu, not a heading. The same spaced capitals as the drum names and the
+   kit's sounds, with a drop of paint beside the one chosen. */
 #parts button {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  min-width: 0;
+  padding: 0 4.5px;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* the chosen part: a drop of paint under it, where it crowds nothing */
+#parts button::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  background: var(--coral);
+  -webkit-mask: var(--drop1) center / contain no-repeat;
+  mask: var(--drop1) center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s, transform 0.25s;
+}
+
+#parts button[aria-pressed='true']::before {
+  opacity: 1;
+  transform: none;
+}
+
+#parts button[aria-pressed='true']::after {
+  display: none;
+}
+
+#parts.more:not(.stuck) {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+#parts button:first-child {
+  padding-left: 12px;
 }
 
 .sec {
@@ -1452,14 +1503,9 @@ body.wide .hero h1 {
 
 body.wide #parts {
   top: -36px;
-  margin: 0 0 0 -8px;
-  padding: 14px 0 16px;
-  flex-wrap: wrap;
-}
-
-body.wide #parts button {
-  height: 32px;
-  font-size: 13px;
+  margin: 0 -18px 0 -30px;
+  padding: 14px 18px 18px 16px;
+  flex-wrap: nowrap;
 }
 
 body.wide .sec {
