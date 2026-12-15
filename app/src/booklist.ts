@@ -56,8 +56,8 @@ export class BookList {
       <div class="cover" id="cover" aria-hidden="true">${COVER.flat()
         .map((c) => `<i style="--c:${c}"></i>`)
         .join('')}</div>
-      <p class="kicker">A drum kit practice room</p>
       <h1>Hit things.<br>On time.</h1>
+      <p class="byline">A drum kit practice room</p>
     </header>
     <div class="chips" id="parts">${parts
       .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)

@@ -377,8 +377,8 @@ body:not(.playing) .cover i {
   transform: none;
 }
 
-.kicker {
-  margin: 0 0 8px;
+.byline {
+  margin: 16px 0 0;
   font-size: var(--caps-label);
   font-weight: 800;
   letter-spacing: var(--caps-track);
@@ -1493,6 +1493,10 @@ body.wide .cover {
 
 body.wide .hero h1 {
   font-size: 46px;
+}
+
+body.wide .byline {
+  margin-top: 12px;
 }
 
 body.wide #parts {
