@@ -1842,7 +1842,7 @@ body.wide #toast {
   text-underline-offset: 3px;
 }
 
-:is(#aboutbox, #machinebox) {
+#aboutbox {
   width: min(100vw, 600px);
   max-width: 100vw;
   height: 100dvh;
@@ -1857,25 +1857,25 @@ body.wide #toast {
   overflow-y: auto;
 }
 
-:is(#aboutbox, #machinebox)::backdrop {
+#aboutbox::backdrop {
   background: rgba(9, 3, 11, 0.8);
 }
 
 /* Opening: the sheet rises a little and fades in over a dimming room. Closing runs it backwards
    (main.ts adds .closing, waits for the animation, then closes the dialog). */
-:is(#aboutbox, #machinebox)[open] {
+#aboutbox[open] {
   animation: sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:is(#aboutbox, #machinebox)[open]::backdrop {
+#aboutbox[open]::backdrop {
   animation: veil-in 0.32s ease-out;
 }
 
-:is(#aboutbox, #machinebox).closing {
+#aboutbox.closing {
   animation: sheet-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-:is(#aboutbox, #machinebox).closing::backdrop {
+#aboutbox.closing::backdrop {
   animation: veil-out 0.22s ease-in forwards;
 }
 
@@ -1896,10 +1896,10 @@ body.wide #toast {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(#aboutbox, #machinebox)[open],
-  :is(#aboutbox, #machinebox)[open]::backdrop,
-  :is(#aboutbox, #machinebox).closing,
-  :is(#aboutbox, #machinebox).closing::backdrop {
+  #aboutbox[open],
+  #aboutbox[open]::backdrop,
+  #aboutbox.closing,
+  #aboutbox.closing::backdrop {
     animation-duration: 0.01s;
   }
   @keyframes sheet-in {
@@ -1907,7 +1907,7 @@ body.wide #toast {
   }
 }
 
-:is(#aboutbox, #machinebox) .close {
+#aboutbox .close {
   position: sticky;
   top: 0;
   float: right;
@@ -1919,7 +1919,7 @@ body.wide #toast {
   color: var(--dim);
 }
 
-:is(#aboutbox, #machinebox) .tag {
+#aboutbox .tag {
   margin: 6px 0 4px;
   font-size: 10px;
   font-weight: 800;
@@ -1936,7 +1936,7 @@ body.wide #toast {
   color: var(--coral);
 }
 
-:is(#aboutbox, #machinebox) h4 {
+#aboutbox h4 {
   margin: 28px 0 6px;
   font-size: 10px;
   font-weight: 800;
@@ -1945,19 +1945,19 @@ body.wide #toast {
   color: var(--coral);
 }
 
-:is(#aboutbox, #machinebox) p {
+#aboutbox p {
   margin: 0 0 10px;
   color: var(--dim);
 }
 
-:is(#aboutbox, #machinebox) .loud {
+#aboutbox .loud {
   font-size: 18px;
   font-weight: 800;
   line-height: 1.25;
   color: var(--ink);
 }
 
-:is(#aboutbox, #machinebox) a {
+#aboutbox a {
   color: var(--ink);
   text-decoration-color: var(--coral);
   text-underline-offset: 3px;
@@ -2077,49 +2077,96 @@ body.clean.peek #unclean {
   margin: 0 12px;
 }
 
-/* The drum machines: every one, by maker. The one playing is underlined like the tempo. */
-#machinebox h2 {
-  margin: 44px 0 10px;
-  font-size: 40px;
-  line-height: 1;
-  letter-spacing: -0.03em;
+/* Every kit, by maker: slides up over the foot of the painting from More, and stays while you try them. */
+#kit .drawer {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  width: min(100%, 560px);
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 50px rgba(9, 3, 11, 0.55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+  transform: translateX(-50%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--plum) transparent;
+  text-align: left;
 }
 
-#machinebox .machines {
+#kit .drawer.rise {
+  animation: drawer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+
+#kit .drawer p {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: baseline;
+  margin: 0 0 4px;
+}
+
+#kit .drawer .ms {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 4px;
-  margin: 0 -9px;
+  margin-left: -8px;
 }
 
-#machinebox .machines [data-kit] {
+#kit .drawer .mk {
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--coral);
+}
+
+#kit .drawer [data-kit] {
   position: relative;
-  height: 36px;
-  padding: 0 9px;
-  font-size: 15px;
+  padding: 6px 8px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--dim);
   transition: color 0.15s;
 }
 
-#machinebox .machines [data-kit]:hover {
+#kit .drawer [data-kit]:hover {
   color: var(--ink);
 }
 
-#machinebox .machines [data-kit][aria-pressed='true'] {
+#kit .drawer [data-kit][aria-pressed='true'] {
   color: var(--ink);
 }
 
-#machinebox .machines [data-kit][aria-pressed='true']::after {
+#kit .drawer [data-kit][aria-pressed='true']::after {
   content: '';
   position: absolute;
-  left: 9px;
-  right: 9px;
-  bottom: 5px;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
   height: 3px;
   background: var(--coral);
   -webkit-mask: var(--brush) center / 100% 100% no-repeat;
   mask: var(--brush) center / 100% 100% no-repeat;
 }
 
+#kit .sounds .more[aria-expanded='true'] {
+  color: var(--ink);
+}
 
+@media (prefers-reduced-motion: reduce) {
+  #kit .drawer.rise {
+    animation: none;
+  }
+}

@@ -31,11 +31,12 @@ export interface Saved {
   /** Seconds between a click being scheduled and the microphone hearing a hit played on it. */
   micLatency: number | null;
   part: string;
-  /** Which kit is sounding. */
-  /** A kit id: see kitDef() in kits.ts. */
+  /** Which kit is sounding: see kitDef() in kits.ts. */
   kit: string;
   /** For the drum machines: which variant of each sound, per kit. */
   variants: Record<string, Record<string, number>>;
+  /** How many hits each kit has had: the most played ones sit in the row under the kit. */
+  kitUse: Record<string, number>;
   /** The visualizer's colours: the neon it was modelled on, or the booklet's four. */
   neon: boolean;
   /** The kit's names and key letters showing. */
@@ -63,6 +64,7 @@ const DEFAULTS: Saved = {
   part: 'all',
   kit: 'wood',
   variants: {},
+  kitUse: {},
   neon: true,
   labels: true,
   bookOpen: true,

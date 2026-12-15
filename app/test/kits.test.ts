@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITS, KIT_ORDER, MACHINE_LIST, filesOf, kitDef, machineId, layerFor, localBank, machineBank, shuffled, spell, variantCounts, type SampleMap, type Voice } from '../src/kits';
+import { ALL_KITS, KITS, KIT_ORDER, MACHINE_LIST, filesOf, kitDef, kitRow, machineId, layerFor, localBank, machineBank, shuffled, spell, variantCounts, type SampleMap, type Voice } from '../src/kits';
 
 const VOICES: Voice[] = ['kick', 'snare', 'rim', 'hatC', 'hatO', 'hatPedal', 'crashL', 'crashR', 'ride', 'rideBell', 'tom1', 'tom2', 'floor'];
 const BASE = 'http://localhost/';
@@ -70,6 +70,14 @@ describe('the kits', () => {
     expect(kitDef('m:RolandTR707')?.name).toBe('Roland TR-707');
     expect(kitDef('m:Nonsense')).toBeUndefined();
     expect(new Set(MACHINE_LIST.map(([b]) => b)).size).toBe(MACHINE_LIST.length);
+  });
+
+  it('puts the most played kits in the row, and the one sounding', () => {
+    expect(kitRow({}, 'wood')).toEqual(['wood', '909', '808', 'linn', 'classic']);
+    expect(kitRow({ 'm:RolandTR707': 40, '808': 12 }, 'wood')).toEqual(['m:RolandTR707', '808', 'wood', '909', 'linn']);
+    expect(kitRow({}, 'm:KorgM1')).toEqual(['wood', '909', '808', 'linn', 'classic', 'm:KorgM1']);
+    expect(ALL_KITS.length).toBe(new Set(ALL_KITS).size);
+    expect(ALL_KITS.slice(0, 5)).toEqual(KIT_ORDER);
   });
 
   it('plays every drum, even on a machine with only a kick, a snare and an open hi-hat', () => {

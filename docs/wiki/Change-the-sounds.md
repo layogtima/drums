@@ -1,6 +1,6 @@
 # Change the sounds
 
-The kit's sound can be changed in the row of names under the kit: **Wood**, **909**, **808**, **Linn** and **Classic**, and **More** opens every other drum machine in Strudel's library, sixty of them, by maker. They're all listed in `app/src/kits.ts`, and adding your own is mostly a matter of adding a line there.
+The kit's sound can be changed in the row of names under the kit: **Wood**, **909**, **808**, **Linn** and **Classic**, and **More** opens every other drum machine in Strudel's library, sixty of them, by maker. **I** and **U** step through them all from the keyboard, and the row keeps your five most played. They're all listed in `app/src/kits.ts`, and adding your own is mostly a matter of adding a line there.
 
 ## Add another drum machine
 The drum machines aren't stored in the app at all. They come from the large shared collection that the [Strudel](https://strudel.cc) project keeps on GitHub, and they're fetched the moment someone chooses one. Dozens of classic machines are in there. To add one:

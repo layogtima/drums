@@ -240,6 +240,21 @@ export function machineId(bank: string): KitId {
   return own ?? `m:${bank}`;
 }
 
+/** Every kit there is, in a fixed order: the row's own five, then every other machine by maker. I and U step through it. */
+export const ALL_KITS: KitId[] = [...KIT_ORDER, ...MACHINE_LIST.map(([bank]) => machineId(bank)).filter((id) => !KIT_ORDER.includes(id))];
+
+/**
+ * The row under the kit: the kits played most, most first (the row's own five until anything
+ * has been played), and the one sounding, if it isn't among them.
+ */
+export function kitRow(use: Record<string, number>, current: KitId, n = 5): KitId[] {
+  const rank = (id: KitId): number => ALL_KITS.indexOf(id);
+  const row = [...ALL_KITS]
+    .sort((a, b) => (use[b] ?? 0) - (use[a] ?? 0) || rank(a) - rank(b))
+    .slice(0, n);
+  return row.includes(current) ? row : [...row, current];
+}
+
 /** Any kit by id, including every machine in the list. */
 export function kitDef(id: KitId): KitDef | undefined {
   if (id in KITS) return KITS[id];

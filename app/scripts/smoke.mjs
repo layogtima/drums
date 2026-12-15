@@ -308,17 +308,20 @@ try {
     const after = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
     check('shuffling picks new variants, without showing any codes', before !== after && !/bd:\d/.test(await page.locator('#kit').textContent()), after);
     await shot('12-kit-909');
-    // Every other machine sits behind More, by maker; one picked from there joins the row.
+    // Every kit, by maker, slides up from More and stays open while you try them.
     await page.locator('#moremachines').tap();
     await settle(400);
-    check('More lists every drum machine, by maker', (await page.locator('#machinelist [data-kit]').count()) >= 60 && (await page.locator('#machinelist h4').count()) > 15 && (await page.locator('#machinelist [data-kit="909"]').getAttribute('aria-pressed')) === 'true');
-    await shot('12b-machines');
-    await page.locator('#machinelist [data-kit="m:RolandTR707"]').tap();
+    check('More opens every kit, by maker, in place', (await page.locator('#drawer').isVisible()) && (await page.locator('#drawer [data-kit]').count()) >= 60 && (await page.locator('#drawer .mk').count()) > 15 && (await page.locator('#drawer [data-kit="909"]').getAttribute('aria-pressed')) === 'true');
+    await shot('12b-drawer');
+    await page.locator('#drawer [data-kit="m:RolandTR707"]').tap();
     for (let i = 0; i < 40 && machine !== 'm:RolandTR707'; i++) {
       machine = await hit(() => window.__hit.audio.kit.id);
       if (machine !== 'm:RolandTR707') await page.waitForTimeout(250);
     }
-    check('picking one closes the sheet, loads it, and puts it in the row', machine === 'm:RolandTR707' && !(await hit(() => document.getElementById('machinebox').open)) && (await page.locator('#kits [data-kit="m:RolandTR707"]').getAttribute('aria-pressed')) === 'true', machine);
+    check('a tap loads it and leaves the list open to try the next', machine === 'm:RolandTR707' && (await page.locator('#drawer').isVisible()) && (await page.locator('#kits [data-kit="m:RolandTR707"]').getAttribute('aria-pressed')) === 'true', machine);
+    await page.locator('#dock').tap({ position: { x: 5, y: 5 } });
+    await settle(200);
+    check('a tap elsewhere closes it', !(await page.locator('#drawer').isVisible()));
   } else console.log('  note  no route to the drum machine samples: that check was skipped');
   check('the sound is chosen under the painting', await hit(() => {
     const foot = document.getElementById('kitfoot').getBoundingClientRect();
@@ -327,6 +330,12 @@ try {
   await page.locator('#kits [data-kit="wood"]').tap();
   await settle(600);
   check('back on the acoustic kit', (await hit(() => window.__hit.audio.kit.id)) === 'wood');
+  await page.keyboard.press('KeyI');
+  await settle(150);
+  const stepped = await hit(() => window.__hit.saved.kit);
+  await page.keyboard.press('KeyU');
+  await settle(600);
+  check('I steps to the next kit, U back', stepped === '909' && (await hit(() => window.__hit.saved.kit)) === 'wood', stepped);
 
   // ── the visualizer ──────────────────────────────────────────────────────
   await page.locator('#viz').tap();

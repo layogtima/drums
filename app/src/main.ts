@@ -9,7 +9,7 @@ import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
 import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { Kit, voiceColor } from './kit';
-import { KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { ALL_KITS, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
 import { band, type Onset } from './onset';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
@@ -844,7 +844,7 @@ function closeSheet(id: string): void {
   setTimeout(() => d.open && d.classList.contains('closing') && done(), 400);
 }
 
-for (const id of ['aboutbox', 'machinebox']) {
+for (const id of ['aboutbox']) {
   const d = $(id) as HTMLDialogElement;
   d.addEventListener('cancel', (e) => {
     e.preventDefault();
@@ -1224,7 +1224,7 @@ function drawStrip(): void {
 
 function renderKitOverlay(): void {
   const def = kitDef(saved.kit)!;
-  const row = KIT_ORDER.includes(saved.kit) ? KIT_ORDER : [...KIT_ORDER, saved.kit];
+  const row = kitRow(saved.kitUse, saved.kit);
   const keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
   $('kit').innerHTML = `
     <div class="kitbar">
@@ -1240,13 +1240,67 @@ function renderKitOverlay(): void {
     <div class="kitfoot" id="kitfoot">
       <div class="sounds" id="kits" role="group" aria-label="Sound">
         ${row.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${kitDef(id)!.blurb}">${kitDef(id)!.short ?? kitDef(id)!.name}</button>`).join('')}
-        <button class="more" id="moremachines" title="Every drum machine in Strudel’s library">More</button>
+        <button class="more" id="moremachines" aria-expanded="${drawerOpen}" aria-controls="drawer" title="Every kit and drum machine (I next, U back)">More</button>
         ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
       </div>
-      <p class="hint">${keys ? 'Play the letters on the drums. Hold Z to open the hi-hat.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
+      <div class="drawer" id="drawer" ${drawerOpen ? '' : 'hidden'} role="group" aria-label="Every kit">${drawerList()}</div>
+      <p class="hint">${keys ? 'Play the letters on the drums. Hold Z to open the hi-hat. I and U change the kit.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
     </div>`;
   footAt = '';
   renderWiden();
+  const d = document.getElementById('drawer');
+  if (d) {
+    d.scrollTop = drawerScroll;
+    d.addEventListener('scroll', () => (drawerScroll = d.scrollTop), { passive: true });
+  }
+}
+
+/**
+ * Every kit, under its maker, opened from More: it slides up over the foot of the painting and
+ * stays open while you try them, so one tap loads a kit and plays it, and the next tap another.
+ */
+let drawerOpen = false;
+let drawerScroll = 0;
+
+function drawerList(): string {
+  const makers = new Map<string, [KitId, string][]>([['Here', ALL_KITS.slice(0, 5).map((id) => [id, kitDef(id)!.name])]]);
+  for (const [bank, maker, model] of MACHINE_LIST) {
+    const id = machineId(bank);
+    if (!id.startsWith('m:')) continue;
+    if (!makers.has(maker)) makers.set(maker, []);
+    makers.get(maker)!.push([id, model]);
+  }
+  return [...makers]
+    .map(([maker, list]) => `<p><span class="mk">${maker}</span><span class="ms">${list.map(([id, model]) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${model}</button>`).join('')}</span></p>`)
+    .join('');
+}
+
+function setDrawer(open: boolean): void {
+  drawerOpen = open;
+  const d = document.getElementById('drawer');
+  if (!d) return;
+  d.hidden = !open;
+  document.getElementById('moremachines')?.setAttribute('aria-expanded', String(open));
+  if (open) {
+    d.classList.add('rise');
+    d.addEventListener('animationend', () => d.classList.remove('rise'), { once: true });
+    // Start on the kit that is sounding.
+    const here = d.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (here && !drawerScroll) d.scrollTop = Math.max(0, here.offsetTop - d.clientHeight / 2);
+  }
+}
+
+/** I and U: the next kit, or the one before, through every kit there is. */
+let kitSayTimer = 0;
+function stepKit(by: number): void {
+  const at = Math.max(0, ALL_KITS.indexOf(saved.kit));
+  const id = ALL_KITS[(at + by + ALL_KITS.length) % ALL_KITS.length];
+  void chooseKit(id, true).then(() => {
+    if (saved.kit !== id) return;
+    say(kitDef(id)!.name);
+    clearTimeout(kitSayTimer);
+    kitSayTimer = window.setTimeout(() => saved.kit === id && say(''), 1600);
+  });
 }
 
 // ── the kit's sound ──────────────────────────────────────────────────────────
@@ -1293,21 +1347,6 @@ async function chooseKit(id: KitId, announce = true): Promise<void> {
     toast(def.bank ? `Couldn’t fetch the ${def.name}. It needs the internet.` : `Couldn’t load ${def.name}.`);
     if (id !== 'wood') void chooseKit('wood', false);
   }
-}
-
-/** The drum machine sheet: every machine, under its maker. */
-function renderMachines(): void {
-  const makers = new Map<string, [string, string][]>();
-  for (const [bank, maker, model] of MACHINE_LIST) {
-    if (!makers.has(maker)) makers.set(maker, []);
-    makers.get(maker)!.push([machineId(bank), model]);
-  }
-  $('machinelist').innerHTML = [...makers]
-    .map(
-      ([maker, list]) =>
-        `<h4>${maker}</h4><div class="machines">${list.map(([id, model]) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${model}</button>`).join('')}</div>`,
-    )
-    .join('');
 }
 
 /** A drum machine has several of most sounds. Pick a fresh one of each. */
@@ -1495,6 +1534,8 @@ function bind(): void {
 
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    // A tap anywhere but the list, its button or the drums closes the list of kits.
+    if (drawerOpen && !t.closest('#drawer, #moremachines, #stage')) setDrawer(false);
     const go = t.closest<HTMLElement>('[data-go]');
     if (go) {
       show(go.dataset.go as View);
@@ -1576,15 +1617,15 @@ function bind(): void {
       ($('aboutbox') as HTMLDialogElement).showModal();
       return;
     }
-    if (t.id === 'aboutclose' || t.id === 'machineclose') {
-      closeSheet(t.id === 'aboutclose' ? 'aboutbox' : 'machinebox');
+    if (t.id === 'aboutclose') {
+      closeSheet('aboutbox');
       return;
     }
     if (t.id === 'moremachines') {
-      renderMachines();
-      ($('machinebox') as HTMLDialogElement).showModal();
+      setDrawer(!drawerOpen);
       return;
     }
+
     if (t.closest('.full')) {
       toggleFull();
       return;
@@ -1611,7 +1652,6 @@ function bind(): void {
     }
     const pick = t.closest<HTMLElement>('[data-kit]');
     if (pick) {
-      if (pick.closest('#machinebox')) closeSheet('machinebox');
       void chooseKit(pick.dataset.kit as KitId);
       return;
     }
@@ -1632,7 +1672,9 @@ function bind(): void {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Escape' && clean) setClean(false);
+    if (e.code === 'Escape' && drawerOpen) setDrawer(false);
+    else if ((e.code === 'KeyI' || e.code === 'KeyU') && !e.repeat) stepKit(e.code === 'KeyI' ? 1 : -1);
+    else if (e.code === 'Escape' && clean) setClean(false);
     else if (e.code === 'Escape' && viz) setViz(false);
     else if (e.code === 'KeyC' && !e.repeat && (clean || kitInView())) setClean(!clean);
     else if (wide && !viz && e.code === 'BracketLeft') deskSide('book');
@@ -1683,7 +1725,12 @@ function bind(): void {
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   kit.attach(canvas);
+  let useTimer = 0;
   kit.onStrike = (x, y, rx, ry, voice, vel) => {
+    // Count the hits on each kit: the most played sit in the row.
+    saved.kitUse[saved.kit] = (saved.kitUse[saved.kit] ?? 0) + 1;
+    clearTimeout(useTimer);
+    useTimer = window.setTimeout(persist, 2000);
     // Drums send the strong lines. The hi-hat, played all the time, sends faint ones.
     const size = voice === 'kick' ? 1 : voice.startsWith('hat') ? 0.4 : voice === 'ride' || voice === 'rideBell' ? 0.55 : 0.85;
     if (viz) lights.hit(voice, vel);

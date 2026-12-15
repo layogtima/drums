@@ -84,7 +84,7 @@ type Geo = Partial<Pick<Piece, 'x' | 'y' | 'rx' | 'ry' | 'r' | 'd' | 'w' | 'h' |
 const DEFS: Pick<Piece, 'id' | 'kind' | 'voice' | 'keys' | 'cap' | 'name' | 'bell' | 'ghost'>[] = [
   { id: 'ride', kind: 'cym', voice: 'ride', keys: ['KeyL', 'KeyO'], cap: 'L', name: 'Ride', bell: true },
   { id: 'crashL', kind: 'cym', voice: 'crashL', keys: ['KeyQ', 'KeyW'], cap: 'Q', name: 'Crash' },
-  { id: 'crashR', kind: 'cym', voice: 'crashR', keys: ['KeyK', 'KeyI'], ghost: true },
+  { id: 'crashR', kind: 'cym', voice: 'crashR', keys: ['KeyK'], ghost: true },
   { id: 'kick', kind: 'kick', voice: 'kick', keys: ['KeyB', 'KeyV', 'KeyN'], cap: 'B', name: 'Bass drum' },
   { id: 'tom1', kind: 'drum', voice: 'tom1', keys: ['KeyD'], cap: 'D', name: 'High tom' },
   { id: 'tom2', kind: 'drum', voice: 'tom2', keys: ['KeyF', 'KeyG'], cap: 'F', name: 'Mid tom' },
