@@ -21,7 +21,7 @@ body {
 header.ph { display: flex; gap: 7mm; align-items: flex-end; margin-bottom: 4.6mm; }
 header.ph .left { flex: 0 0 auto; max-width: 58%; }
 header.ph .tag { font-size: 7pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--coral); }
-header.ph h1 { font-size: 27pt; font-weight: 800; line-height: 0.98; margin: 1.2mm 0 0; letter-spacing: -0.025em;
+header.ph h1 { font-size: 27pt; font-weight: 800; line-height: 0.98; margin: 0; letter-spacing: -0.025em;
   color: var(--purple); }
 header.ph .intro { flex: 1; font-size: 8.8pt; line-height: 1.32; margin: 0 0 0.5mm; color: #161616; }
 header.ph .pn { position: relative; flex: 0 0 auto; font-size: 7.5pt; font-weight: 700; align-self: flex-start; color: var(--purple);

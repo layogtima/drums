@@ -121,7 +121,8 @@ def render_page(page, number, width):
                 f'{paper(page["full"], number)}{page["html"]}</section>')
     body = ''.join(render_item(i, width) for i in page['items'])
     stack = ' stack' if page.get('stack') else ''
-    head = (f'<header class="ph{stack}"><div class="left"><div class="tag">{page["tag"]}</div>'
+    # The title stands alone: no small label above it.
+    head = (f'<header class="ph{stack}"><div class="left">'
             f'<h1>{page["title"]}</h1></div><p class="intro">{page.get("intro", "")}</p>'
             f'<div class="pn"><svg viewBox="0 0 20 20">{watercolour.drop(10, 10, 9, content.YELLOW, seed=number)}</svg>'
             f'<span>{number}</span></div></header>')

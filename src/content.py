@@ -605,7 +605,6 @@ def pages(fmt):
     P.append(dict(full='photo', html=(
         '<img class="shot" src="../src/assets/viz.jpg" alt="">'
         '<div class="pad"><div class="caption">'
-        '<div class="kicker">The visualiser</div>'
         '<p>The bass drum breathes<br>and the snare bites.</p></div></div>')))
 
     # ------------------------------------------------------------------ 21 the companion app
