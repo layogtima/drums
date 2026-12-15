@@ -851,12 +851,11 @@ function renderBook(): void {
   const parts: [string, string][] = [['all', 'All'], ...(Object.entries(PART_NAMES) as [PartId, string][])];
   $('book').innerHTML = `
     <header class="hero">
-      <p class="kicker">A drum kit practice room</p>
-      <h1>Hit things.<br>On time.</h1>
       <div class="cover" id="cover" aria-hidden="true">${cover
         .flat()
         .map((c) => `<i style="--c:${c}"></i>`)
         .join('')}</div>
+      <h1>Hit things.<br>On time.</h1>
     </header>
     <div class="chips" id="parts">${parts
       .map(([id, name]) => `<button data-part="${id}" aria-pressed="${saved.part === id}">${name}</button>`)
