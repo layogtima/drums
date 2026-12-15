@@ -4,6 +4,8 @@
 import type { Exercise, Sys } from './data';
 import type { Timeline } from './timeline';
 
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+
 export type Mark = 'ok' | 'early' | 'late' | 'miss';
 
 interface Line {
@@ -72,7 +74,7 @@ export class Sheet {
       this.current?.el.classList.remove('on');
       line.el.classList.add('on');
       this.current = line;
-      if (follow) line.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (follow) line.el.scrollIntoView({ block: 'nearest', behavior: CALM.matches ? 'auto' : 'smooth' });
     }
     const slot = line.sys.bars[bi - line.first];
     const frac = Math.min(1, Math.max(0, (beat - bar.start) / bar.len));

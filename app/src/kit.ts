@@ -652,6 +652,8 @@ export class Kit {
     window.addEventListener('keydown', (e) => {
       if (!(this.visible || this.keys) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+      // An open sheet has the keyboard to itself.
+      if (document.querySelector('dialog[open]')) return;
       const p = this.keymap[e.code];
       if (!p) return;
       e.preventDefault();
@@ -810,7 +812,8 @@ export class Kit {
     const base = this.art.base;
     ctx.drawImage(this.sized?.base ?? base, 0, 0, base.width, base.height);
     for (const p of this.pieces) if (!p.ghost && p.id !== 'kickPedal') this.piece(p);
-    if (this.labels) {
+    // On a very small kit (a phone on its side) the names would sit on top of each other: the painting alone.
+    if (this.labels && this.L.W * v.s >= 300) {
       this.names();
       if (this.fine.matches) this.caps();
     }

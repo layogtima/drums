@@ -184,6 +184,11 @@ h2 {
   font-size: 28px;
 }
 
+/* a page's own title: the size of the app's name, one level down */
+.exhead h2 {
+  font-size: 32px;
+}
+
 .id {
   font-weight: 900;
   color: var(--coral);
@@ -1039,7 +1044,9 @@ svg.music .ev.now {
 }
 
 #kit .hint {
+  max-width: 100%;
   margin: 0;
+  text-wrap: balance;
   font-size: 11.5px;
   text-align: center;
   color: var(--quiet);
@@ -1546,7 +1553,7 @@ body.wide #log {
   padding: 44px max(40px, calc(50% - 470px)) 96px;
 }
 
-body.wide .exhead h1 {
+body.wide .exhead h2 {
   font-size: 46px;
 }
 
@@ -1626,7 +1633,7 @@ body.wide #nav [data-go='kit'] {
 }
 
 .widen:hover,
-.widen[aria-pressed='true'] {
+.widen.on {
   color: var(--ink);
 }
 
@@ -1762,6 +1769,32 @@ body.wide #toast {
 
   #nav button {
     height: 36px;
+  }
+
+  /* no room for the how-to line on a phone on its side */
+  #kit .hint {
+    display: none;
+  }
+}
+
+/* The narrowest phones: the metronome's row still fits. */
+@media (max-width: 359px) {
+  .transport {
+    gap: 4px;
+  }
+
+  .step {
+    width: 38px;
+  }
+
+  .bpm {
+    min-width: 72px;
+  }
+
+  .play,
+  .ear {
+    width: 50px;
+    height: 50px;
   }
 }
 
@@ -1936,7 +1969,7 @@ body.wide #toast {
   color: var(--coral);
 }
 
-#aboutbox h4 {
+#aboutbox h3 {
   margin: 28px 0 6px;
   font-size: 10px;
   font-weight: 800;

@@ -373,6 +373,25 @@ try {
   await page.setViewportSize({ width: 844, height: 390 });
   await settle(700);
   await shot('13-kit-landscape');
+  // The caption under the kit (the sound row) ends above the metronome, at any shape.
+  const clear = (pg) => pg.evaluate(() => {
+    const foot = document.getElementById('kitfoot').getBoundingClientRect();
+    const dock = document.getElementById('dock').getBoundingClientRect();
+    return { foot: Math.round(foot.bottom), dock: Math.round(dock.top), ok: foot.height > 0 && foot.bottom <= dock.top + 1 };
+  });
+  const land = await clear(page);
+  check('on its side, the sound row stays clear of the metronome', land.ok, JSON.stringify(land));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await settle(700);
+  const narrow = await page.evaluate(() => {
+    const row = document.querySelector('#dock .transport');
+    const right = Math.max(...[...row.children].map((c) => c.getBoundingClientRect().right));
+    return { right: Math.round(right), row: row.scrollWidth, fits: row.clientWidth, page: document.documentElement.scrollWidth };
+  });
+  check('the metronome fits a 320-wide phone', narrow.right <= 320 && narrow.row <= narrow.fits + 1 && narrow.page <= 320, JSON.stringify(narrow));
+  const narrowFoot = await clear(page);
+  check('and the sound row is still clear of it', narrowFoot.ok, JSON.stringify(narrowFoot));
+  await shot('13a-kit-320');
   const errorsPhone = errors.filter((e) => !/raw\.githubusercontent|Failed to load resource/.test(e));
   check('no errors on the page', errorsPhone.length === 0, errorsPhone.slice(0, 3).join(' | '));
   await context.close();
@@ -467,6 +486,13 @@ try {
     const kitOnly = await wide.evaluate(() => ({ page: !!document.getElementById('sheet').offsetParent, kit: document.getElementById('kit').getBoundingClientRect().width }));
     check('the kit’s own switch gives it the whole desk', !kitOnly.page && kitOnly.kit > 1000, JSON.stringify(kitOnly));
     await wide.screenshot({ path: `${SHOTS}/18-desk-kit.png` });
+    await wide.waitForTimeout(500);
+    const deskFoot = await wide.evaluate(() => {
+      const foot = document.getElementById('kitfoot').getBoundingClientRect();
+      const dock = document.getElementById('dock').getBoundingClientRect();
+      return { foot: Math.round(foot.bottom), dock: Math.round(dock.top), ok: foot.height > 0 && foot.bottom <= dock.top + 1 };
+    });
+    check('with the desk to itself, the sound row stays clear of the metronome', deskFoot.ok, JSON.stringify(deskFoot));
     await side('kit').click();
     await settled();
     check('page and kit are never both away', await wide.evaluate(() => !!document.getElementById('sheet').offsetParent && !document.getElementById('kit').offsetParent));
@@ -545,7 +571,45 @@ try {
   check('next page: its line in the book is marked and scrolled into view, even from another part', followed.id !== 'D31' && followed.here && followed.inView && followed.part !== 'drill', JSON.stringify(followed));
   await wide.locator('#parts [data-part="all"]').click();
 
+  // ── the keyboard ─────────────────────────────────────────────────────────
+  // A button reached with the keyboard is pressed by Enter and Space; the music does not start instead.
+  await wide.locator('[data-opt="sub"]').focus();
+  const subBefore = await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed');
+  await wide.keyboard.press('Enter');
+  await wide.waitForTimeout(120);
+  const pressed = { sub: await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed'), playing: await wide.evaluate(() => window.__hit.transport.playing) };
+  check('Enter presses the button that has the focus', pressed.sub !== subBefore && !pressed.playing, JSON.stringify(pressed));
+  await wide.keyboard.press('Space');
+  await wide.waitForTimeout(120);
+  check('and so does Space', (await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed')) === subBefore && !(await wide.evaluate(() => window.__hit.transport.playing)));
+  await wide.evaluate(() => document.activeElement?.blur?.());
+  // While About is open, the keys belong to it.
+  await wide.locator('#about').scrollIntoViewIfNeeded();
+  await wide.locator('#about').click();
+  await wide.waitForTimeout(450);
+  const usedBefore = await wide.evaluate(() => Object.values(window.__hit.saved.kitUse).reduce((a, n) => a + n, 0));
+  const kitWas = await wide.evaluate(() => window.__hit.saved.kit);
+  await wide.keyboard.press('KeyF');
+  await wide.keyboard.press('KeyJ');
+  await wide.keyboard.press('KeyI');
+  await wide.keyboard.press('BracketLeft');
+  await wide.waitForTimeout(200);
+  const behind = await wide.evaluate(() => ({ open: document.getElementById('aboutbox').open, used: Object.values(window.__hit.saved.kitUse).reduce((a, n) => a + n, 0), kit: window.__hit.saved.kit, book: !document.body.classList.contains('nobook'), playing: window.__hit.transport.playing }));
+  check('with About open, the keys do nothing behind it', behind.open && behind.used === usedBefore && behind.kit === kitWas && behind.book && !behind.playing, JSON.stringify(behind));
+  await wide.keyboard.press('Escape');
+  await wide.waitForFunction(() => !document.getElementById('aboutbox').open, null, { timeout: 2000 }).catch(() => {});
+  check('Esc closes About, and only About', await wide.evaluate(() => !document.getElementById('aboutbox').open && !document.body.classList.contains('viz') && !document.body.classList.contains('clean')));
+  await wide.evaluate(() => document.getElementById('book').scrollTo(0, 0));
+
   // ── endless ──────────────────────────────────────────────────────────────
+  // Endless loads its bars the first time. Something chosen while it loads is what stays.
+  await wide.evaluate(() => {
+    document.querySelector('#book .row[data-id="E"]').click();
+    document.querySelector('#book .row[data-id="W1"]').click();
+  });
+  await wide.waitForTimeout(900);
+  const overtaken = await wide.evaluate(() => ({ id: window.__hit.state().ex.id, run: !!window.__hit.state().run }));
+  check('choosing a page while Endless loads keeps the page', overtaken.id === 'W1' && !overtaken.run, JSON.stringify(overtaken));
   await wide.locator('#book .row[data-id="E"]').click();
   await wide.waitForTimeout(800);
   const endless = () => wide.evaluate(() => ({

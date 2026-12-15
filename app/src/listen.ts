@@ -29,7 +29,18 @@ export class Ear {
 
   /** Rejects if the microphone is refused or missing. */
   async start(audio: Audio): Promise<void> {
-    if (this.active) return;
+    if (this.active || this.starting) return;
+    this.starting = true;
+    try {
+      await this.open(audio);
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  private starting = false;
+
+  private async open(audio: Audio): Promise<void> {
     audio.unlock();
     const ctx = audio.ctx;
     if (!ctx) throw new Error('no audio');
@@ -44,7 +55,13 @@ export class Ear {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
     });
     if (!this.loaded) {
-      await ctx.audioWorklet.addModule(workletUrl);
+      try {
+        await ctx.audioWorklet.addModule(workletUrl);
+      } catch (e) {
+        // No listener to hand the microphone to: let go of it, so its light goes out.
+        for (const t of stream.getTracks()) t.stop();
+        throw e;
+      }
       this.loaded = true;
     }
     this.stream = stream;

@@ -9,7 +9,7 @@ import { Transport } from './clock';
 import { BOOK, EXERCISES, PART_NAMES, clickOnly, exerciseById, type Exercise, type PartId } from './data';
 import { ENDLESS_ID, Endless, loadEndless, type Phrase } from './endless';
 import { Kit, voiceColor } from './kit';
-import { ALL_KITS, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import { ALL_KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
 import { Ear } from './listen';
 import { band, type Onset } from './onset';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
@@ -99,7 +99,8 @@ let cleanTold = false;
 
 const micLatency = (): number => saved.micLatency ?? audio.outputLatency + 0.03;
 const judging = (): boolean => ear.active || (session?.kitHits ?? 0) > 0;
-const persist = (): void => save(saved);
+/** Saved as the desk really is: the fold that hiding the controls makes is temporary, and is not written down. */
+const persist = (): void => save(cleanSides ? { ...saved, bookOpen: cleanSides.book, pageOpen: cleanSides.page, kitOpen: cleanSides.kit } : saved);
 
 // ── choosing what to play ────────────────────────────────────────────────────
 
@@ -107,7 +108,11 @@ function defaultBpm(e: Exercise): number {
   return saved.bpm[e.id] ?? (e.level < 3 ? 80 : 60);
 }
 
+/** Counts every choice, so a slow one (Endless, loading its bars) can tell it has been overtaken. */
+let picked = 0;
+
 function select(next: Exercise, go: View | null = 'sheet'): void {
+  picked++;
   stop();
   run = null;
   transport.next = null;
@@ -131,12 +136,15 @@ function select(next: Exercise, go: View | null = 'sheet'): void {
 
 /** Endless: four bars at a time, written as you play. The bars load the first time it is picked. */
 async function selectEndless(go: View | null = 'sheet'): Promise<void> {
+  const mine = ++picked;
   try {
     await loadEndless();
   } catch {
-    toast('Endless mode didn’t load. Are you offline?');
+    if (mine === picked) toast('Endless mode didn’t load. Are you offline?');
     return;
   }
+  // Something else was chosen while the bars were loading: that stands.
+  if (mine !== picked) return;
   const fresh = newRun();
   select(fresh.phrase(0).ex, null);
   run = fresh;
@@ -547,6 +555,16 @@ function pace(dt: number, busy: boolean): void {
 
 /** The sound choice sits under the painting like a caption, on the floor the kit stands on. */
 let footAt = '';
+let footH = 64;
+const FOOT_GAP = 14;
+const FOOT_MIN = 460;
+/** The box the kit was last laid out in, left to right. */
+let kitBox = { x0: 0, x1: 0 };
+
+function layKit(x0: number, y0: number, x1: number, y1: number): void {
+  kitBox = { x0, x1 };
+  kit.layout(x0, y0, x1, y1);
+}
 function placeKitFoot(): void {
   const f = kit.visible ? kit.floor() : null;
   const at = f ? `${Math.round(f.x0)},${Math.round(f.x1)},${Math.round(f.y)}` : '';
@@ -554,18 +572,31 @@ function placeKitFoot(): void {
   footAt = at;
   const el = document.getElementById('kitfoot');
   if (!el || !f) return;
-  el.style.left = `${Math.round(f.x0)}px`;
-  el.style.width = `${Math.round(f.x1 - f.x0)}px`;
-  el.style.top = `${Math.round(f.y + 14)}px`;
+  // As wide as the floor, but never so narrow that the row of kits stacks up under a small kit, nor wider than the kit's own box.
+  const w = Math.min(kitBox.x1 - kitBox.x0, Math.max(f.x1 - f.x0, FOOT_MIN));
+  const left = Math.min(Math.max((f.x0 + f.x1 - w) / 2, kitBox.x0), Math.max(kitBox.x0, kitBox.x1 - w));
+  el.style.left = `${Math.round(left)}px`;
+  el.style.width = `${Math.round(w)}px`;
+  el.style.top = `${Math.round(f.y + FOOT_GAP)}px`;
+  // The kit leaves room for its caption. If the caption has wrapped or unwrapped, the kit makes room again.
+  const h = el.offsetHeight;
+  if (h > 0 && Math.abs(h - footH) > 1) {
+    footH = h;
+    if (!fold) layout();
+  }
+}
+
+/** How far up from the metronome the kit's own box ends: a margin, and the caption that hangs under the kit. */
+function kitBottom(m: number): number {
+  const dockTop = $('dock').getBoundingClientRect().top;
+  return (dockTop > 0 ? dockTop : innerHeight) - m - footH - FOOT_GAP;
 }
 
 /** On a desk the kit has the right-hand column to itself, above the metronome (unless it is folded away). */
 function placeDeskKit(): void {
   const m = Math.min(18, Math.max(6, Math.min(innerWidth, innerHeight) * 0.025));
-  const dockTop = $('dock').getBoundingClientRect().top;
-  const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
   const r = $('kit').getBoundingClientRect();
-  if (r.width > 0) kit.layout(r.left + m, r.top + 84, r.right - m, bottom);
+  if (r.width > 0) layKit(r.left + m, r.top + 84, r.right - m, kitBottom(m));
 }
 
 function layout(): void {
@@ -579,12 +610,12 @@ function layout(): void {
   const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
   if (clean && !viz) {
     // Controls hidden: the kit has the whole screen.
-    kit.layout((parseFloat(cs.paddingLeft) || 0) + m, (parseFloat(cs.paddingTop) || 0) + m, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, innerHeight - (parseFloat(cs.paddingBottom) || 0) - m);
+    layKit((parseFloat(cs.paddingLeft) || 0) + m, (parseFloat(cs.paddingTop) || 0) + m, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, innerHeight - (parseFloat(cs.paddingBottom) || 0) - m);
   } else if (wide) {
     placeDeskKit();
   } else {
     const top = (parseFloat(cs.paddingTop) || 0) + 52;
-    kit.layout((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, bottom);
+    layKit((parseFloat(cs.paddingLeft) || 0) + m, top, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, kitBottom(m));
   }
   lights.place(0, (parseFloat(cs.paddingTop) || 0) + 40, innerWidth, bottom);
   fitParts();
@@ -774,7 +805,7 @@ function renderWiden(): void {
   const b = document.getElementById('widen');
   if (!b) return;
   const big = !saved.pageOpen;
-  b.setAttribute('aria-pressed', String(big));
+  b.classList.toggle('on', big);
   b.setAttribute('aria-label', big ? 'Put the page back' : 'Just the kit');
   b.title = big ? 'Put the page back' : 'Just the kit';
   b.innerHTML = big ? ICON.narrow : ICON.wide;
@@ -940,7 +971,6 @@ function setClean(on: boolean, redraw = true): void {
 function renderHide(): void {
   for (const b of document.querySelectorAll<HTMLElement>('button.hide')) {
     b.innerHTML = clean ? ICON.eye : ICON.eyeOff;
-    b.setAttribute('aria-pressed', String(clean));
     b.setAttribute('aria-label', clean ? 'Show the controls' : 'Hide the controls');
     b.title = clean ? 'Show the controls (C)' : 'Hide the controls (C)';
   }
@@ -1086,7 +1116,7 @@ function renderSheet(): void {
       <button class="nudge" id="prev" aria-label="Previous exercise" ${prev ? '' : 'disabled'}>‹</button>
       <div class="what">
         <p class="tag"><span class="id">${solo ? 'The click' : endless ? 'Endless' : ex.id}</span>${solo || endless ? '' : dotsHtml(ex.level)}${ex.when ? `<span class="when">${ex.when}</span>` : ''}</p>
-        <h1 id="chapter">${endless ? '' : ex.title}</h1>
+        <h2 id="chapter">${endless ? '' : ex.title}</h2>
       </div>
       <button class="nudge" id="next" aria-label="Next exercise" ${next ? '' : 'disabled'}>›</button>
     </header>
@@ -1233,18 +1263,18 @@ function renderKitOverlay(): void {
         <button class="ib" id="viz" aria-label="Visualiser" title="Visualiser">${ICON.viz}</button>
         <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
         <button class="ib" id="labels" aria-pressed="${saved.labels}" aria-label="Names on the drums" title="${saved.labels ? 'Hide' : 'Show'} the names on the drums">${ICON.labels}</button>
-        <button class="ib hide" aria-pressed="${clean}" aria-label="${clean ? 'Show' : 'Hide'} the controls" title="${clean ? 'Show' : 'Hide'} the controls (C)">${clean ? ICON.eye : ICON.eyeOff}</button>
-        <button class="widen" id="widen" aria-pressed="false"></button>
+        <button class="ib hide" aria-label="${clean ? 'Show' : 'Hide'} the controls" title="${clean ? 'Show' : 'Hide'} the controls (C)">${clean ? ICON.eye : ICON.eyeOff}</button>
+        <button class="widen" id="widen"></button>
       </span>
     </div>
     <div class="kitfoot" id="kitfoot">
       <div class="sounds" id="kits" role="group" aria-label="Sound">
         ${row.map((id) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}" title="${kitDef(id)!.blurb}">${kitDef(id)!.short ?? kitDef(id)!.name}</button>`).join('')}
         <button class="more" id="moremachines" aria-expanded="${drawerOpen}" aria-controls="drawer" title="Every kit and drum machine (I next, U back)">More</button>
-        ${def.bank ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
+        ${def.bank && Object.values(kitCounts).some((n) => n > 1) ? `<button class="shuffle" id="shuffle" aria-label="Other samples of the same machine" title="Other samples of the same machine">${ICON.shuffle}</button>` : ''}
       </div>
       <div class="drawer" id="drawer" ${drawerOpen ? '' : 'hidden'} role="group" aria-label="Every kit">${drawerList()}</div>
-      <p class="hint">${keys ? 'Play the letters on the drums. Hold Z to open the hi-hat. I and U change the kit.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
+      <p class="hint">${keys ? 'Letters play the drums. Z opens the hi-hat. I and U change the kit.' : 'Tap a drum to play it. Hold the left pedal to open the hi-hat.'}</p>
     </div>`;
   footAt = '';
   renderWiden();
@@ -1263,7 +1293,7 @@ let drawerOpen = false;
 let drawerScroll = 0;
 
 function drawerList(): string {
-  const makers = new Map<string, [KitId, string][]>([['Here', ALL_KITS.slice(0, 5).map((id) => [id, kitDef(id)!.name])]]);
+  const makers = new Map<string, [KitId, string][]>([['Here', ALL_KITS.slice(0, KIT_ORDER.length).map((id) => [id, kitDef(id)!.name])]]);
   for (const [bank, maker, model] of MACHINE_LIST) {
     const id = machineId(bank);
     if (!id.startsWith('m:')) continue;
@@ -1293,8 +1323,16 @@ function setDrawer(open: boolean): void {
 /** I and U: the next kit, or the one before, through every kit there is. */
 let kitSayTimer = 0;
 function stepKit(by: number): void {
-  const at = Math.max(0, ALL_KITS.indexOf(saved.kit));
-  const id = ALL_KITS[(at + by + ALL_KITS.length) % ALL_KITS.length];
+  const n = ALL_KITS.length;
+  let at = Math.max(0, ALL_KITS.indexOf(saved.kit));
+  let id = saved.kit;
+  // Offline, the drum machines can't be fetched: step past them, to the kits that ship with the app.
+  for (let i = 0; i < n; i++) {
+    at = (at + by + n) % n;
+    id = ALL_KITS[at];
+    if (!machinesDown || !kitDef(id)?.bank) break;
+  }
+  if (id === saved.kit) return;
   void chooseKit(id, true).then(() => {
     if (saved.kit !== id) return;
     say(kitDef(id)!.name);
@@ -1308,6 +1346,10 @@ function stepKit(by: number): void {
 /** How many variants the current drum machine has of each sound. Empty for the kits that ship with the app. */
 let kitCounts: Record<string, number> = {};
 let machines: Promise<SampleMap> | null = null;
+/** The kit that last loaded: where a failed one falls back to. */
+let kitLive: KitId = 'wood';
+/** A drum machine could not be fetched (offline, most likely). Cleared the next time one can. */
+let machinesDown = false;
 
 /** Strudel's map of drum machine samples: fetched once, the first time a machine is picked. */
 function machineMap(): Promise<SampleMap> {
@@ -1338,21 +1380,27 @@ async function chooseKit(id: KitId, announce = true): Promise<void> {
       renderKitOverlay();
     } else bank = localBank(id === 'classic' ? 'classic' : 'wood', document.baseURI);
     await audio.useKit(def, bank);
-    if (saved.kit !== id || !announce) return;
+    if (saved.kit !== id) return;
+    kitLive = id;
+    if (def.bank) machinesDown = false;
+    if (!announce) return;
     say('');
     if (!transport.playing) audio.preview();
   } catch {
     if (saved.kit !== id) return;
     say('');
     toast(def.bank ? `Couldn’t fetch the ${def.name}. It needs the internet.` : `Couldn’t load ${def.name}.`);
-    if (id !== 'wood') void chooseKit('wood', false);
+    if (def.bank) machinesDown = true;
+    // Back to what was playing; and if that was this one, to the kit that ships with the app.
+    if (id !== 'wood') void chooseKit(kitLive !== id ? kitLive : 'wood', false);
   }
 }
 
 /** A drum machine has several of most sounds. Pick a fresh one of each. */
 function shuffleKit(): void {
   const id = saved.kit;
-  if (!kitDef(id)?.bank) return;
+  // Nothing to choose between until the machine's samples are known.
+  if (!kitDef(id)?.bank || !Object.keys(kitCounts).length) return;
   saved.variants[id] = shuffled(kitCounts, saved.variants[id]);
   void chooseKit(id);
 }
@@ -1373,7 +1421,7 @@ function renderLog(): void {
   $('log').innerHTML = `
     <header class="exhead">
       <button class="nudge" id="logback" aria-label="Back to the page" title="Back to the page">‹</button>
-      <div class="what"><p class="tag">Your log</p><h1>Receipts.</h1></div>
+      <div class="what"><p class="tag">Your log</p><h2>Receipts.</h2></div>
     </header>
     <div class="tally">
       <div><b>${streak(log)}</b><span>days running</span></div>
@@ -1430,7 +1478,6 @@ const ICON_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="
 function syncPlay(): void {
   const b = $('play');
   b.innerHTML = transport.playing ? ICON_STOP : ICON_PLAY;
-  b.setAttribute('aria-pressed', String(transport.playing));
   b.setAttribute('aria-label', transport.playing ? 'Stop' : 'Play');
   document.body.classList.toggle('playing', transport.playing);
 }
@@ -1451,7 +1498,9 @@ function setOpt(k: keyof typeof transport.opts, v: boolean): void {
   if (k === 'demo') rewriteEndless();
 }
 
+let listenStarting = false;
 async function toggleListen(): Promise<void> {
+  if (listenStarting) return;
   if (ear.active) {
     ear.stop();
     $('listen').style.removeProperty('--lv');
@@ -1463,11 +1512,14 @@ async function toggleListen(): Promise<void> {
     toast('Browsers only lend out the microphone on a secure (https) address. Start the app with “pnpm phone”.');
     return;
   }
+  listenStarting = true;
   try {
     await ear.start(audio);
   } catch {
     toast('I can’t reach a microphone. Check that this site is allowed to use it in the browser’s settings.');
     return;
+  } finally {
+    listenStarting = false;
   }
   // The demo through a speaker would be heard as you playing. Off, unless asked for again.
   if (transport.opts.demo) setOpt('demo', false);
@@ -1530,6 +1582,14 @@ function bind(): void {
     if (!b) return;
     deskSide(b.dataset.side ?? '');
     b.blur();
+  });
+
+  // A click with a mouse or a finger does not leave the focus sitting on the button: Space and the
+  // kit's letters go to the music next. A button pressed from the keyboard keeps its focus.
+  document.addEventListener('click', (e) => {
+    if (e.detail === 0) return;
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button, summary');
+    if (b && b === document.activeElement && !b.closest('dialog')) b.blur();
   });
 
   document.addEventListener('click', (e) => {
@@ -1672,6 +1732,11 @@ function bind(): void {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    // An open sheet (About) has the keyboard to itself.
+    if (document.querySelector('dialog[open]')) return;
+    // Space, Enter and the arrows belong to a button, link or fold-out that has the focus.
+    const own = e.target instanceof Element && !!e.target.closest('button, a[href], summary, input, select');
+    if (own && (e.code === 'Space' || e.code === 'Enter' || e.code.startsWith('Arrow'))) return;
     if (e.code === 'Escape' && drawerOpen) setDrawer(false);
     else if ((e.code === 'KeyI' || e.code === 'KeyU') && !e.repeat) stepKit(e.code === 'KeyI' ? 1 : -1);
     else if (e.code === 'Escape' && clean) setClean(false);
@@ -1706,6 +1771,8 @@ function bind(): void {
   );
   window.addEventListener('resize', layout);
   wideMq.addEventListener('change', () => {
+    // Controls hidden on one side of the line mean something else on the other: bring them back first.
+    if (clean) setClean(false, false);
     wide = wideMq.matches;
     show(saved.view);
   });
