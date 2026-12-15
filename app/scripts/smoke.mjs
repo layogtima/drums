@@ -274,7 +274,8 @@ try {
   await shot('09b-show-piece');
   await page.locator('#nav [data-go="book"]').tap();
   await page.locator('#parts [data-part="all"]').tap();
-  await page.locator('#nav [data-go="log"]').tap();
+  check('the log is in the book, not the bottom bar', (await page.locator('#nav [data-go="log"]').count()) === 0);
+  await page.locator('#openlog').tap();
   await settle();
   check('logs what was played', /W1.*80 bpm.*clean/s.test((await page.locator('#log .day .row').first().textContent()) ?? ''), (await page.locator('#log .day .row').first().textContent())?.replace(/\s+/g, ' ').trim());
   await shot('10-log');
@@ -372,7 +373,7 @@ try {
   check('book, page and kit sit side by side', boxes.book.w > 250 && boxes.sheet.x >= boxes.book.w - 1 && boxes.kit.x >= boxes.sheet.x + boxes.sheet.w - 1 && boxes.kit.w > 350, JSON.stringify(boxes));
   check('the metronome sits under the kit', boxes.dock.w > 350 && Math.abs(boxes.dock.x - boxes.kit.x) < 2 && boxes.dock.y > 400);
   check('the page is wider than a phone', boxes.sheet.w > 500, `${boxes.sheet.w}`);
-  check('the desk has one quiet bar instead of the phone tabs', !(await wide.locator('#nav').isVisible()) && (await wide.locator('#deskbar [data-side]:visible').count()) === 4);
+  check('the desk has one quiet bar instead of the phone tabs', !(await wide.locator('#nav').isVisible()) && (await wide.locator('#deskbar [data-side]:visible').count()) === 2);
   const floor = await wide.evaluate(() => window.__hit.kit.floor());
   check('the kit stands in its own column', !!floor && floor.x0 >= boxes.kit.x - 2 && floor.x1 <= 1440 + 2 && floor.y < boxes.dock.y, JSON.stringify(floor));
   await wide.screenshot({ path: `${SHOTS}/14-desk.png` });
@@ -392,12 +393,13 @@ try {
   }
   await wide.screenshot({ path: `${SHOTS}/15-desk-playing.png` });
   await wide.keyboard.press('Space');
-  await wide.locator('#deskbar [data-side="log"]').click();
+  check('the top bar has no Page or Log', (await wide.locator('#deskbar [data-side="log"], #deskbar [data-side="page"]').count()) === 0);
+  await wide.locator('#openlog').click();
   await wide.waitForTimeout(300);
-  check('the log opens in the middle', (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()));
+  check('the log opens in the middle, from the book', (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()));
   await wide.screenshot({ path: `${SHOTS}/16-desk-log.png` });
-  await wide.locator('#deskbar [data-side="log"]').click();
-  check('pressed again, the log gives the page back', (await wide.evaluate(() => window.__hit.state().view)) === 'sheet');
+  await wide.locator('#logback').click();
+  check('its ‹ gives the page back', (await wide.evaluate(() => window.__hit.state().view)) === 'sheet');
   if (await wide.locator('#deskbar .full').isVisible()) {
     await wide.locator('#deskbar .full').click();
     await wide.waitForTimeout(300);
@@ -543,7 +545,7 @@ try {
   await wide.screenshot({ path: `${SHOTS}/17-desk-large.png` });
   await wide.setViewportSize({ width: 1000, height: 800 });
   await wide.waitForTimeout(400);
-  check('a narrow window falls back to one view at a time', !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav [data-go]:visible').count()) === 4);
+  check('a narrow window falls back to one view at a time', !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav [data-go]:visible').count()) === 3);
   check('no errors on the desk', deskErrors.length === 0, deskErrors.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

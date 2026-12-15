@@ -1718,25 +1718,6 @@ body.wide #deskbar:not([hidden]) {
   fill: currentColor;
 }
 
-/* Page or Log: the one showing is underlined, like any choice here */
-#deskbar .mid button {
-  position: relative;
-  padding: 0 6px;
-}
-
-#deskbar .mid button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  right: 5px;
-  bottom: 4px;
-  height: 3.5px;
-  /* a brush stroke: heavier where it starts, thinning out */
-  background: var(--coral);
-  -webkit-mask: var(--brush) center / 100% 100% no-repeat;
-  mask: var(--brush) center / 100% 100% no-repeat;
-}
-
 body.wide #nav {
   display: none;
 }

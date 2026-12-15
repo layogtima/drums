@@ -650,13 +650,13 @@ function deskGrid(noBook: boolean, noPage: boolean, noKit: boolean): void {
   st.gridTemplateAreas = [cols.map(() => 'bar'), top, bottom].map((r) => `'${r.join(' ')}'`).join(' ');
 }
 
-/** The desk bar: a panel switch at each edge (filled while that column shows), Page or Log underlined in the middle. */
+/** The desk bar: a panel switch at each edge, filled while that column shows. */
 function renderDeskbar(): void {
   const bar = $('deskbar');
   bar.hidden = !wide || viz;
   for (const b of bar.querySelectorAll<HTMLElement>('[data-side]')) {
-    const side = b.dataset.side as 'book' | 'page' | 'kit' | 'log';
-    const on = side === 'log' ? saved.pageOpen && view === 'log' : side === 'page' ? saved.pageOpen && view !== 'log' : side === 'book' ? saved.bookOpen : saved.kitOpen;
+    const side = b.dataset.side as 'book' | 'kit';
+    const on = side === 'book' ? saved.bookOpen : saved.kitOpen;
     b.setAttribute('aria-pressed', String(on));
     if (side === 'book') b.title = `${on ? 'Hide' : 'Show'} the book  [`;
     if (side === 'kit') b.title = `${on ? 'Hide' : 'Show'} the kit  ]`;
@@ -863,6 +863,7 @@ function renderBook(): void {
       .join('')}</div>
     <button class="row solo" data-id="M"><span class="id">00</span><span class="ttl">Just the click</span><span class="when">a metronome, and nothing else</span></button>
     <button class="row solo" data-id="E"><span class="id">∞</span><span class="ttl">Endless</span><span class="when">four new bars at a time, for as long as you play</span></button>
+    <button class="row solo" id="openlog"><span class="id">✓</span><span class="ttl">Your log</span><span class="when">what you’ve played, and how it went</span></button>
     ${BOOK.sections
       .map(
         (sec) => `
@@ -1181,7 +1182,10 @@ function renderLog(): void {
   const fmtDay = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const dur = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   $('log').innerHTML = `
-    <header class="exhead"><div class="what"><p class="tag">The log</p><h1>Receipts.</h1></div></header>
+    <header class="exhead">
+      <button class="nudge" id="logback" aria-label="Back to the page" title="Back to the page">‹</button>
+      <div class="what"><p class="tag">Your log</p><h1>Receipts.</h1></div>
+    </header>
     <div class="tally">
       <div><b>${streak(log)}</b><span>days running</span></div>
       <div><b>${minutes}</b><span>minutes this week</span></div>
@@ -1344,6 +1348,16 @@ function bind(): void {
     const go = t.closest<HTMLElement>('[data-go]');
     if (go) {
       show(go.dataset.go as View);
+      return;
+    }
+    // The log: opened from the book, and left again by its ‹ (or by choosing anything to play).
+    if (t.closest('#openlog')) {
+      if (wide) deskSide('log');
+      else show('log');
+      return;
+    }
+    if (t.closest('#logback')) {
+      show('sheet');
       return;
     }
     const row = t.closest<HTMLElement>('.row[data-id]');
