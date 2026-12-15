@@ -126,7 +126,7 @@ function select(next: Exercise, go: View | null = 'sheet'): void {
   renderTempo();
   say('');
   if (go) show(go);
-  else if (wide) renderBookProgress();
+  else if (wide) renderBookProgress(true);
 }
 
 /** Endless: four bars at a time, written as you play. The bars load the first time it is picked. */
@@ -906,9 +906,29 @@ function renderBookRow(id: string): void {
   if (e && row) row.outerHTML = pips(e);
 }
 
-function renderBookProgress(): void {
+function renderBookProgress(reveal = false): void {
   for (const e of EXERCISES) renderBookRow(e.id);
-  for (const row of document.querySelectorAll<HTMLElement>('#book .row')) row.classList.toggle('here', row.dataset.id === ex.id);
+  let here: HTMLElement | null = null;
+  for (const row of document.querySelectorAll<HTMLElement>('#book .row')) {
+    const on = row.dataset.id === ex.id;
+    row.classList.toggle('here', on);
+    if (on) here = row;
+  }
+  // On a desk with the book open, moving to another page brings its line into view and marks it.
+  if (!reveal || !here || !wide || document.body.classList.contains('nobook')) return;
+  const sec = here.closest<HTMLElement>('.sec');
+  if (sec?.hidden) {
+    // Filtered out: show its part of the book instead.
+    saved.part = (sec.dataset.part as PartId) ?? 'all';
+    persist();
+    filterBook();
+  }
+  const box = $('book').getBoundingClientRect();
+  const r = here.getBoundingClientRect();
+  if (r.top < box.top + 24 || r.bottom > box.bottom - 24) here.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+  here.classList.remove('arrive');
+  void here.offsetWidth;
+  here.classList.add('arrive');
 }
 
 function renderSheet(): void {

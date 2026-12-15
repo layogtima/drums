@@ -488,6 +488,24 @@ try {
   await wide.waitForTimeout(300);
   check('Esc leaves it, and the desk is back', await wide.evaluate(() => !document.body.classList.contains('viz') && document.body.classList.contains('wide') && !!document.getElementById('book').offsetParent));
   if ((await wide.locator('[data-opt="demo"]').getAttribute('aria-pressed')) === 'true') await wide.locator('[data-opt="demo"]').click();
+  // ── next page, and the book follows ──────────────────────────────────────
+  if (await wide.evaluate(() => document.body.classList.contains('nobook'))) await wide.keyboard.press('BracketLeft');
+  await wide.locator('#parts [data-part="drill"]').click();
+  await wide.locator('#book .row[data-id="D31"]').click();
+  await wide.waitForTimeout(300);
+  await wide.evaluate(() => { document.getElementById('book').scrollTop = 0; });
+  await wide.locator('#sheet #next').click();
+  await wide.waitForTimeout(900);
+  const followed = await wide.evaluate(() => {
+    const id = window.__hit.state().ex.id;
+    const row = document.querySelector(`#book .row[data-id="${id}"]`);
+    const r = row.getBoundingClientRect();
+    const box = document.getElementById('book').getBoundingClientRect();
+    return { id, here: row.classList.contains('here'), inView: r.top >= box.top && r.bottom <= box.bottom, part: window.__hit.saved.part };
+  });
+  check('next page: its line in the book is marked and scrolled into view, even from another part', followed.id !== 'D31' && followed.here && followed.inView && followed.part !== 'drill', JSON.stringify(followed));
+  await wide.locator('#parts [data-part="all"]').click();
+
   // ── endless ──────────────────────────────────────────────────────────────
   await wide.locator('#book .row[data-id="E"]').click();
   await wide.waitForTimeout(800);

@@ -425,6 +425,26 @@ body:not(.playing) .cover i {
   color: var(--yellow);
 }
 
+/* Arriving at a page from elsewhere: its line in the book takes a moment of paint, then lets it go. */
+.row.here.arrive {
+  animation: arrive 1.6s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    background: color-mix(in srgb, var(--coral) 18%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row.here.arrive {
+    animation: none;
+  }
+}
+
 .row.solo {
   grid-template-columns: 40px auto 1fr;
   margin-top: 14px;
