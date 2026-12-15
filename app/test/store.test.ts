@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { load, save } from '../src/store';
 
-const holding = (value: unknown): Pick<Storage, 'getItem'> => ({ getItem: () => (typeof value === 'string' ? value : JSON.stringify(value)) });
+const holding = (value: unknown): Pick<Storage, 'getItem'> => ({
+  getItem: () => (typeof value === 'string' ? value : JSON.stringify(value)),
+});
 
 describe('what was saved, read back with suspicion', () => {
   it('starts fresh from nothing, from rubbish, and from something that is not an object', () => {

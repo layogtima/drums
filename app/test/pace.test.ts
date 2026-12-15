@@ -4,7 +4,7 @@ import { Pacer, SHARP } from '../src/pace';
 /** Run a pacer for some seconds on a device whose frame time depends on the sharpness in use. */
 function run(p: Pacer, seconds: number, frameTime: (share: number) => number, density = 2): number[] {
   const steps: number[] = [];
-  for (let t = 0; t < seconds; ) {
+  for (let t = 0; t < seconds;) {
     const dt = frameTime(p.share);
     p.frame(dt, true, density);
     steps.push(p.step);

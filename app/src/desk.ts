@@ -23,7 +23,10 @@ export const FOLD_MS = 460;
 /** Slow out, quick through the middle, slow in: 0 at 0, 1 at 1. */
 export const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-const trackPx = (): number[] => getComputedStyle(document.body).gridTemplateColumns.split(' ').map((v) => parseFloat(v) || 0);
+const trackPx = (): number[] =>
+  getComputedStyle(document.body)
+    .gridTemplateColumns.split(' ')
+    .map((v) => parseFloat(v) || 0);
 
 /** What the desk needs from the rest of the app. */
 export interface DeskHost {
@@ -103,14 +106,22 @@ export class Desk {
           el.animate(
             noPage ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
             // Going, the page is gone early. Coming back, it waits until the kit has mostly moved aside.
-            noPage ? { duration: FOLD_MS * 0.35, easing: 'ease-in', fill: 'both' } : { duration: FOLD_MS * 0.4 + 140, delay: FOLD_MS * 0.65, easing: 'ease-out', fill: 'both' },
+            noPage
+              ? { duration: FOLD_MS * 0.35, easing: 'ease-in', fill: 'both' }
+              : { duration: FOLD_MS * 0.4 + 140, delay: FOLD_MS * 0.65, easing: 'ease-out', fill: 'both' },
           ),
         );
       }
     }
     // The metronome changes column when the kit comes or goes: it fades into its new place.
     if (moves.kit || moves.page) {
-      $('dock').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: FOLD_MS * 0.45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+      $('dock').animate(
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 360, delay: FOLD_MS * 0.45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+      );
     }
 
     this.fold = {

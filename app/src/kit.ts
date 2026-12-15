@@ -199,12 +199,25 @@ const PAINT: Record<string, Paint> = {
   },
   // The bass drum's beater and footboard, and the hi-hat's footboard: they move when a foot does.
   kickBeater: {
-    mask: [['+', { ell: [515, 518, 19, 19, 0] }], ['+', { poly: [511, 530, 533, 530, 538, 566, 519, 566] }]],
+    mask: [
+      ['+', { ell: [515, 518, 19, 19, 0] }],
+      ['+', { poly: [511, 530, 533, 530, 538, 566, 519, 566] }],
+    ],
     pivot: [528, 566],
     label: [0, 0],
   },
   kickPedal: {
-    mask: [['+', { poly: [518, 603, 540, 608, 546, 620, 541, 653, 531, 680, 503, 713, 498, 742, 440, 742, 441, 713, 450, 700, 470, 680, 480, 653, 497, 630, 514, 606] }]],
+    mask: [
+      [
+        '+',
+        {
+          poly: [
+            518, 603, 540, 608, 546, 620, 541, 653, 531, 680, 503, 713, 498, 742, 440, 742, 441, 713, 450, 700, 470, 680, 480, 653, 497,
+            630, 514, 606,
+          ],
+        },
+      ],
+    ],
     pivot: [470, 732],
     label: [0, 0],
   },
@@ -250,14 +263,31 @@ const VOICE_PIECE: Record<Voice, string> = {
 
 // MIDI in: the General MIDI drum map, plus what Roland and Yamaha kits send.
 const GM: Record<number, Voice> = {
-  35: 'kick', 36: 'kick',
-  37: 'rim', 38: 'snare', 40: 'snare',
-  48: 'tom1', 50: 'tom1',
-  45: 'tom2', 47: 'tom2',
-  43: 'floor', 58: 'floor', 41: 'floor', 39: 'floor',
-  42: 'hatC', 22: 'hatC', 44: 'hatPedal', 46: 'hatO', 26: 'hatO',
-  49: 'crashL', 55: 'crashL', 57: 'crashR', 52: 'crashR',
-  51: 'ride', 59: 'ride', 53: 'rideBell',
+  35: 'kick',
+  36: 'kick',
+  37: 'rim',
+  38: 'snare',
+  40: 'snare',
+  48: 'tom1',
+  50: 'tom1',
+  45: 'tom2',
+  47: 'tom2',
+  43: 'floor',
+  58: 'floor',
+  41: 'floor',
+  39: 'floor',
+  42: 'hatC',
+  22: 'hatC',
+  44: 'hatPedal',
+  46: 'hatO',
+  26: 'hatO',
+  49: 'crashL',
+  55: 'crashL',
+  57: 'crashR',
+  52: 'crashR',
+  51: 'ride',
+  59: 'ride',
+  53: 'rideBell',
 };
 // Anything else (keyboards, pad grids) folds into one kit per octave.
 const OCTAVE: Voice[] = ['kick', 'hatPedal', 'snare', 'hatC', 'tom1', 'tom2', 'hatO', 'floor', 'ride', 'crashL', 'rideBell', 'crashR'];
@@ -336,7 +366,10 @@ function maskOf(ops: Op[]): HTMLCanvasElement {
 
 /** Where a mask has anything, to keep each layer's canvas small. */
 function boundsOf(ops: Op[]): [number, number, number, number] {
-  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  let x0 = W,
+    y0 = H,
+    x1 = 0,
+    y1 = 0;
   for (const [sign, prim] of ops) {
     if (sign === '-') continue;
     let bx0: number, by0: number, bx1: number, by1: number;
@@ -438,7 +471,8 @@ export class Kit {
    * The painting shrunk once to the size it is shown at. Shrinking 1084 pixels of paint to a phone's
    * kit every frame is most of what drawing the kit costs; drawing a copy already the right size is not.
    */
-  private sized: { k: number; base: HTMLCanvasElement; img: Map<Layer, HTMLCanvasElement>; lit: Map<Layer, HTMLCanvasElement> } | null = null;
+  private sized: { k: number; base: HTMLCanvasElement; img: Map<Layer, HTMLCanvasElement>; lit: Map<Layer, HTMLCanvasElement> } | null =
+    null;
   /** The painting has just arrived: one more frame is needed to show it. */
   private fresh = false;
   /** Asked for less motion: no idle sway. */
@@ -449,9 +483,23 @@ export class Kit {
   constructor(private readonly audio: Audio) {
     this.pieces = DEFS.map((d, i) => ({
       ...d,
-      x: 0, y: 0, rx: 0, ry: 0, r: 0, d: 0, w: 0, h: 0, tilt: 0,
-      hit: 0, hitT: -9, amp: 0, glow: 0, open: 0, flashOpen: 0,
-      lum: 0, phase: i * 1.7,
+      x: 0,
+      y: 0,
+      rx: 0,
+      ry: 0,
+      r: 0,
+      d: 0,
+      w: 0,
+      h: 0,
+      tilt: 0,
+      hit: 0,
+      hitT: -9,
+      amp: 0,
+      glow: 0,
+      open: 0,
+      flashOpen: 0,
+      lum: 0,
+      phase: i * 1.7,
       ...GEO[d.id],
     }));
     this.P = Object.fromEntries(this.pieces.map((p) => [p.id, p]));
@@ -985,7 +1033,8 @@ export class Kit {
     const src = this.sized?.img.get(layer) ?? layer.img;
     const w = src.width;
     const h = src.height;
-    if (!this.scratch || this.scratch[0].width < w || this.scratch[0].height < h) this.scratch = canvasOf(Math.max(w, 320), Math.max(h, 160));
+    if (!this.scratch || this.scratch[0].width < w || this.scratch[0].height < h)
+      this.scratch = canvasOf(Math.max(w, 320), Math.max(h, 160));
     const [c, g] = this.scratch;
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, w, h);

@@ -8,19 +8,7 @@
 import woodLayers from './wood.json';
 
 export type Voice =
-  | 'kick'
-  | 'snare'
-  | 'rim'
-  | 'hatC'
-  | 'hatO'
-  | 'hatPedal'
-  | 'crashL'
-  | 'crashR'
-  | 'ride'
-  | 'rideBell'
-  | 'tom1'
-  | 'tom2'
-  | 'floor';
+  'kick' | 'snare' | 'rim' | 'hatC' | 'hatO' | 'hatPedal' | 'crashL' | 'crashR' | 'ride' | 'rideBell' | 'tom1' | 'tom2' | 'floor';
 
 /** One sound: loudness layers from soft to loud, each a list of alternate takes. All URLs. */
 export type Layers = string[][];
@@ -158,11 +146,49 @@ const CLASSIC: KitDef['parts'] = {
 };
 
 export const KITS: Record<string, KitDef> = {
-  wood: { id: 'wood', name: 'Wood', blurb: 'A real acoustic kit, recorded hit by hit, so no two strokes sound quite the same.', room: 1, drift: 0.012, parts: WOOD },
-  '909': { id: '909', name: '909', blurb: 'The Roland TR-909, from 1983 – the drum machine that house and techno were built on.', bank: 'RolandTR909', room: 0.5, drift: 0, parts: MACHINE },
-  '808': { id: '808', name: '808', blurb: 'The Roland TR-808, from 1980. It has no ride cymbal, so its cowbell steps in.', bank: 'RolandTR808', room: 0.4, drift: 0, parts: MACHINE },
-  linn: { id: 'linn', name: 'Linn', blurb: 'The LinnDrum, from 1982 – you’ve heard it on half the pop records of the eighties.', bank: 'LinnDrum', room: 0.6, drift: 0, parts: MACHINE },
-  classic: { id: 'classic', name: 'Classic', blurb: 'The nine sounds this kit first began with: small, quick and dry.', room: 0.5, drift: 0.012, parts: CLASSIC },
+  wood: {
+    id: 'wood',
+    name: 'Wood',
+    blurb: 'A real acoustic kit, recorded hit by hit, so no two strokes sound quite the same.',
+    room: 1,
+    drift: 0.012,
+    parts: WOOD,
+  },
+  '909': {
+    id: '909',
+    name: '909',
+    blurb: 'The Roland TR-909, from 1983 – the drum machine that house and techno were built on.',
+    bank: 'RolandTR909',
+    room: 0.5,
+    drift: 0,
+    parts: MACHINE,
+  },
+  '808': {
+    id: '808',
+    name: '808',
+    blurb: 'The Roland TR-808, from 1980. It has no ride cymbal, so its cowbell steps in.',
+    bank: 'RolandTR808',
+    room: 0.4,
+    drift: 0,
+    parts: MACHINE,
+  },
+  linn: {
+    id: 'linn',
+    name: 'Linn',
+    blurb: 'The LinnDrum, from 1982 – you’ve heard it on half the pop records of the eighties.',
+    bank: 'LinnDrum',
+    room: 0.6,
+    drift: 0,
+    parts: MACHINE,
+  },
+  classic: {
+    id: 'classic',
+    name: 'Classic',
+    blurb: 'The nine sounds this kit first began with: small, quick and dry.',
+    room: 0.5,
+    drift: 0.012,
+    parts: CLASSIC,
+  },
 };
 
 export const KIT_ORDER: KitId[] = ['wood', '909', '808', 'linn', 'classic'];
@@ -249,9 +275,7 @@ export const ALL_KITS: KitId[] = [...KIT_ORDER, ...MACHINE_LIST.map(([bank]) => 
  */
 export function kitRow(use: Record<string, number>, current: KitId, n = 5): KitId[] {
   const rank = (id: KitId): number => ALL_KITS.indexOf(id);
-  const row = [...ALL_KITS]
-    .sort((a, b) => (use[b] ?? 0) - (use[a] ?? 0) || rank(a) - rank(b))
-    .slice(0, n);
+  const row = [...ALL_KITS].sort((a, b) => (use[b] ?? 0) - (use[a] ?? 0) || rank(a) - rank(b)).slice(0, n);
   return row.includes(current) ? row : [...row, current];
 }
 
@@ -262,7 +286,16 @@ export function kitDef(id: KitId): KitDef | undefined {
   const m = MACHINE_LIST.find(([bank]) => `m:${bank}` === id);
   if (!m) return undefined;
   const [bank, maker, model] = m;
-  return { id, name: `${maker} ${model}`, short: model, blurb: `The ${maker} ${model}, from Strudel’s drum machine library.`, bank, room: 0.5, drift: 0, parts: MACHINE };
+  return {
+    id,
+    name: `${maker} ${model}`,
+    short: model,
+    blurb: `The ${maker} ${model}, from Strudel’s drum machine library.`,
+    bank,
+    room: 0.5,
+    drift: 0,
+    parts: MACHINE,
+  };
 }
 
 const CLASSIC_FILES: Record<string, string> = {
@@ -282,7 +315,10 @@ export function localBank(id: 'wood' | 'classic', base: string): Bank {
   const url = (path: string): string => new URL(path, base).href;
   if (id === 'classic') return Object.fromEntries(Object.entries(CLASSIC_FILES).map(([s, f]) => [s, [[url(`sounds/${f}.wav`)]]]));
   return Object.fromEntries(
-    Object.entries(woodLayers as Record<string, Layers>).map(([s, layers]) => [s, layers.map((takes) => takes.map((f) => url(`sounds/wood/${f}`)))]),
+    Object.entries(woodLayers as Record<string, Layers>).map(([s, layers]) => [
+      s,
+      layers.map((takes) => takes.map((f) => url(`sounds/wood/${f}`))),
+    ]),
   );
 }
 
@@ -324,7 +360,11 @@ export function machineBank(map: SampleMap, bank: string, chosen: Record<string,
 }
 
 /** A fresh variant for every sound that has more than one. */
-export function shuffled(counts: Record<string, number>, before: Record<string, number> = {}, random: () => number = Math.random): Record<string, number> {
+export function shuffled(
+  counts: Record<string, number>,
+  before: Record<string, number> = {},
+  random: () => number = Math.random,
+): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [s, n] of Object.entries(counts)) {
     if (n < 2) {

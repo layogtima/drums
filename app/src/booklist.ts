@@ -7,7 +7,8 @@ import { CORAL, PLUM, YELLOW } from './palette';
 import { isCleared, type Saved } from './store';
 
 /** How hard an exercise is: one to three dots. */
-export const dotsHtml = (level: number): string => `<span class="lv l${level}" aria-label="level ${level} of 3"><i></i><i></i><i></i></span>`;
+export const dotsHtml = (level: number): string =>
+  `<span class="lv l${level}" aria-label="level ${level} of 3"><i></i><i></i><i></i></span>`;
 
 /** The cover: the beat from the booklet's page 8, as twelve dots (hi-hat, snare, bass drum). */
 const COVER = [
@@ -52,8 +53,7 @@ export class BookList {
     const parts: [string, string][] = [['all', 'All'], ...(Object.entries(PART_NAMES) as [PartId, string][])];
     this.host.innerHTML = `
     <header class="hero">
-      <div class="cover" id="cover" aria-hidden="true">${COVER
-        .flat()
+      <div class="cover" id="cover" aria-hidden="true">${COVER.flat()
         .map((c) => `<i style="--c:${c}"></i>`)
         .join('')}</div>
       <p class="kicker">A drum kit practice room</p>
@@ -102,7 +102,8 @@ export class BookList {
   filter(): void {
     const { saved } = this;
     for (const sec of this.host.querySelectorAll<HTMLElement>('.sec')) sec.hidden = saved.part !== 'all' && sec.dataset.part !== saved.part;
-    for (const b of this.host.querySelectorAll<HTMLElement>('#parts button')) b.setAttribute('aria-pressed', String(b.dataset.part === saved.part));
+    for (const b of this.host.querySelectorAll<HTMLElement>('#parts button'))
+      b.setAttribute('aria-pressed', String(b.dataset.part === saved.part));
     this.fit();
   }
 

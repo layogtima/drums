@@ -110,7 +110,17 @@ describe('what is remembered', () => {
   it('counts days in a row', () => {
     const day = 86_400_000;
     const now = new Date(2026, 11, 14, 20).getTime();
-    const at = (d: number): LogEntry => ({ at: now - d * day, id: 'D11', title: '', bpm: 80, seconds: 60, passes: 0, clean: 0, mean: null, spread: null });
+    const at = (d: number): LogEntry => ({
+      at: now - d * day,
+      id: 'D11',
+      title: '',
+      bpm: 80,
+      seconds: 60,
+      passes: 0,
+      clean: 0,
+      mean: null,
+      spread: null,
+    });
     expect(streak([at(0), at(1), at(2), at(4)], now)).toBe(3);
     expect(streak([at(1), at(2)], now)).toBe(2); // today is still open
     expect(streak([at(3)], now)).toBe(0);

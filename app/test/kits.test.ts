@@ -1,7 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_KITS, KITS, KIT_ORDER, MACHINE_LIST, filesOf, kitDef, kitRow, machineId, layerFor, localBank, machineBank, shuffled, variantCounts, type SampleMap, type Voice } from '../src/kits';
+import {
+  ALL_KITS,
+  KITS,
+  KIT_ORDER,
+  MACHINE_LIST,
+  filesOf,
+  kitDef,
+  kitRow,
+  machineId,
+  layerFor,
+  localBank,
+  machineBank,
+  shuffled,
+  variantCounts,
+  type SampleMap,
+  type Voice,
+} from '../src/kits';
 
-const VOICES: Voice[] = ['kick', 'snare', 'rim', 'hatC', 'hatO', 'hatPedal', 'crashL', 'crashR', 'ride', 'rideBell', 'tom1', 'tom2', 'floor'];
+const VOICES: Voice[] = [
+  'kick',
+  'snare',
+  'rim',
+  'hatC',
+  'hatO',
+  'hatPedal',
+  'crashL',
+  'crashR',
+  'ride',
+  'rideBell',
+  'tom1',
+  'tom2',
+  'floor',
+];
 const BASE = 'http://localhost/';
 // Every sample that is actually in the app's public folder.
 const SHIPPED = new Set(Object.keys(import.meta.glob('../public/sounds/**/*.wav')).map((path) => path.replace('../public/', '')));
@@ -57,7 +87,11 @@ describe('the kits', () => {
   it('a machine missing a sound still answers every voice', () => {
     const bank = machineBank(MAP, 'Box');
     for (const id of KIT_ORDER.filter((k) => KITS[k].bank)) {
-      for (const v of VOICES) expect(KITS[id].parts[v].some((p) => bank[p.s]), `${id} ${v}`).toBe(true);
+      for (const v of VOICES)
+        expect(
+          KITS[id].parts[v].some((p) => bank[p.s]),
+          `${id} ${v}`,
+        ).toBe(true);
     }
     // No ride on this one: the cowbell stands in.
     expect(KITS['808'].parts.ride.find((p) => bank[p.s])?.s).toBe('cb');
@@ -84,7 +118,11 @@ describe('the kits', () => {
     const tiny: SampleMap = { _base: 'https://x/', Tiny_bd: ['bd.wav'], Tiny_sd: ['sd.wav'], Tiny_oh: ['oh.wav'] };
     const bank = machineBank(tiny, 'Tiny');
     const def = kitDef('m:CasioVL1')!;
-    for (const v of VOICES) expect(def.parts[v].some((p) => bank[p.s]), v).toBe(true);
+    for (const v of VOICES)
+      expect(
+        def.parts[v].some((p) => bank[p.s]),
+        v,
+      ).toBe(true);
   });
 
   it('shuffling changes every sound that can change', () => {

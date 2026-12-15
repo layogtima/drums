@@ -11,7 +11,12 @@ describe('the palette', () => {
     const css = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8').toLowerCase();
     const app = css('../src/style.css');
     const book = css('../../src/style.css');
-    for (const [name, value] of [['purple', PURPLE], ['plum', PLUM], ['coral', CORAL], ['yellow', YELLOW]] as const) {
+    for (const [name, value] of [
+      ['purple', PURPLE],
+      ['plum', PLUM],
+      ['coral', CORAL],
+      ['yellow', YELLOW],
+    ] as const) {
       expect(app, name).toContain(`--${name}: ${value.toLowerCase()};`);
       expect(book, name).toContain(value.toLowerCase());
     }

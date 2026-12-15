@@ -3,10 +3,26 @@ import { byDay, logHtml, minutesThisWeek } from '../src/logview';
 import type { LogEntry } from '../src/store';
 
 const at = (y: number, m: number, d: number, h = 12): number => new Date(y, m - 1, d, h).getTime();
-const entry = (when: number, id: string, seconds = 60, more: Partial<LogEntry> = {}): LogEntry => ({ at: when, id, title: `Piece ${id}`, bpm: 80, seconds, passes: 0, clean: 0, mean: null, spread: null, ...more });
+const entry = (when: number, id: string, seconds = 60, more: Partial<LogEntry> = {}): LogEntry => ({
+  at: when,
+  id,
+  title: `Piece ${id}`,
+  bpm: 80,
+  seconds,
+  passes: 0,
+  clean: 0,
+  mean: null,
+  spread: null,
+  ...more,
+});
 
 describe('the log', () => {
-  const log = [entry(at(2026, 12, 14, 9), 'W1'), entry(at(2026, 12, 14, 21), 'D11', 150), entry(at(2026, 12, 15, 8), 'S3', 45), entry(at(2026, 12, 16, 7), 'M', 30)];
+  const log = [
+    entry(at(2026, 12, 14, 9), 'W1'),
+    entry(at(2026, 12, 14, 21), 'D11', 150),
+    entry(at(2026, 12, 15, 8), 'S3', 45),
+    entry(at(2026, 12, 16, 7), 'M', 30),
+  ];
 
   it('reads newest first, a day at a time', () => {
     const days = byDay(log);
@@ -25,7 +41,11 @@ describe('the log', () => {
   });
 
   it('writes the view: the three numbers, a section a day, the click and Endless under their own marks', () => {
-    const html = logHtml([...log, entry(at(2026, 12, 16, 8), '∞∞', 90, { title: 'Endless' })], { D11: [60, 80], W1: [60] }, at(2026, 12, 16, 20));
+    const html = logHtml(
+      [...log, entry(at(2026, 12, 16, 8), '∞∞', 90, { title: 'Endless' })],
+      { D11: [60, 80], W1: [60] },
+      at(2026, 12, 16, 20),
+    );
     expect(html.match(/<section class="day">/g)?.length).toBe(3);
     expect(html).toContain('<b>3</b><span>days running</span>');
     expect(html).toContain('<b>3</b><span>tempos circled</span>');

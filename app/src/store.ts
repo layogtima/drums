@@ -86,7 +86,15 @@ function keep<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
 }
 
 function logEntry(v: unknown): LogEntry | null {
-  if (!isRecord(v) || !isNumber(v.at) || typeof v.id !== 'string' || typeof v.title !== 'string' || !isNumber(v.bpm) || !isNumber(v.seconds)) return null;
+  if (
+    !isRecord(v) ||
+    !isNumber(v.at) ||
+    typeof v.id !== 'string' ||
+    typeof v.title !== 'string' ||
+    !isNumber(v.bpm) ||
+    !isNumber(v.seconds)
+  )
+    return null;
   return {
     at: v.at,
     id: v.id,

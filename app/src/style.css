@@ -37,7 +37,15 @@
   --z-toast: 5;
   --z-unclean: 6; /* the eye that brings hidden controls back: over everything */
   color-scheme: dark;
-  font-family: 'Avenir Next', Avenir, 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    'Avenir Next',
+    Avenir,
+    'Nunito Sans',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
 
   /* Painted edges, drawn once: three drops of paint and a brush stroke, used as masks. */
   --drop1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M96.0 47.0Q96.2 50.0 95.9 53.0Q95.7 56.0 95.1 59.0Q94.5 61.9 93.6 64.8Q92.6 67.6 91.1 70.3Q89.6 72.9 87.9 75.3Q86.2 77.8 84.3 80.1Q82.4 82.4 80.0 84.2Q77.6 86.0 75.3 88.0Q73.0 89.9 70.4 91.3Q67.7 92.6 64.8 93.7Q62.0 94.7 59.0 95.2Q56.0 95.8 53.0 95.8Q50.0 95.8 47.0 95.5Q44.0 95.2 41.2 94.3Q38.4 93.5 35.5 92.7Q32.7 91.9 29.9 90.7Q27.2 89.6 24.6 88.0Q22.1 86.4 19.7 84.5Q17.4 82.6 15.5 80.3Q13.6 78.0 11.8 75.5Q10.1 73.0 8.6 70.4Q7.1 67.8 5.9 65.0Q4.7 62.1 4.2 59.1Q3.7 56.1 3.7 53.0Q3.7 50.0 4.0 47.0Q4.3 44.0 5.1 41.1Q5.8 38.2 6.8 35.3Q7.7 32.5 8.8 29.7Q10.0 26.9 11.6 24.4Q13.3 21.8 15.4 19.7Q17.5 17.5 19.8 15.6Q22.1 13.6 24.6 12.0Q27.2 10.4 29.8 9.0Q32.4 7.6 35.3 6.6Q38.1 5.6 41.1 5.2Q44.0 4.8 47.0 4.5Q50.0 4.3 52.9 4.9Q55.9 5.5 58.8 6.0Q61.7 6.4 64.6 7.1Q67.5 7.7 70.3 8.9Q73.1 10.1 75.8 11.5Q78.5 12.9 80.7 14.9Q83.0 17.0 85.0 19.3Q87.0 21.6 88.6 24.2Q90.1 26.8 91.4 29.6Q92.6 32.4 93.7 35.2Q94.8 38.0 95.3 41.0Q95.8 44.0 96.0 47.0Z'/%3E%3C/svg%3E");
@@ -144,8 +152,7 @@ button:disabled {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   /* One column, at most 880px wide, centred by its own padding. */
-  padding: calc(var(--sat) + 22px) max(calc(var(--sar) + 20px), calc(50% - 440px)) 64px
-    max(calc(var(--sal) + 20px), calc(50% - 440px));
+  padding: calc(var(--sat) + 22px) max(calc(var(--sar) + 20px), calc(50% - 440px)) 64px max(calc(var(--sal) + 20px), calc(50% - 440px));
 }
 
 body[data-view='book'] #book,
@@ -385,7 +392,6 @@ body:not(.playing) .cover i {
   letter-spacing: -0.045em;
 }
 
-
 #parts {
   position: sticky;
   top: calc(-1 * var(--sat) - 22px);
@@ -403,9 +409,13 @@ body:not(.playing) .cover i {
    fades out at its sides and below, so the list slides under it rather than into a box. */
 #parts.stuck {
   background: var(--bg);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent), linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  -webkit-mask-image:
+    linear-gradient(#000 calc(100% - 16px), transparent),
+    linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(#000 calc(100% - 16px), transparent), linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image:
+    linear-gradient(#000 calc(100% - 16px), transparent),
+    linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   mask-composite: intersect;
 }
 
@@ -1015,7 +1025,6 @@ svg.music .ev.now {
   transition: color 0.2s;
 }
 
-
 .sounds [data-kit][aria-pressed='true'] {
   color: var(--ink);
 }
@@ -1113,7 +1122,10 @@ body[data-view='log'] #dock {
   border-radius: 50%;
   background: var(--quiet);
   opacity: 0.6;
-  transition: transform 0.3s ease-out, background 0.3s, opacity 0.3s;
+  transition:
+    transform 0.3s ease-out,
+    background 0.3s,
+    opacity 0.3s;
 }
 
 #dots i.on {
@@ -1167,8 +1179,7 @@ body[data-view='log'] #dock {
   border-radius: 50%;
   background:
     radial-gradient(circle at 36% 32%, rgba(255, 255, 255, 0.22) 0, transparent 44%),
-    radial-gradient(circle, transparent 0 64%, color-mix(in srgb, var(--purple) 28%, transparent) 94%, transparent 100%),
-    var(--pc);
+    radial-gradient(circle, transparent 0 64%, color-mix(in srgb, var(--purple) 28%, transparent) 94%, transparent 100%), var(--pc);
   -webkit-mask: var(--drop2) center / 100% 100% no-repeat;
   mask: var(--drop2) center / 100% 100% no-repeat;
 }
@@ -1340,7 +1351,9 @@ body.playing .play {
   opacity: 0;
   transform: translate(-50%, -16px);
   pointer-events: none;
-  transition: opacity 0.2s, transform 0.2s;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
 }
 
 #toast.on {
@@ -1481,7 +1494,6 @@ body.wide .cover {
 body.wide .hero h1 {
   font-size: 46px;
 }
-
 
 body.wide #parts {
   top: -36px;
@@ -1866,19 +1878,29 @@ body.wide #toast {
 }
 
 @keyframes sheet-in {
-  from { opacity: 0; transform: translateY(24px); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
 }
 
 @keyframes sheet-out {
-  to { opacity: 0; transform: translateY(16px); }
+  to {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
 
 @keyframes veil-in {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes veil-out {
-  to { opacity: 0; }
+  to {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1889,7 +1911,9 @@ body.wide #toast {
     animation-duration: 0.01s;
   }
   @keyframes sheet-in {
-    from { opacity: 0; }
+    from {
+      opacity: 0;
+    }
   }
 }
 
@@ -1952,7 +1976,9 @@ body.clean #vizbar,
 body.clean #dock {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.4s, visibility 0s 0.4s;
+  transition:
+    opacity 0.4s,
+    visibility 0s 0.4s;
 }
 
 body.clean.peek:not(.viz) #nav,
@@ -2052,7 +2078,9 @@ body.clean.peek #unclean {
   padding: 14px 16px 10px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 50px color-mix(in srgb, var(--night) 55%, transparent);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 18px 50px color-mix(in srgb, var(--night) 55%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   pointer-events: auto;

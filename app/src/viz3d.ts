@@ -56,16 +56,31 @@ function turn(axis: V3, angle: number): M3 {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   const t = 1 - c;
-  return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c];
+  return [
+    t * x * x + c,
+    t * x * y + s * z,
+    t * x * z - s * y,
+    t * x * y - s * z,
+    t * y * y + c,
+    t * y * z + s * x,
+    t * x * z + s * y,
+    t * y * z - s * x,
+    t * z * z + c,
+  ];
 }
 
 function mulM(a: M3, b: M3): M3 {
   const o = new Array<number>(9);
-  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = a[r] * b[c * 3] + a[3 + r] * b[c * 3 + 1] + a[6 + r] * b[c * 3 + 2];
+  for (let c = 0; c < 3; c++)
+    for (let r = 0; r < 3; r++) o[c * 3 + r] = a[r] * b[c * 3] + a[3 + r] * b[c * 3 + 1] + a[6 + r] * b[c * 3 + 2];
   return o;
 }
 
-const apply = (m: M3, v: V3): V3 => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+const apply = (m: M3, v: V3): V3 => [
+  m[0] * v[0] + m[3] * v[1] + m[6] * v[2],
+  m[1] * v[0] + m[4] * v[1] + m[7] * v[2],
+  m[2] * v[0] + m[5] * v[1] + m[8] * v[2],
+];
 
 /** A cheap, repeatable random number. */
 function hash(n: number): number {
@@ -972,7 +987,8 @@ export class Deep implements Lights {
     this.ax6 = a6.flat();
     this.ax10 = a10.flat();
     const mids: V3[] = [];
-    for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) if (Math.abs(dot(s.V[i], s.V[j]) - 1 / Math.sqrt(5)) < 0.01) mids.push(norm(add(s.V[i], s.V[j])));
+    for (let i = 0; i < 12; i++)
+      for (let j = i + 1; j < 12; j++) if (Math.abs(dot(s.V[i], s.V[j]) - 1 / Math.sqrt(5)) < 0.01) mids.push(norm(add(s.V[i], s.V[j])));
     this.ax15 = halve(mids).flat();
     const sphere = icosphere(s, 5);
     const raw = (d: V3): [number, number] => [a6.reduce((t, a) => t + dot(d, a) ** 6, 0), a10.reduce((t, a) => t + dot(d, a) ** 12, 0)];
@@ -1214,7 +1230,11 @@ export class Deep implements Lights {
     this.ripples = this.ripples.filter((r) => r.age < 3);
     this.plunge = this.plunge > 0.003 ? this.plunge * Math.exp(-dt * 0.55) : 0;
     this.orbit += dt * (0.11 * go + 0.12 * this.lumSky);
-    this.tumble = [this.tumble[0] + dt * (0.19 * go + 0.9 * sh[G.kick]), this.tumble[1] + dt * (0.13 * go + 0.4 * sh[G.snare]), this.tumble[2] + dt * 0.07 * go];
+    this.tumble = [
+      this.tumble[0] + dt * (0.19 * go + 0.9 * sh[G.kick]),
+      this.tumble[1] + dt * (0.13 * go + 0.4 * sh[G.snare]),
+      this.tumble[2] + dt * 0.07 * go,
+    ];
     this.drift += dt * (0.1 * go + 2.4 * sh[G.hat] + 0.8 * this.lumSky);
     this.run += dt * (1.6 * go + 14 * Math.max(sh[G.tom1], sh[G.tom2], sh[G.floor]) + 6 * sh[G.ride]);
     // Out beyond the walls, in among them, and close to the membrane: the camera moves a
@@ -1279,10 +1299,46 @@ export class Deep implements Lights {
     const up = cross(right, fwd);
     const near = 0.05;
     const far = 60;
-    const P = [1 / tan[0], 0, 0, 0, 0, 1 / tan[1], 0, 0, -shift[0], -shift[1], (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
-    const V = [right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1];
+    const P = [
+      1 / tan[0],
+      0,
+      0,
+      0,
+      0,
+      1 / tan[1],
+      0,
+      0,
+      -shift[0],
+      -shift[1],
+      (far + near) / (near - far),
+      -1,
+      0,
+      0,
+      (2 * far * near) / (near - far),
+      0,
+    ];
+    const V = [
+      right[0],
+      up[0],
+      -fwd[0],
+      0,
+      right[1],
+      up[1],
+      -fwd[1],
+      0,
+      right[2],
+      up[2],
+      -fwd[2],
+      0,
+      -dot(right, eye),
+      -dot(up, eye),
+      dot(fwd, eye),
+      1,
+    ];
     const VP = this.mVP;
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) VP[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
+    for (let c = 0; c < 4; c++)
+      for (let r = 0; r < 4; r++)
+        VP[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
 
     const body = mulM(mulM(turn([0, 0, 1], this.tumble[2]), turn([1, 0, 0], this.tumble[0])), turn([0, 1, 0], this.tumble[1]));
     const wall = mulM(turn([0, 1, 0], -this.clock * 0.045), turn([1, 0, 0], 0.5));
@@ -1318,9 +1374,18 @@ export class Deep implements Lights {
     gl.uniform3fv(u.uSky0, look.sky[0]);
     gl.uniform3fv(u.uSky1, look.sky[1]);
     const rips = [0, 1, 2, 3].map((i) => this.ripples[i]);
-    gl.uniform4fv(u.uRipR, rips.map((r) => (r ? BODY + r.age * 2.2 : -9)));
-    gl.uniform4fv(u.uRipA, rips.map((r) => (r ? r.amp * Math.sin(Math.min(1, r.age * 4) * Math.PI * 0.5) * Math.exp(-r.age * 1.1) : 0)));
-    gl.uniform3fv(u['uRipCol[0]'], rips.flatMap((r) => (r?.col === 'tide' ? look.tide : look.ripple)));
+    gl.uniform4fv(
+      u.uRipR,
+      rips.map((r) => (r ? BODY + r.age * 2.2 : -9)),
+    );
+    gl.uniform4fv(
+      u.uRipA,
+      rips.map((r) => (r ? r.amp * Math.sin(Math.min(1, r.age * 4) * Math.PI * 0.5) * Math.exp(-r.age * 1.1) : 0)),
+    );
+    gl.uniform3fv(
+      u['uRipCol[0]'],
+      rips.flatMap((r) => (r?.col === 'tide' ? look.tide : look.ripple)),
+    );
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // the cell: solid, so it hides what is behind it
@@ -1481,7 +1546,16 @@ export class Deep implements Lights {
   }
 
   /** The uniforms the cell and its membrane share: where they are, and how they are pushed. */
-  private shapeUniforms(u: Uniforms, VP: Float32Array, rot: M3, modes: Float32Array, r0: number, shiver: number, thorn = [0, 0.15, 0, 0.09], thornMax = 4): void {
+  private shapeUniforms(
+    u: Uniforms,
+    VP: Float32Array,
+    rot: M3,
+    modes: Float32Array,
+    r0: number,
+    shiver: number,
+    thorn = [0, 0.15, 0, 0.09],
+    thornMax = 4,
+  ): void {
     const gl = this.gl;
     gl.uniformMatrix4fv(u.uVP, false, VP);
     gl.uniformMatrix3fv(u.uRot, false, rot);

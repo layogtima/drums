@@ -10,7 +10,23 @@ import { esc } from './dom';
 import { ENDLESS_ID } from './endless';
 import { ICON } from './icons';
 import type { Kit } from './kit';
-import { ALL_KITS, KITS, KIT_ORDER, MACHINES_URL, MACHINE_LIST, kitDef, kitRow, localBank, machineBank, machineId, shuffled, variantCounts, type Bank, type KitId, type SampleMap } from './kits';
+import {
+  ALL_KITS,
+  KITS,
+  KIT_ORDER,
+  MACHINES_URL,
+  MACHINE_LIST,
+  kitDef,
+  kitRow,
+  localBank,
+  machineBank,
+  machineId,
+  shuffled,
+  variantCounts,
+  type Bank,
+  type KitId,
+  type SampleMap,
+} from './kits';
 import type { Saved } from './store';
 
 /** What the kit bar needs from the rest of the app. */
@@ -113,7 +129,10 @@ export class KitBar {
       else makers.set(maker, [[id, model]]);
     }
     return [...makers]
-      .map(([maker, list]) => `<p><span class="mk">${maker}</span><span class="ms">${list.map(([id, model]) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${model}</button>`).join('')}</span></p>`)
+      .map(
+        ([maker, list]) =>
+          `<p><span class="mk">${maker}</span><span class="ms">${list.map(([id, model]) => `<button data-kit="${id}" aria-pressed="${id === saved.kit}">${model}</button>`).join('')}</span></p>`,
+      )
       .join('');
   }
 

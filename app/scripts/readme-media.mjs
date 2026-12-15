@@ -23,7 +23,11 @@ const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
 async function open(viewport, { phone = false, video = false, scale = 2 } = {}) {
   const ctx = await browser.newContext({
-    ignoreHTTPSErrors: true, viewport, deviceScaleFactor: video ? 1 : scale, hasTouch: phone, isMobile: phone,
+    ignoreHTTPSErrors: true,
+    viewport,
+    deviceScaleFactor: video ? 1 : scale,
+    hasTouch: phone,
+    isMobile: phone,
     ...(video ? { recordVideo: { dir: TMP, size: viewport } } : {}),
   });
   const page = await ctx.newPage();
@@ -45,14 +49,47 @@ async function clip(page, name, from, length, width, { fps = 20, quality = 72 } 
   const raw = `${TMP}${name}.webm`;
   await video.saveAs(raw);
   const cut = ['-ss', String(from), '-t', String(length), '-i', raw];
-  ff(...cut, '-vf', `fps=${fps},scale=${width}:-2:flags=lanczos`, '-c:v', 'libwebp_anim', '-quality', String(quality), '-compression_level', '4', '-loop', '0', `${OUT}${name}.webp`);
-  ff(...cut, '-vf', `fps=30,scale=${width}:-2:flags=lanczos`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '24', '-preset', 'slow', '-movflags', '+faststart', '-an', `${OUT}${name}.mp4`);
+  ff(
+    ...cut,
+    '-vf',
+    `fps=${fps},scale=${width}:-2:flags=lanczos`,
+    '-c:v',
+    'libwebp_anim',
+    '-quality',
+    String(quality),
+    '-compression_level',
+    '4',
+    '-loop',
+    '0',
+    `${OUT}${name}.webp`,
+  );
+  ff(
+    ...cut,
+    '-vf',
+    `fps=30,scale=${width}:-2:flags=lanczos`,
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-crf',
+    '24',
+    '-preset',
+    'slow',
+    '-movflags',
+    '+faststart',
+    '-an',
+    `${OUT}${name}.mp4`,
+  );
 }
 
-const setOpt = (page, opt, on) => page.evaluate(([opt, on]) => {
-  const b = document.querySelector(`[data-opt="${opt}"]`);
-  if (b && (b.getAttribute('aria-pressed') === 'true') !== on) b.click();
-}, [opt, on]);
+const setOpt = (page, opt, on) =>
+  page.evaluate(
+    ([opt, on]) => {
+      const b = document.querySelector(`[data-opt="${opt}"]`);
+      if (b && (b.getAttribute('aria-pressed') === 'true') !== on) b.click();
+    },
+    [opt, on],
+  );
 
 // The banner: the painted kit, big, with the book's cover behind it; the title and the address, and nothing else.
 // Uses the A4 PDF in ../out/, so build the booklet first if it has changed.
@@ -60,7 +97,20 @@ async function banner() {
   const pdf = new URL('../../out/hit-things-on-time-A4.pdf', import.meta.url).pathname;
   const img = (file, type) => `data:${type};base64,${readFileSync(file).toString('base64')}`;
   const pageOf = (n) => {
-    execFileSync('pdftoppm', ['-r', '150', '-jpeg', '-jpegopt', 'quality=92', '-f', String(n), '-l', String(n), '-singlefile', pdf, `${TMP}p${n}`]);
+    execFileSync('pdftoppm', [
+      '-r',
+      '150',
+      '-jpeg',
+      '-jpegopt',
+      'quality=92',
+      '-f',
+      String(n),
+      '-l',
+      String(n),
+      '-singlefile',
+      pdf,
+      `${TMP}p${n}`,
+    ]);
     return img(`${TMP}p${n}.jpg`, 'image/jpeg');
   };
   const kitArt = img(new URL('../src/assets/kit-painted.webp', import.meta.url).pathname, 'image/webp');
@@ -160,7 +210,10 @@ try {
     await still(book, 'phone-page');
     await book.locator('#nav button[data-go="kit"]').click();
     await wait(900);
-    await book.evaluate(() => { window.__hit.kit.play('kick', 1); window.__hit.kit.play('crashL', 0.9); });
+    await book.evaluate(() => {
+      window.__hit.kit.play('kick', 1);
+      window.__hit.kit.play('crashL', 0.9);
+    });
     await wait(260);
     await book.evaluate(() => window.__hit.kit.play('snare', 1));
     await wait(120);

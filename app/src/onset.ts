@@ -57,7 +57,10 @@ export class OnsetDetector {
   /** A running level for meters, 0..1. */
   level = 0;
 
-  constructor(private readonly sampleRate: number, opts: OnsetOptions = {}) {
+  constructor(
+    private readonly sampleRate: number,
+    opts: OnsetOptions = {},
+  ) {
     this.ratio = opts.ratio ?? 3.2;
     this.floor = opts.floor ?? 0.012;
     this.hold = Math.round((opts.hold ?? 0.055) * sampleRate);

@@ -15,7 +15,9 @@ const check = (name, ok, detail) => {
 };
 
 try {
-  const page = await (await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })).newPage();
+  const page = await (
+    await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+  ).newPage();
   page.on('pageerror', (e) => console.log('pageerror', String(e)));
   await page.goto(url);
   await page.waitForFunction(() => window.__hit);
@@ -79,7 +81,14 @@ try {
       }
     }
     const means = fr.map((f) => f.mean);
-    return { step, tileStep, swing, flashes, range: Math.max(...means) - Math.min(...means), meanLevel: means.reduce((a, b) => a + b, 0) / means.length };
+    return {
+      step,
+      tileStep,
+      swing,
+      flashes,
+      range: Math.max(...means) - Math.min(...means),
+      meanLevel: means.reduce((a, b) => a + b, 0) / means.length,
+    };
   };
   const f3 = (x) => x.toFixed(3);
 
@@ -90,20 +99,36 @@ try {
     const rest = await run(360, {}, neon);
     const r = stats(rest);
     const sw = rest.map((f) => f.swell);
-    check(`${look}: calm at rest`, r.range <= 0.02 && r.step <= 0.003, `brightness range ${f3(r.range)}, largest step ${f3(r.step)}, mean ${f3(r.meanLevel)}`);
-    check(`${look}: alive at rest`, Math.max(...sw) - Math.min(...sw) > 0.005, `heartbeat swell range ${f3(Math.max(...sw) - Math.min(...sw))}`);
+    check(
+      `${look}: calm at rest`,
+      r.range <= 0.02 && r.step <= 0.003,
+      `brightness range ${f3(r.range)}, largest step ${f3(r.step)}, mean ${f3(r.meanLevel)}`,
+    );
+    check(
+      `${look}: alive at rest`,
+      Math.max(...sw) - Math.min(...sw) > 0.005,
+      `heartbeat swell range ${f3(Math.max(...sw) - Math.min(...sw))}`,
+    );
 
     // B. four hits a second, then eighth-note hats with a crash every half second
     const four = {};
     const pattern = ['kick', 'hatC', 'snare', 'hatC'];
     for (let i = 0; i < 16; i++) four[i * 15] = [pattern[i % 4]];
     const b = stats(await run(240, four, neon));
-    check(`${look}: no flash at four hits a second`, b.flashes === 0 && b.step <= 0.012 && b.tileStep <= 0.03, `flashes ${b.flashes}, largest frame step ${f3(b.step)}, largest tile step ${f3(b.tileStep)}, tile swing in a quarter second ${f3(b.swing)}`);
+    check(
+      `${look}: no flash at four hits a second`,
+      b.flashes === 0 && b.step <= 0.012 && b.tileStep <= 0.03,
+      `flashes ${b.flashes}, largest frame step ${f3(b.step)}, largest tile step ${f3(b.tileStep)}, tile swing in a quarter second ${f3(b.swing)}`,
+    );
     await run(240, {}, neon);
     const busy = {};
     for (let i = 0; i < 32; i++) busy[i * 7] = i % 4 === 0 ? ['hatC', 'crashL', 'kick'] : i % 2 ? ['hatC'] : ['hatC', 'snare'];
     const c = stats(await run(224, busy, neon));
-    check(`${look}: no flash when it is busy`, c.flashes === 0 && c.step <= 0.012 && c.tileStep <= 0.03, `flashes ${c.flashes}, largest frame step ${f3(c.step)}, largest tile step ${f3(c.tileStep)}, tile swing ${f3(c.swing)}`);
+    check(
+      `${look}: no flash when it is busy`,
+      c.flashes === 0 && c.step <= 0.012 && c.tileStep <= 0.03,
+      `flashes ${c.flashes}, largest frame step ${f3(c.step)}, largest tile step ${f3(c.tileStep)}, tile swing ${f3(c.swing)}`,
+    );
     await run(300, {}, neon);
 
     // C. each drum answers, and within three frames

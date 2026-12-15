@@ -44,9 +44,17 @@ try {
 
   // The icon, drawn at each size it is needed in. Its dots sit well inside the middle 80%, so it masks safely.
   const icon = data(join(PUB, 'icon.svg'), 'image/svg+xml');
-  for (const [name, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512], ['favicon-32.png', 32]]) {
+  for (const [name, size] of [
+    ['apple-touch-icon.png', 180],
+    ['icon-192.png', 192],
+    ['icon-512.png', 512],
+    ['favicon-32.png', 32],
+  ]) {
     await p.setViewportSize({ width: size, height: size });
-    await p.setContent(`<style>*{margin:0}</style><img src="${name === 'favicon-32.png' ? data(join(PUB, 'favicon.svg'), 'image/svg+xml') : icon}" width="${size}" height="${size}" style="display:block">`, { waitUntil: 'load' });
+    await p.setContent(
+      `<style>*{margin:0}</style><img src="${name === 'favicon-32.png' ? data(join(PUB, 'favicon.svg'), 'image/svg+xml') : icon}" width="${size}" height="${size}" style="display:block">`,
+      { waitUntil: 'load' },
+    );
     await p.screenshot({ path: join(name === 'favicon-32.png' ? TMP : PUB, name), omitBackground: true });
   }
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(TMP, 'favicon-32.png'), join(PUB, 'favicon.ico')]);

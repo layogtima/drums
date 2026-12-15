@@ -137,7 +137,8 @@ let cleanTold = false;
 const micLatency = (): number => saved.micLatency ?? audio.outputLatency + 0.03;
 const judging = (): boolean => ear.active || (session?.kitHits ?? 0) > 0;
 /** Saved as the desk really is: the fold that hiding the controls makes is temporary, and is not written down. */
-const persist = (): void => save(cleanSides ? { ...saved, bookOpen: cleanSides.book, pageOpen: cleanSides.page, kitOpen: cleanSides.kit } : saved);
+const persist = (): void =>
+  save(cleanSides ? { ...saved, bookOpen: cleanSides.book, pageOpen: cleanSides.page, kitOpen: cleanSides.kit } : saved);
 
 // ── choosing what to play ────────────────────────────────────────────────────
 
@@ -419,7 +420,15 @@ function closePass(pass: number): void {
   if (!stats.expected) {
     if (!free.length) return;
     // An improvised pass: judged against the grid, never against the page.
-    stats = { ...summarize(pass, free.map((ms) => ({ key: 0, pass, ms })), 0, 0), clean: false };
+    stats = {
+      ...summarize(
+        pass,
+        free.map((ms) => ({ key: 0, pass, ms })),
+        0,
+        0,
+      ),
+      clean: false,
+    };
     last = stats;
     const lean = stats.mean < -CLEAN.mean ? 'Ahead of the beat.' : stats.mean > CLEAN.mean ? 'Behind the beat.' : 'On the beat.';
     say(lean);
@@ -621,7 +630,12 @@ function layout(): void {
   const bottom = (dockTop > 0 ? dockTop : innerHeight) - m;
   if (clean && !viz) {
     // Controls hidden: the kit has the whole screen.
-    layKit((parseFloat(cs.paddingLeft) || 0) + m, (parseFloat(cs.paddingTop) || 0) + m, innerWidth - (parseFloat(cs.paddingRight) || 0) - m, innerHeight - (parseFloat(cs.paddingBottom) || 0) - m);
+    layKit(
+      (parseFloat(cs.paddingLeft) || 0) + m,
+      (parseFloat(cs.paddingTop) || 0) + m,
+      innerWidth - (parseFloat(cs.paddingRight) || 0) - m,
+      innerHeight - (parseFloat(cs.paddingBottom) || 0) - m,
+    );
   } else if (wide) {
     placeDeskKit();
   } else {
@@ -791,7 +805,11 @@ function setClean(on: boolean, redraw = true): void {
   renderHide();
   if (on && !cleanTold) {
     cleanTold = true;
-    toast(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Controls hidden. Move to the edge of the screen to find them, or press C.' : 'Controls hidden. The eye in the corner brings them back.');
+    toast(
+      matchMedia('(hover: hover) and (pointer: fine)').matches
+        ? 'Controls hidden. Move to the edge of the screen to find them, or press C.'
+        : 'Controls hidden. The eye in the corner brings them back.',
+    );
   }
   if (redraw) show(view);
 }
@@ -900,8 +918,11 @@ function renderTempo(): void {
   if (!host) return;
   host.innerHTML =
     ex.tempos
-      .map((t) => `<button data-bpm="${t}" class="${isCleared(saved, ex.id, t) ? 'cleared' : ''}" aria-pressed="${t === bpm}">${t}</button>`)
-      .join('') + `<span class="when">${ex.id === 'M' ? 'tap the number below in time to set it by ear' : 'three clean passes and a tempo is circled'}</span>`;
+      .map(
+        (t) => `<button data-bpm="${t}" class="${isCleared(saved, ex.id, t) ? 'cleared' : ''}" aria-pressed="${t === bpm}">${t}</button>`,
+      )
+      .join('') +
+    `<span class="when">${ex.id === 'M' ? 'tap the number below in time to set it by ear' : 'three clean passes and a tempo is circled'}</span>`;
 }
 
 function renderFeedback(line: string, free = false): void {
@@ -920,7 +941,11 @@ function renderFeedback(line: string, free = false): void {
   $('stats').textContent = bits.join(' · ');
   const n = session?.streak ?? 0;
   [...$('streak').children].forEach((el, i) => el.classList.toggle('on', i < n));
-  $('streaksay').textContent = free ? '' : n > 0 ? `${n} clean in a row – three and the tempo is circled.` : 'Play three clean passes in a row and this tempo is circled.';
+  $('streaksay').textContent = free
+    ? ''
+    : n > 0
+      ? `${n} clean in a row – three and the tempo is circled.`
+      : 'Play three clean passes in a row and this tempo is circled.';
   $('zero').hidden = !(ear.active && last.hit >= 4 && Math.abs(last.mean) > 15 && last.spread < 40);
   drawStrip();
 }
@@ -1281,8 +1306,7 @@ function bind(): void {
       // Focus: just the page; from there, everything back.
       const focus = saved.pageOpen && !saved.bookOpen && !saved.kitOpen;
       setSides(focus, true, focus);
-    }
-    else if (e.code === 'Space' || e.code === 'Enter') {
+    } else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       if (!e.repeat) {
         if (transport.playing) stop();
@@ -1373,5 +1397,25 @@ requestAnimationFrame(frame);
 if (saved.last === ENDLESS_ID) void selectEndless(null);
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-  Object.assign(window, { __hit: { audio, transport, scorer, ear, kit, room, get lights() { return lights; }, set frozen(on: boolean) { frozen = on; }, saved, onMic, chooseKit: (id: string, announce?: boolean) => kitbar.choose(id, announce), setViz, state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts: kitbar.counts, run, shownPass }) } });
+  Object.assign(window, {
+    __hit: {
+      audio,
+      transport,
+      scorer,
+      ear,
+      kit,
+      room,
+      get lights() {
+        return lights;
+      },
+      set frozen(on: boolean) {
+        frozen = on;
+      },
+      saved,
+      onMic,
+      chooseKit: (id: string, announce?: boolean) => kitbar.choose(id, announce),
+      setViz,
+      state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts: kitbar.counts, run, shownPass }),
+    },
+  });
 }

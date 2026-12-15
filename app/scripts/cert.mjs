@@ -13,8 +13,23 @@ if (!existsSync('.cert/cert.pem')) {
   const alt = ['DNS:localhost', 'IP:127.0.0.1', ...ips.map((ip) => `IP:${ip}`)].join(',');
   execFileSync(
     'openssl',
-    ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365', '-keyout', '.cert/key.pem', '-out', '.cert/cert.pem',
-      '-subj', '/CN=hit-things.local', '-addext', `subjectAltName=${alt}`],
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '365',
+      '-keyout',
+      '.cert/key.pem',
+      '-out',
+      '.cert/cert.pem',
+      '-subj',
+      '/CN=hit-things.local',
+      '-addext',
+      `subjectAltName=${alt}`,
+    ],
     { stdio: 'ignore' },
   );
   console.log('wrote .cert/ (self-signed, 365 days)');

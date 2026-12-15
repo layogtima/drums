@@ -129,7 +129,12 @@ export class Scorer {
     const flams = this.flams.get(pass) ?? 0;
     this.extras.delete(pass);
     this.flams.delete(pass);
-    return summarize(pass, mine.map((s) => ({ key: s.key, pass, ms: s.ms })), extras, flams);
+    return summarize(
+      pass,
+      mine.map((s) => ({ key: s.key, pass, ms: s.ms })),
+      extras,
+      flams,
+    );
   }
 }
 
@@ -155,10 +160,13 @@ export function verdict(s: PassStats): string {
   const off = Math.abs(s.mean);
   if (s.clean) return off <= 12 && s.spread <= 18 ? 'Clean, and right in the middle of every beat!' : 'Clean. Every note where it belongs.';
   if (s.hit / s.expected < 0.5) return `${s.missed} of ${s.expected} notes went missing.`;
-  if (s.mean < -CLEAN.mean) return off > 60 ? 'Rushing – you’re ahead of the click. Let it come to you.' : 'Rushing a little. Let the click lead the way.';
-  if (s.mean > CLEAN.mean) return off > 60 ? 'Dragging – the click keeps arriving first. Catch it up.' : 'Dragging a little. Lean forward into the beat.';
+  if (s.mean < -CLEAN.mean)
+    return off > 60 ? 'Rushing – you’re ahead of the click. Let it come to you.' : 'Rushing a little. Let the click lead the way.';
+  if (s.mean > CLEAN.mean)
+    return off > 60 ? 'Dragging – the click keeps arriving first. Catch it up.' : 'Dragging a little. Lean forward into the beat.';
   if (s.spread > CLEAN.spread) return 'Uneven: some notes came early, some late. Try it a touch slower.';
-  if (s.missed > s.expected * (1 - CLEAN.hitShare)) return s.missed === 1 ? 'One note slipped by without being played.' : `${s.missed} notes slipped by without being played.`;
+  if (s.missed > s.expected * (1 - CLEAN.hitShare))
+    return s.missed === 1 ? 'One note slipped by without being played.' : `${s.missed} notes slipped by without being played.`;
   if (s.extras > 1) return `${s.extras} notes that aren’t on the page.`;
   return 'Close – very nearly there.';
 }

@@ -175,7 +175,16 @@ export class Room {
     if (this.ripples.length > WAVES) this.ripples.shift();
     if (!this.sprites.length) this.sprites = [11, 23, 37, 51].map((s) => blot(s));
     const r = Math.max(rx, ry, 30) * 1.25;
-    this.blooms.push({ x, y, r, t: now, amp: Math.min(1, amp), color, turn: Math.random() * Math.PI * 2, sprite: Math.floor(Math.random() * this.sprites.length) });
+    this.blooms.push({
+      x,
+      y,
+      r,
+      t: now,
+      amp: Math.min(1, amp),
+      color,
+      turn: Math.random() * Math.PI * 2,
+      sprite: Math.floor(Math.random() * this.sprites.length),
+    });
     if (this.blooms.length > BLOOMS) this.blooms.shift();
   }
 

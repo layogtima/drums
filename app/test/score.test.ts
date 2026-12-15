@@ -23,7 +23,10 @@ describe('scoring a pass', () => {
 
   it('notices rushing', () => {
     const s = new Scorer();
-    pass(s, Array.from({ length: 16 }, (_, i) => -48 + (i % 3) * 4));
+    pass(
+      s,
+      Array.from({ length: 16 }, (_, i) => -48 + (i % 3) * 4),
+    );
     const stats = s.close(0);
     expect(stats.clean).toBe(false);
     expect(stats.mean).toBeLessThan(-40);
@@ -32,13 +35,19 @@ describe('scoring a pass', () => {
 
   it('notices dragging', () => {
     const s = new Scorer();
-    pass(s, Array.from({ length: 16 }, () => 52));
+    pass(
+      s,
+      Array.from({ length: 16 }, () => 52),
+    );
     expect(verdict(s.close(0))).toBe('Dragging a little. Lean forward into the beat.');
   });
 
   it('notices scatter that averages out', () => {
     const s = new Scorer();
-    pass(s, Array.from({ length: 16 }, (_, i) => (i % 2 ? 55 : -55)));
+    pass(
+      s,
+      Array.from({ length: 16 }, (_, i) => (i % 2 ? 55 : -55)),
+    );
     const stats = s.close(0);
     expect(Math.abs(stats.mean)).toBeLessThan(1);
     expect(stats.spread).toBeGreaterThan(50);
@@ -91,7 +100,15 @@ describe('scoring a pass', () => {
   });
 
   it('says so when nothing was heard', () => {
-    const stats = summarize(0, [{ key: 0, pass: 0, ms: null }, { key: 1, pass: 0, ms: null }], 0, 0);
+    const stats = summarize(
+      0,
+      [
+        { key: 0, pass: 0, ms: null },
+        { key: 1, pass: 0, ms: null },
+      ],
+      0,
+      0,
+    );
     expect(stats.heard).toBe(false);
     expect(verdict(stats)).toMatch(/didn’t hear a thing/);
   });
@@ -118,7 +135,10 @@ describe('scoring a pass', () => {
     for (let ms = -200; ms <= 200; ms += 7) {
       said.push(sayHit(ms), sayLean(ms), sayEven(Math.abs(ms)));
       const s = new Scorer();
-      pass(s, Array.from({ length: 16 }, (_, i) => ms / 4 + (i % 2 ? ms / 3 : -ms / 3)));
+      pass(
+        s,
+        Array.from({ length: 16 }, (_, i) => ms / 4 + (i % 2 ? ms / 3 : -ms / 3)),
+      );
       said.push(verdict(s.close(0)));
     }
     for (const line of said) expect(line).not.toMatch(/\d\s*ms\b|millisecond|±/);

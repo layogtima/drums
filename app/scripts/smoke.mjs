@@ -65,7 +65,14 @@ const browser = await chromium.launch({
 });
 
 try {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: PHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true, permissions: ['microphone'] });
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: PHONE,
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+    permissions: ['microphone'],
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -88,24 +95,52 @@ try {
   await settle();
   await shot('02-book-drills');
   await page.locator('#parts [data-part="all"]').tap();
-  const pdfs = await page.evaluate(async () => Promise.all([...document.querySelectorAll('#book .paper .dl a')].map(async (a) => {
-    const r = await fetch(a.href);
-    const head = new Uint8Array(await r.arrayBuffer()).slice(0, 5);
-    return r.ok && String.fromCharCode(...head) === '%PDF-';
-  })));
+  const pdfs = await page.evaluate(async () =>
+    Promise.all(
+      [...document.querySelectorAll('#book .paper .dl a')].map(async (a) => {
+        const r = await fetch(a.href);
+        const head = new Uint8Array(await r.arrayBuffer()).slice(0, 5);
+        return r.ok && String.fromCharCode(...head) === '%PDF-';
+      }),
+    ),
+  );
   check('offers the booklet as A4 and Letter PDFs', pdfs.length === 2 && pdfs.every(Boolean));
-  check('says which edition the PDFs are, and lists every edition', await page.evaluate(() => /^This is the \w+ edition\.$/.test(document.querySelector('.paper .ed')?.textContent ?? '') && document.querySelectorAll('.editions li').length >= 2));
+  check(
+    'says which edition the PDFs are, and lists every edition',
+    await page.evaluate(
+      () =>
+        /^This is the \w+ edition\.$/.test(document.querySelector('.paper .ed')?.textContent ?? '') &&
+        document.querySelectorAll('.editions li').length >= 2,
+    ),
+  );
   await page.locator('#about').scrollIntoViewIfNeeded();
   await page.locator('#about').tap();
   await settle();
-  check('About opens, credits and all', await page.evaluate(() => {
-    const d = document.getElementById('aboutbox');
-    return d.open && /rahul\.fl_/.test(d.textContent) && /CC BY-SA 4\.0/.test(d.textContent) && /checked by a human/i.test(d.textContent) && !/Claude|Anthropic/.test(d.textContent);
-  }));
+  check(
+    'About opens, credits and all',
+    await page.evaluate(() => {
+      const d = document.getElementById('aboutbox');
+      return (
+        d.open &&
+        /rahul\.fl_/.test(d.textContent) &&
+        /CC BY-SA 4\.0/.test(d.textContent) &&
+        /checked by a human/i.test(d.textContent) &&
+        !/Claude|Anthropic/.test(d.textContent)
+      );
+    }),
+  );
   await shot('01a-about');
-  check('it opens on the dedication', await page.evaluate(() => document.querySelector('#aboutbox h2')?.textContent === 'Dedicated to Rahul.'));
+  check(
+    'it opens on the dedication',
+    await page.evaluate(() => document.querySelector('#aboutbox h2')?.textContent === 'Dedicated to Rahul.'),
+  );
   await page.locator('#aboutclose').tap();
-  check('it fades out before it shuts', await page.evaluate(() => document.getElementById('aboutbox').classList.contains('closing') && document.getElementById('aboutbox').open));
+  check(
+    'it fades out before it shuts',
+    await page.evaluate(
+      () => document.getElementById('aboutbox').classList.contains('closing') && document.getElementById('aboutbox').open,
+    ),
+  );
   await page.waitForFunction(() => !document.getElementById('aboutbox').open, null, { timeout: 2000 }).catch(() => {});
   check('and closes', !(await page.evaluate(() => document.getElementById('aboutbox').open)));
   await page.evaluate(() => scrollTo(0, 0));
@@ -156,10 +191,15 @@ try {
   }
   check('the acoustic kit goes live', kitId === 'wood', kitId);
   // The painted kit: it is cut into its pieces, and touching a painted drum plays that drum.
-  check('the painting is cut into its pieces', await hit(() => !!window.__hit.kit.art && Object.keys(window.__hit.kit.art.layers).length >= 9));
+  check(
+    'the painting is cut into its pieces',
+    await hit(() => !!window.__hit.kit.art && Object.keys(window.__hit.kit.art.layers).length >= 9),
+  );
   for (const id of ['snare', 'kick', 'crashL', 'floor']) {
     const at = await page.evaluate((id) => {
-      const k = window.__hit.kit, p = k.P[id], v = k.view;
+      const k = window.__hit.kit,
+        p = k.P[id],
+        v = k.view;
       return [v.ox + p.x * v.s, v.oy + p.y * v.s];
     }, id);
     const before = await page.evaluate((id) => window.__hit.kit.P[id].hitT, id);
@@ -197,16 +237,27 @@ try {
   await page.waitForTimeout(3200 + 2 * 12000 + 900);
   const judged = await hit(() => {
     const s = window.__hit.state();
-    return { passes: s.session?.passes.length ?? 0, last: s.last && { hit: s.last.hit, expected: s.last.expected, mean: s.last.mean, spread: s.last.spread, clean: s.last.clean } };
+    return {
+      passes: s.session?.passes.length ?? 0,
+      last: s.last && { hit: s.last.hit, expected: s.last.expected, mean: s.last.mean, spread: s.last.spread, clean: s.last.clean },
+    };
   });
   check('judges passes played on the kit', judged.passes >= 2, `${judged.passes} passes`);
   check('hears every note', judged.last?.hit === 16 && judged.last?.expected === 16, JSON.stringify(judged.last));
-  check('a robot on the click is clean', judged.last?.clean === true, `mean ${judged.last?.mean.toFixed(1)} ms, scatter ${judged.last?.spread.toFixed(1)} ms`);
+  check(
+    'a robot on the click is clean',
+    judged.last?.clean === true,
+    `mean ${judged.last?.mean.toFixed(1)} ms, scatter ${judged.last?.spread.toFixed(1)} ms`,
+  );
   await shot('06-kit-judged');
   await page.locator('#nav [data-go="sheet"]').tap();
   await settle(500);
   check('shows what it heard', await page.locator('#fb').isVisible());
-  check('colours the notes', (await page.locator('#systems .ev.ok').count()) >= 12, `${await page.locator('#systems .ev.ok').count()} notes marked`);
+  check(
+    'colours the notes',
+    (await page.locator('#systems .ev.ok').count()) >= 12,
+    `${await page.locator('#systems .ev.ok').count()} notes marked`,
+  );
   await page.locator('#fb').scrollIntoViewIfNeeded();
   await settle();
   await shot('07-page-feedback');
@@ -232,7 +283,12 @@ try {
   await page.waitForTimeout(9000);
   const heard = await hit(() => {
     const { transport } = window.__hit;
-    return { times: window.__heard.map((o) => o.time), t0: transport.timeOf(0), spb: transport.spb, said: document.getElementById('say').textContent };
+    return {
+      times: window.__heard.map((o) => o.time),
+      t0: transport.timeOf(0),
+      spb: transport.spb,
+      said: document.getElementById('say').textContent,
+    };
   });
   const gaps = heard.times.slice(1).map((t, i) => t - heard.times[i]);
   const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
@@ -242,8 +298,16 @@ try {
   // milliseconds at the seam. Every other gap should be 0.75 s to well under a millisecond:
   // the microphone's timestamps and the metronome's run on one clock.
   const off = gaps.filter((g) => Math.abs(g - 0.75) > 0.0008);
-  check('microphone and metronome share a clock', off.length <= Math.ceil(gaps.length / 8), `gaps ${gaps.map((g) => (g * 1000).toFixed(1)).join(' ')}`);
-  check('says how each hit landed, in words', /On it|early|late/i.test(heard.said ?? '') && !/\d\s*ms\b/.test(heard.said ?? ''), heard.said);
+  check(
+    'microphone and metronome share a clock',
+    off.length <= Math.ceil(gaps.length / 8),
+    `gaps ${gaps.map((g) => (g * 1000).toFixed(1)).join(' ')}`,
+  );
+  check(
+    'says how each hit landed, in words',
+    /On it|early|late/i.test(heard.said ?? '') && !/\d\s*ms\b/.test(heard.said ?? ''),
+    heard.said,
+  );
   await page.locator('#nav [data-go="sheet"]').tap();
   await settle(400);
   await shot('08-click-listening');
@@ -280,14 +344,22 @@ try {
   check('the log is in the book, not the bottom bar', (await page.locator('#nav [data-go="log"]').count()) === 0);
   await page.locator('#openlog').tap();
   await settle();
-  check('logs what was played', /W1.*80 bpm.*clean/s.test((await page.locator('#log .day .row').first().textContent()) ?? ''), (await page.locator('#log .day .row').first().textContent())?.replace(/\s+/g, ' ').trim());
+  check(
+    'logs what was played',
+    /W1.*80 bpm.*clean/s.test((await page.locator('#log .day .row').first().textContent()) ?? ''),
+    (await page.locator('#log .day .row').first().textContent())?.replace(/\s+/g, ' ').trim(),
+  );
   await shot('10-log');
 
   // ── the kit's sound ─────────────────────────────────────────────────────
   await page.locator('#nav [data-go="kit"]').tap();
   await settle(500);
   check('the sounds are on show, no menu to open', await page.locator('#kits').isVisible());
-  check('offers five kits, the one playing underlined', (await page.locator('#kits [data-kit]').count()) === 5 && (await page.locator('#kits [data-kit="wood"]').getAttribute('aria-pressed')) === 'true');
+  check(
+    'offers five kits, the one playing underlined',
+    (await page.locator('#kits [data-kit]').count()) === 5 &&
+      (await page.locator('#kits [data-kit="wood"]').getAttribute('aria-pressed')) === 'true',
+  );
   await shot('11-kit-sounds');
   await page.locator('#kits [data-kit="classic"]').tap();
   await settle(700);
@@ -306,27 +378,46 @@ try {
     await page.locator('#shuffle').tap();
     await settle(1500);
     const after = await hit(() => JSON.stringify(window.__hit.saved.variants['909'] ?? {}));
-    check('shuffling picks new variants, without showing any codes', before !== after && !/bd:\d/.test(await page.locator('#kit').textContent()), after);
+    check(
+      'shuffling picks new variants, without showing any codes',
+      before !== after && !/bd:\d/.test(await page.locator('#kit').textContent()),
+      after,
+    );
     await shot('12-kit-909');
     // Every kit, by maker, slides up from More and stays open while you try them.
     await page.locator('#moremachines').tap();
     await settle(400);
-    check('More opens every kit, by maker, in place', (await page.locator('#drawer').isVisible()) && (await page.locator('#drawer [data-kit]').count()) >= 60 && (await page.locator('#drawer .mk').count()) > 15 && (await page.locator('#drawer [data-kit="909"]').getAttribute('aria-pressed')) === 'true');
+    check(
+      'More opens every kit, by maker, in place',
+      (await page.locator('#drawer').isVisible()) &&
+        (await page.locator('#drawer [data-kit]').count()) >= 60 &&
+        (await page.locator('#drawer .mk').count()) > 15 &&
+        (await page.locator('#drawer [data-kit="909"]').getAttribute('aria-pressed')) === 'true',
+    );
     await shot('12b-drawer');
     await page.locator('#drawer [data-kit="m:RolandTR707"]').tap();
     for (let i = 0; i < 40 && machine !== 'm:RolandTR707'; i++) {
       machine = await hit(() => window.__hit.audio.kit.id);
       if (machine !== 'm:RolandTR707') await page.waitForTimeout(250);
     }
-    check('a tap loads it and leaves the list open to try the next', machine === 'm:RolandTR707' && (await page.locator('#drawer').isVisible()) && (await page.locator('#kits [data-kit="m:RolandTR707"]').getAttribute('aria-pressed')) === 'true', machine);
+    check(
+      'a tap loads it and leaves the list open to try the next',
+      machine === 'm:RolandTR707' &&
+        (await page.locator('#drawer').isVisible()) &&
+        (await page.locator('#kits [data-kit="m:RolandTR707"]').getAttribute('aria-pressed')) === 'true',
+      machine,
+    );
     await page.locator('#dock').tap({ position: { x: 5, y: 5 } });
     await settle(200);
     check('a tap elsewhere closes it', !(await page.locator('#drawer').isVisible()));
   } else console.log('  note  no route to the drum machine samples: that check was skipped');
-  check('the sound is chosen under the painting', await hit(() => {
-    const foot = document.getElementById('kitfoot').getBoundingClientRect();
-    return foot.top > window.__hit.kit.floor().y && foot.bottom < document.getElementById('dock').getBoundingClientRect().top;
-  }));
+  check(
+    'the sound is chosen under the painting',
+    await hit(() => {
+      const foot = document.getElementById('kitfoot').getBoundingClientRect();
+      return foot.top > window.__hit.kit.floor().y && foot.bottom < document.getElementById('dock').getBoundingClientRect().top;
+    }),
+  );
   await page.locator('#kits [data-kit="wood"]').tap();
   await settle(600);
   check('back on the acoustic kit', (await hit(() => window.__hit.audio.kit.id)) === 'wood');
@@ -341,19 +432,29 @@ try {
   await page.locator('#viz').tap();
   await settle(400);
   check('the visualiser takes the screen', await hit(() => document.body.classList.contains('viz') && window.__hit.state().viz));
-  check('only the metronome is left on it', !(await page.locator('#nav').isVisible()) && !(await page.locator('#kit').isVisible()) && (await page.locator('#dock').isVisible()));
+  check(
+    'only the metronome is left on it',
+    !(await page.locator('#nav').isVisible()) && !(await page.locator('#kit').isVisible()) && (await page.locator('#dock').isVisible()),
+  );
   await shot('18-viz-resting');
   const depth = await hit(() => window.__hit.state().deep);
   check('it is drawn in depth, or has fallen back to flat', depth !== null, depth ? 'in depth' : 'flat: no WebGL 2 here');
   if (depth) {
     await page.locator('#vizlook').tap();
-    check('the colours can be swapped, and it is remembered', (await page.locator('#vizlook').getAttribute('data-look')) === 'ours' && (await hit(() => window.__hit.saved.neon)) === false);
+    check(
+      'the colours can be swapped, and it is remembered',
+      (await page.locator('#vizlook').getAttribute('data-look')) === 'ours' && (await hit(() => window.__hit.saved.neon)) === false,
+    );
     await page.locator('#vizlook').tap();
   }
   const mid = await hit(() => ({ x: innerWidth / 2, y: (40 + document.getElementById('dock').getBoundingClientRect().top) / 2 }));
   await page.touchscreen.tap(mid.x, mid.y);
   await settle(50);
-  check('touching the middle plays the bass drum', (await hit(() => window.__hit.lights.energy)) > 0.3 && (await hit(() => window.__hit.audio.scope()?.peak ?? 0)) > 0.01, await hit(() => window.__hit.lights.energy.toFixed(2)));
+  check(
+    'touching the middle plays the bass drum',
+    (await hit(() => window.__hit.lights.energy)) > 0.3 && (await hit(() => window.__hit.audio.scope()?.peak ?? 0)) > 0.01,
+    await hit(() => window.__hit.lights.energy.toFixed(2)),
+  );
   if ((await page.locator('[data-opt="demo"]').getAttribute('aria-pressed')) !== 'true') await page.locator('[data-opt="demo"]').tap();
   await page.locator('#play').tap();
   await settle(6500);
@@ -367,18 +468,22 @@ try {
   await page.locator('#play').tap();
   await page.locator('#vizclose').tap();
   await settle(300);
-  check('closing it brings the kit back', !(await hit(() => document.body.classList.contains('viz'))) && (await view()) === 'kit' && (await page.locator('#nav').isVisible()));
+  check(
+    'closing it brings the kit back',
+    !(await hit(() => document.body.classList.contains('viz'))) && (await view()) === 'kit' && (await page.locator('#nav').isVisible()),
+  );
 
   // ── other shapes ────────────────────────────────────────────────────────
   await page.setViewportSize({ width: 844, height: 390 });
   await settle(700);
   await shot('13-kit-landscape');
   // The caption under the kit (the sound row) ends above the metronome, at any shape.
-  const clear = (pg) => pg.evaluate(() => {
-    const foot = document.getElementById('kitfoot').getBoundingClientRect();
-    const dock = document.getElementById('dock').getBoundingClientRect();
-    return { foot: Math.round(foot.bottom), dock: Math.round(dock.top), ok: foot.height > 0 && foot.bottom <= dock.top + 1 };
-  });
+  const clear = (pg) =>
+    pg.evaluate(() => {
+      const foot = document.getElementById('kitfoot').getBoundingClientRect();
+      const dock = document.getElementById('dock').getBoundingClientRect();
+      return { foot: Math.round(foot.bottom), dock: Math.round(dock.top), ok: foot.height > 0 && foot.bottom <= dock.top + 1 };
+    });
   const land = await clear(page);
   check('on its side, the sound row stays clear of the metronome', land.ok, JSON.stringify(land));
   await page.setViewportSize({ width: 320, height: 640 });
@@ -388,7 +493,11 @@ try {
     const right = Math.max(...[...row.children].map((c) => c.getBoundingClientRect().right));
     return { right: Math.round(right), row: row.scrollWidth, fits: row.clientWidth, page: document.documentElement.scrollWidth };
   });
-  check('the metronome fits a 320-wide phone', narrow.right <= 320 && narrow.row <= narrow.fits + 1 && narrow.page <= 320, JSON.stringify(narrow));
+  check(
+    'the metronome fits a 320-wide phone',
+    narrow.right <= 320 && narrow.row <= narrow.fits + 1 && narrow.page <= 320,
+    JSON.stringify(narrow),
+  );
   const narrowFoot = await clear(page);
   check('and the sound row is still clear of it', narrowFoot.ok, JSON.stringify(narrowFoot));
   await shot('13a-kit-320');
@@ -412,12 +521,23 @@ try {
       }),
     ),
   );
-  check('book, page and kit sit side by side', boxes.book.w > 250 && boxes.sheet.x >= boxes.book.w - 1 && boxes.kit.x >= boxes.sheet.x + boxes.sheet.w - 1 && boxes.kit.w > 350, JSON.stringify(boxes));
+  check(
+    'book, page and kit sit side by side',
+    boxes.book.w > 250 && boxes.sheet.x >= boxes.book.w - 1 && boxes.kit.x >= boxes.sheet.x + boxes.sheet.w - 1 && boxes.kit.w > 350,
+    JSON.stringify(boxes),
+  );
   check('the metronome sits under the kit', boxes.dock.w > 350 && Math.abs(boxes.dock.x - boxes.kit.x) < 2 && boxes.dock.y > 400);
   check('the page is wider than a phone', boxes.sheet.w > 500, `${boxes.sheet.w}`);
-  check('the desk has one quiet bar instead of the phone tabs', !(await wide.locator('#nav').isVisible()) && (await wide.locator('#deskbar [data-side]:visible').count()) === 2);
+  check(
+    'the desk has one quiet bar instead of the phone tabs',
+    !(await wide.locator('#nav').isVisible()) && (await wide.locator('#deskbar [data-side]:visible').count()) === 2,
+  );
   const floor = await wide.evaluate(() => window.__hit.kit.floor());
-  check('the kit stands in its own column', !!floor && floor.x0 >= boxes.kit.x - 2 && floor.x1 <= 1440 + 2 && floor.y < boxes.dock.y, JSON.stringify(floor));
+  check(
+    'the kit stands in its own column',
+    !!floor && floor.x0 >= boxes.kit.x - 2 && floor.x1 <= 1440 + 2 && floor.y < boxes.dock.y,
+    JSON.stringify(floor),
+  );
   await wide.screenshot({ path: `${SHOTS}/14-desk.png` });
   await wide.locator('#book .row[data-id="D20"]').click();
   await wide.waitForTimeout(300);
@@ -438,17 +558,24 @@ try {
   check('the top bar has no Page or Log', (await wide.locator('#deskbar [data-side="log"], #deskbar [data-side="page"]').count()) === 0);
   await wide.locator('#openlog').click();
   await wide.waitForTimeout(300);
-  check('the log opens in the middle, from the book', (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()));
+  check(
+    'the log opens in the middle, from the book',
+    (await wide.locator('#log').isVisible()) && (await wide.locator('#book').isVisible()),
+  );
   await wide.screenshot({ path: `${SHOTS}/16-desk-log.png` });
   await wide.locator('#logback').click();
   check('its ‹ gives the page back', (await wide.evaluate(() => window.__hit.state().view)) === 'sheet');
   if (await wide.locator('#deskbar .full').isVisible()) {
     await wide.locator('#deskbar .full').click();
     await wide.waitForTimeout(300);
-    const on = await wide.evaluate(() => !!document.fullscreenElement && document.querySelector('#deskbar .full').getAttribute('aria-label') === 'Leave full screen');
+    const on = await wide.evaluate(
+      () => !!document.fullscreenElement && document.querySelector('#deskbar .full').getAttribute('aria-label') === 'Leave full screen',
+    );
     await wide.locator('#deskbar .full').click();
     await wide.waitForTimeout(300);
-    const off = await wide.evaluate(() => !document.fullscreenElement && document.querySelector('#deskbar .full').getAttribute('aria-label') === 'Full screen');
+    const off = await wide.evaluate(
+      () => !document.fullscreenElement && document.querySelector('#deskbar .full').getAttribute('aria-label') === 'Full screen',
+    );
     check('full screen goes in and comes out', on && off);
   } else check('full screen goes in and comes out', false, 'no Full control on the desk');
   // Folding columns away: the book, the kit, the page, and focus mode.
@@ -459,31 +586,82 @@ try {
     const bx = await wide.evaluate(() => document.querySelector('#deskbar [data-side="book"]').getBoundingClientRect().left);
     const kx = await wide.evaluate(() => innerWidth - document.querySelector('#deskbar [data-side="kit"]').getBoundingClientRect().right);
     check('the book and kit switches sit at the edges they fold to', bx < 40 && kx < 40, `${bx} ${kx}`);
-    check('they are panel icons, not words with dots', await wide.evaluate(() => [...document.querySelectorAll('#deskbar .side')].every((b) => b.querySelector('svg .pane') && !b.textContent.trim() && getComputedStyle(b, '::before').content === 'none')));
-    const settled = () => wide.waitForFunction(() => !document.body.classList.contains('folding'), null, { timeout: 3000 }).then(() => wide.waitForTimeout(60));
+    check(
+      'they are panel icons, not words with dots',
+      await wide.evaluate(() =>
+        [...document.querySelectorAll('#deskbar .side')].every(
+          (b) => b.querySelector('svg .pane') && !b.textContent.trim() && getComputedStyle(b, '::before').content === 'none',
+        ),
+      ),
+    );
+    const settled = () =>
+      wide.waitForFunction(() => !document.body.classList.contains('folding'), null, { timeout: 3000 }).then(() => wide.waitForTimeout(60));
     await side('book').click();
     await wide.waitForTimeout(140);
-    const mid = await wide.evaluate(() => ({ folding: document.body.classList.contains('folding'), book: parseFloat(getComputedStyle(document.body).gridTemplateColumns) }));
+    const mid = await wide.evaluate(() => ({
+      folding: document.body.classList.contains('folding'),
+      book: parseFloat(getComputedStyle(document.body).gridTemplateColumns),
+    }));
     check('it slides rather than snaps', mid.folding && mid.book > 5 && mid.book < 340, JSON.stringify(mid));
     await settled();
-    check('the book folds away and the page grows', (await wide.evaluate(() => document.body.classList.contains('nobook') && !document.getElementById('book').offsetParent)) && (await side('book').getAttribute('aria-pressed')) === 'false' && (await pageW()) > before + 100);
+    check(
+      'the book folds away and the page grows',
+      (await wide.evaluate(() => document.body.classList.contains('nobook') && !document.getElementById('book').offsetParent)) &&
+        (await side('book').getAttribute('aria-pressed')) === 'false' &&
+        (await pageW()) > before + 100,
+    );
     await wide.keyboard.press('BracketRight');
     await settled();
-    check('] folds the kit away; the metronome stays', await wide.evaluate(() => document.body.classList.contains('nokit') && !document.getElementById('kit').offsetParent && !!document.getElementById('dock').offsetParent && !window.__hit.kit.visible));
+    check(
+      '] folds the kit away; the metronome stays',
+      await wide.evaluate(
+        () =>
+          document.body.classList.contains('nokit') &&
+          !document.getElementById('kit').offsetParent &&
+          !!document.getElementById('dock').offsetParent &&
+          !window.__hit.kit.visible,
+      ),
+    );
     await wide.screenshot({ path: `${SHOTS}/17-desk-focus.png` });
-    await wide.evaluate(() => { const k = window.__hit.kit; const f = k.onStrike; window.__struck = 0; k.onStrike = (...a) => { window.__struck++; f?.(...a); }; window.__unstrike = () => { k.onStrike = f; }; });
+    await wide.evaluate(() => {
+      const k = window.__hit.kit;
+      const f = k.onStrike;
+      window.__struck = 0;
+      k.onStrike = (...a) => {
+        window.__struck++;
+        f?.(...a);
+      };
+      window.__unstrike = () => {
+        k.onStrike = f;
+      };
+    });
     await wide.keyboard.press('KeyS');
     await wide.waitForTimeout(50);
     check('the keys still play the folded kit', (await wide.evaluate(() => (window.__unstrike(), window.__struck))) > 0);
     await wide.reload();
     await wide.waitForFunction(() => window.__hit);
-    check('focus mode is remembered', await wide.evaluate(() => document.body.classList.contains('nobook') && document.body.classList.contains('nokit')));
+    check(
+      'focus mode is remembered',
+      await wide.evaluate(() => document.body.classList.contains('nobook') && document.body.classList.contains('nokit')),
+    );
     await wide.keyboard.press('Backslash');
     await settled();
-    check('\\ brings everything back', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nokit') && !!document.getElementById('book').offsetParent && !!document.getElementById('kit').offsetParent));
+    check(
+      '\\ brings everything back',
+      await wide.evaluate(
+        () =>
+          !document.body.classList.contains('nobook') &&
+          !document.body.classList.contains('nokit') &&
+          !!document.getElementById('book').offsetParent &&
+          !!document.getElementById('kit').offsetParent,
+      ),
+    );
     await wide.locator('#widen').click();
     await settled();
-    const kitOnly = await wide.evaluate(() => ({ page: !!document.getElementById('sheet').offsetParent, kit: document.getElementById('kit').getBoundingClientRect().width }));
+    const kitOnly = await wide.evaluate(() => ({
+      page: !!document.getElementById('sheet').offsetParent,
+      kit: document.getElementById('kit').getBoundingClientRect().width,
+    }));
     check('the kit’s own switch gives it the whole desk', !kitOnly.page && kitOnly.kit > 1000, JSON.stringify(kitOnly));
     await wide.screenshot({ path: `${SHOTS}/18-desk-kit.png` });
     await wide.waitForTimeout(500);
@@ -495,20 +673,38 @@ try {
     check('with the desk to itself, the sound row stays clear of the metronome', deskFoot.ok, JSON.stringify(deskFoot));
     await side('kit').click();
     await settled();
-    check('page and kit are never both away', await wide.evaluate(() => !!document.getElementById('sheet').offsetParent && !document.getElementById('kit').offsetParent));
+    check(
+      'page and kit are never both away',
+      await wide.evaluate(() => !!document.getElementById('sheet').offsetParent && !document.getElementById('kit').offsetParent),
+    );
     await side('kit').click();
     await wide.keyboard.press('BracketLeft');
     await settled();
     await wide.locator('#widen').click();
     await wide.locator('#widen').click();
     await settled();
-    check('and gives the desk back as it was', await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nokit')));
+    check(
+      'and gives the desk back as it was',
+      await wide.evaluate(
+        () =>
+          !document.body.classList.contains('nobook') &&
+          !document.body.classList.contains('nopage') &&
+          !document.body.classList.contains('nokit'),
+      ),
+    );
     // The visualiser's metronome runs the full width, even when the kit was folded away first.
     await wide.keyboard.press('BracketRight');
     await settled();
     await wide.evaluate(() => document.getElementById('viz').click());
     await wide.waitForTimeout(400);
-    check('the visualiser’s metronome is full width, whatever was folded', await wide.evaluate(() => document.body.classList.contains('viz') && Math.round(document.getElementById('dock').getBoundingClientRect().width) === innerWidth));
+    check(
+      'the visualiser’s metronome is full width, whatever was folded',
+      await wide.evaluate(
+        () =>
+          document.body.classList.contains('viz') &&
+          Math.round(document.getElementById('dock').getBoundingClientRect().width) === innerWidth,
+      ),
+    );
     await wide.keyboard.press('Escape');
     await wide.waitForTimeout(400);
     await wide.keyboard.press('BracketRight');
@@ -518,15 +714,32 @@ try {
     await wide.locator('#kit button.hide').click();
     await wide.mouse.move(720, 450);
     await wide.waitForTimeout(2300);
-    check('hide leaves only the kit', !(await shown('#deskbar')) && !(await shown('#dock')) && !(await shown('#kit .kitbar')) && (await wide.evaluate(() => document.body.classList.contains('nopage'))));
+    check(
+      'hide leaves only the kit',
+      !(await shown('#deskbar')) &&
+        !(await shown('#dock')) &&
+        !(await shown('#kit .kitbar')) &&
+        (await wide.evaluate(() => document.body.classList.contains('nopage'))),
+    );
     await wide.mouse.move(720, 895);
     await wide.waitForTimeout(350);
     check('the bottom edge brings the controls back for a moment', await shown('#dock'));
     await wide.keyboard.press('KeyC');
     await wide.waitForTimeout(150);
-    check('C brings everything back as it was', await wide.evaluate(() => !document.body.classList.contains('clean') && !document.body.classList.contains('nopage') && !document.body.classList.contains('nobook')));
+    check(
+      'C brings everything back as it was',
+      await wide.evaluate(
+        () =>
+          !document.body.classList.contains('clean') &&
+          !document.body.classList.contains('nopage') &&
+          !document.body.classList.contains('nobook'),
+      ),
+    );
     await wide.locator('#labels').click();
-    check('the names on the drums can be hidden, and it is remembered', await wide.evaluate(() => !window.__hit.kit.labels && window.__hit.saved.labels === false));
+    check(
+      'the names on the drums can be hidden, and it is remembered',
+      await wide.evaluate(() => !window.__hit.kit.labels && window.__hit.saved.labels === false),
+    );
     await wide.locator('#labels').click();
   }
   await wide.locator('#viz').click();
@@ -534,11 +747,29 @@ try {
   check('the visualiser has its own Full control', await wide.locator('#vizbar .full').isVisible());
   await wide.locator('#vizbar .hide').click();
   await wide.waitForTimeout(500);
-  check('the visualiser can hide its controls too', await wide.evaluate(() => getComputedStyle(document.getElementById('vizbar')).visibility === 'hidden' && getComputedStyle(document.getElementById('dock')).visibility === 'hidden'));
+  check(
+    'the visualiser can hide its controls too',
+    await wide.evaluate(
+      () =>
+        getComputedStyle(document.getElementById('vizbar')).visibility === 'hidden' &&
+        getComputedStyle(document.getElementById('dock')).visibility === 'hidden',
+    ),
+  );
   await wide.keyboard.press('Escape');
   await wide.waitForTimeout(150);
-  check('Esc shows them again, still in the visualiser', await wide.evaluate(() => document.body.classList.contains('viz') && !document.body.classList.contains('clean')));
-  check('the visualiser fills the desk', await wide.evaluate(() => document.body.classList.contains('viz') && !document.getElementById('book').offsetParent && !!document.getElementById('dock').offsetParent));
+  check(
+    'Esc shows them again, still in the visualiser',
+    await wide.evaluate(() => document.body.classList.contains('viz') && !document.body.classList.contains('clean')),
+  );
+  check(
+    'the visualiser fills the desk',
+    await wide.evaluate(
+      () =>
+        document.body.classList.contains('viz') &&
+        !document.getElementById('book').offsetParent &&
+        !!document.getElementById('dock').offsetParent,
+    ),
+  );
   await wide.keyboard.press('KeyS');
   await wide.waitForTimeout(50);
   check('the keyboard still plays in it', (await wide.evaluate(() => window.__hit.lights.energy)) > 0.3);
@@ -551,14 +782,24 @@ try {
   await wide.keyboard.press('Space');
   await wide.keyboard.press('Escape');
   await wide.waitForTimeout(300);
-  check('Esc leaves it, and the desk is back', await wide.evaluate(() => !document.body.classList.contains('viz') && document.body.classList.contains('wide') && !!document.getElementById('book').offsetParent));
+  check(
+    'Esc leaves it, and the desk is back',
+    await wide.evaluate(
+      () =>
+        !document.body.classList.contains('viz') &&
+        document.body.classList.contains('wide') &&
+        !!document.getElementById('book').offsetParent,
+    ),
+  );
   if ((await wide.locator('[data-opt="demo"]').getAttribute('aria-pressed')) === 'true') await wide.locator('[data-opt="demo"]').click();
   // ── next page, and the book follows ──────────────────────────────────────
   if (await wide.evaluate(() => document.body.classList.contains('nobook'))) await wide.keyboard.press('BracketLeft');
   await wide.locator('#parts [data-part="drill"]').click();
   await wide.locator('#book .row[data-id="D31"]').click();
   await wide.waitForTimeout(300);
-  await wide.evaluate(() => { document.getElementById('book').scrollTop = 0; });
+  await wide.evaluate(() => {
+    document.getElementById('book').scrollTop = 0;
+  });
   await wide.locator('#sheet #next').click();
   await wide.waitForTimeout(900);
   const followed = await wide.evaluate(() => {
@@ -568,7 +809,11 @@ try {
     const box = document.getElementById('book').getBoundingClientRect();
     return { id, here: row.classList.contains('here'), inView: r.top >= box.top && r.bottom <= box.bottom, part: window.__hit.saved.part };
   });
-  check('next page: its line in the book is marked and scrolled into view, even from another part', followed.id !== 'D31' && followed.here && followed.inView && followed.part !== 'drill', JSON.stringify(followed));
+  check(
+    'next page: its line in the book is marked and scrolled into view, even from another part',
+    followed.id !== 'D31' && followed.here && followed.inView && followed.part !== 'drill',
+    JSON.stringify(followed),
+  );
   await wide.locator('#parts [data-part="all"]').click();
 
   // ── the keyboard ─────────────────────────────────────────────────────────
@@ -577,11 +822,18 @@ try {
   const subBefore = await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed');
   await wide.keyboard.press('Enter');
   await wide.waitForTimeout(120);
-  const pressed = { sub: await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed'), playing: await wide.evaluate(() => window.__hit.transport.playing) };
+  const pressed = {
+    sub: await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed'),
+    playing: await wide.evaluate(() => window.__hit.transport.playing),
+  };
   check('Enter presses the button that has the focus', pressed.sub !== subBefore && !pressed.playing, JSON.stringify(pressed));
   await wide.keyboard.press('Space');
   await wide.waitForTimeout(120);
-  check('and so does Space', (await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed')) === subBefore && !(await wide.evaluate(() => window.__hit.transport.playing)));
+  check(
+    'and so does Space',
+    (await wide.locator('[data-opt="sub"]').getAttribute('aria-pressed')) === subBefore &&
+      !(await wide.evaluate(() => window.__hit.transport.playing)),
+  );
   await wide.evaluate(() => document.activeElement?.blur?.());
   // While About is open, the keys belong to it.
   await wide.locator('#about').scrollIntoViewIfNeeded();
@@ -594,11 +846,27 @@ try {
   await wide.keyboard.press('KeyI');
   await wide.keyboard.press('BracketLeft');
   await wide.waitForTimeout(200);
-  const behind = await wide.evaluate(() => ({ open: document.getElementById('aboutbox').open, used: Object.values(window.__hit.saved.kitUse).reduce((a, n) => a + n, 0), kit: window.__hit.saved.kit, book: !document.body.classList.contains('nobook'), playing: window.__hit.transport.playing }));
-  check('with About open, the keys do nothing behind it', behind.open && behind.used === usedBefore && behind.kit === kitWas && behind.book && !behind.playing, JSON.stringify(behind));
+  const behind = await wide.evaluate(() => ({
+    open: document.getElementById('aboutbox').open,
+    used: Object.values(window.__hit.saved.kitUse).reduce((a, n) => a + n, 0),
+    kit: window.__hit.saved.kit,
+    book: !document.body.classList.contains('nobook'),
+    playing: window.__hit.transport.playing,
+  }));
+  check(
+    'with About open, the keys do nothing behind it',
+    behind.open && behind.used === usedBefore && behind.kit === kitWas && behind.book && !behind.playing,
+    JSON.stringify(behind),
+  );
   await wide.keyboard.press('Escape');
   await wide.waitForFunction(() => !document.getElementById('aboutbox').open, null, { timeout: 2000 }).catch(() => {});
-  check('Esc closes About, and only About', await wide.evaluate(() => !document.getElementById('aboutbox').open && !document.body.classList.contains('viz') && !document.body.classList.contains('clean')));
+  check(
+    'Esc closes About, and only About',
+    await wide.evaluate(
+      () =>
+        !document.getElementById('aboutbox').open && !document.body.classList.contains('viz') && !document.body.classList.contains('clean'),
+    ),
+  );
   await wide.evaluate(() => document.getElementById('book').scrollTo(0, 0));
 
   // ── endless ──────────────────────────────────────────────────────────────
@@ -612,19 +880,28 @@ try {
   check('choosing a page while Endless loads keeps the page', overtaken.id === 'W1' && !overtaken.run, JSON.stringify(overtaken));
   await wide.locator('#book .row[data-id="E"]').click();
   await wide.waitForTimeout(800);
-  const endless = () => wide.evaluate(() => ({
-    pass: window.__hit.state().shownPass,
-    chapter: document.getElementById('chapter')?.textContent ?? '',
-    line: document.getElementById('chapterline')?.textContent ?? '',
-    now: document.querySelectorAll('#systems .sys:not(.ahead)').length,
-    ahead: document.querySelectorAll('#systems .sys.ahead').length,
-    next: document.querySelector('#systems .upnext')?.textContent ?? '',
-    ts: document.querySelectorAll('#systems .sys:not(.ahead) text.ts').length,
-  }));
+  const endless = () =>
+    wide.evaluate(() => ({
+      pass: window.__hit.state().shownPass,
+      chapter: document.getElementById('chapter')?.textContent ?? '',
+      line: document.getElementById('chapterline')?.textContent ?? '',
+      now: document.querySelectorAll('#systems .sys:not(.ahead)').length,
+      ahead: document.querySelectorAll('#systems .sys.ahead').length,
+      next: document.querySelector('#systems .upnext')?.textContent ?? '',
+      ts: document.querySelectorAll('#systems .sys:not(.ahead) text.ts').length,
+    }));
   const e0 = await endless();
-  check('Endless opens on its first chapter, with the next phrase waiting underneath', e0.chapter === 'Settle in.' && e0.line.length > 20 && e0.now === 2 && e0.ahead === 2 && e0.next.startsWith('Next:'), JSON.stringify(e0));
+  check(
+    'Endless opens on its first chapter, with the next phrase waiting underneath',
+    e0.chapter === 'Settle in.' && e0.line.length > 20 && e0.now === 2 && e0.ahead === 2 && e0.next.startsWith('Next:'),
+    JSON.stringify(e0),
+  );
   check('and its time signature is on the first line only', e0.ts === 2, `${e0.ts} figures`);
-  await wide.evaluate(() => { const t = window.__hit.transport; t.opts.countIn = false; t.setBpm(240); });
+  await wide.evaluate(() => {
+    const t = window.__hit.transport;
+    t.opts.countIn = false;
+    t.setBpm(240);
+  });
   await wide.keyboard.press('Space');
   await wide.waitForTimeout(4600);
   const e1 = await endless();
@@ -632,13 +909,21 @@ try {
   await wide.locator('[data-opt="demo"]').click();
   await wide.waitForTimeout(8500);
   const e2 = await endless();
-  check('with the demo on, it shows off', ['The drop.', 'Break.', 'Ride it out.', 'Fill city.', 'Lock in.'].includes(e2.chapter), JSON.stringify(e2));
+  check(
+    'with the demo on, it shows off',
+    ['The drop.', 'Break.', 'Ride it out.', 'Fill city.', 'Lock in.'].includes(e2.chapter),
+    JSON.stringify(e2),
+  );
   await wide.screenshot({ path: `${SHOTS}/18-endless-desk.png` });
   await wide.keyboard.press('Space');
   await wide.waitForTimeout(300);
   check('stopping sets up a fresh story from the top', (await endless()).pass === 0);
   await wide.locator('[data-opt="demo"]').click();
-  await wide.evaluate(() => { const t = window.__hit.transport; t.opts.countIn = true; t.setBpm(80); });
+  await wide.evaluate(() => {
+    const t = window.__hit.transport;
+    t.opts.countIn = true;
+    t.setBpm(80);
+  });
 
   await wide.setViewportSize({ width: 1920, height: 1080 });
   await wide.locator('#book .row[data-id="G2"]').click();
@@ -646,7 +931,10 @@ try {
   await wide.screenshot({ path: `${SHOTS}/17-desk-large.png` });
   await wide.setViewportSize({ width: 1000, height: 800 });
   await wide.waitForTimeout(400);
-  check('a narrow window falls back to one view at a time', !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav [data-go]:visible').count()) === 3);
+  check(
+    'a narrow window falls back to one view at a time',
+    !(await wide.evaluate(() => document.body.classList.contains('wide'))) && (await wide.locator('#nav [data-go]:visible').count()) === 3,
+  );
   check('no errors on the desk', deskErrors.length === 0, deskErrors.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

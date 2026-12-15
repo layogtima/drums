@@ -65,7 +65,10 @@ export class Audio {
   });
 
   constructor() {
-    this.spare = { def: KITS.classic, bank: localBank('classic', typeof document === 'undefined' ? 'http://localhost/' : document.baseURI) };
+    this.spare = {
+      def: KITS.classic,
+      bank: localBank('classic', typeof document === 'undefined' ? 'http://localhost/' : document.baseURI),
+    };
     this.fetchAll(filesOf(this.spare.def, this.spare.bank));
   }
 

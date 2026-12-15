@@ -115,10 +115,7 @@ const STORY: Chapter[] = [
   },
   {
     name: 'Quiet now.',
-    lines: [
-      'Fewer notes. Hear how much room the silence makes?',
-      'Space is part of the music. Count the rests as carefully as the notes.',
-    ],
+    lines: ['Fewer notes. Hear how much room the silence makes?', 'Space is part of the music. Count the rests as carefully as the notes.'],
     slots: ['S', 'S', 'S', 'F'],
   },
   {

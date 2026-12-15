@@ -27,40 +27,85 @@ try {
     const shot = (n) => page.screenshot({ path: `${OUT}/${name}-${n}.png` });
     const hit = (v, vel = 1) => page.evaluate(([v, vel]) => window.__hit.lights.hit(v, vel), [v, vel]);
     await shot('1-rest');
-    await hit('kick'); await wait(60); await shot('2-kick');
+    await hit('kick');
+    await wait(60);
+    await shot('2-kick');
     await wait(900);
-    await hit('snare'); await wait(90); await shot('3-snare');
+    await hit('snare');
+    await wait(90);
+    await shot('3-snare');
     await wait(900);
-    await hit('tom1'); await hit('tom2'); await hit('floor'); await hit('hatO'); await wait(80); await shot('4-toms-hat');
+    await hit('tom1');
+    await hit('tom2');
+    await hit('floor');
+    await hit('hatO');
+    await wait(80);
+    await shot('4-toms-hat');
     await wait(900);
-    await hit('crashL'); await wait(120); await shot('5-crash');
-    await wait(1100); await shot('6-plunge');
+    await hit('crashL');
+    await wait(120);
+    await shot('5-crash');
+    await wait(1100);
+    await shot('6-plunge');
     await wait(3000);
     // the camera's stages
     for (let s = 1; s <= 2; s++) {
-      await page.evaluate(() => { for (let i = 0; i < 4; i++) window.__hit.lights.beat(true); });
+      await page.evaluate(() => {
+        for (let i = 0; i < 4; i++) window.__hit.lights.beat(true);
+      });
       await wait(2200);
-      await hit('kick', 0.8); await hit('snare', 0.7); await wait(70);
+      await hit('kick', 0.8);
+      await hit('snare', 0.7);
+      await wait(70);
       await shot(`7-stage${s}`);
     }
     if (name === 'desk') {
       await page.evaluate(() => document.getElementById('vizlook').click());
-      await page.evaluate(() => { for (let i = 0; i < 8; i++) window.__hit.lights.beat(true); });
+      await page.evaluate(() => {
+        for (let i = 0; i < 8; i++) window.__hit.lights.beat(true);
+      });
       await wait(3000);
       await shot('8-ours-rest');
-      await hit('kick'); await hit('snare'); await hit('tom1'); await hit('hatO'); await wait(80);
+      await hit('kick');
+      await hit('snare');
+      await hit('tom1');
+      await hit('hatO');
+      await wait(80);
       await shot('8-ours');
       // how fast it draws
-      console.log('desk fps', await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(Math.round(n / 2)); }; requestAnimationFrame(f); })));
+      console.log(
+        'desk fps',
+        await page.evaluate(
+          () =>
+            new Promise((res) => {
+              let n = 0;
+              const t0 = performance.now();
+              const f = () => {
+                n++;
+                if (performance.now() - t0 < 2000) requestAnimationFrame(f);
+                else res(Math.round(n / 2));
+              };
+              requestAnimationFrame(f);
+            }),
+        ),
+      );
     }
     await page.close();
   }
 } finally {
   const { execSync } = await import('node:child_process');
-  const sheet = (out, files, w, layout) => execSync(`ffmpeg -v error -y ${files.map((f) => `-i ${OUT}/${f}.png`).join(' ')} -filter_complex "${files.map((_, i) => `[${i}]scale=${w}:-2[s${i}]`).join(';')};${files.map((_, i) => `[s${i}]`).join('')}xstack=inputs=${files.length}:layout=${layout}" -frames:v 1 ${OUT}/${out}.png`);
+  const sheet = (out, files, w, layout) =>
+    execSync(
+      `ffmpeg -v error -y ${files.map((f) => `-i ${OUT}/${f}.png`).join(' ')} -filter_complex "${files.map((_, i) => `[${i}]scale=${w}:-2[s${i}]`).join(';')};${files.map((_, i) => `[s${i}]`).join('')}xstack=inputs=${files.length}:layout=${layout}" -frames:v 1 ${OUT}/${out}.png`,
+    );
   sheet('desk-sheet-a', ['desk-1-rest', 'desk-2-kick', 'desk-3-snare', 'desk-4-toms-hat'], 720, '0_0|w0_0|0_h0|w0_h0');
   sheet('desk-sheet-b', ['desk-5-crash', 'desk-6-plunge', 'desk-7-stage1', 'desk-7-stage2'], 720, '0_0|w0_0|0_h0|w0_h0');
-  sheet('phone-sheet', ['phone-1-rest', 'phone-2-kick', 'phone-3-snare', 'phone-4-toms-hat', 'phone-5-crash', 'phone-7-stage2'], 390, '0_0|w0_0|w0+w1_0|w0+w1+w2_0|w0+w1+w2+w3_0|w0+w1+w2+w3+w4_0');
+  sheet(
+    'phone-sheet',
+    ['phone-1-rest', 'phone-2-kick', 'phone-3-snare', 'phone-4-toms-hat', 'phone-5-crash', 'phone-7-stage2'],
+    390,
+    '0_0|w0_0|w0+w1_0|w0+w1+w2_0|w0+w1+w2+w3_0|w0+w1+w2+w3+w4_0',
+  );
   sheet('ours-sheet', ['desk-8-ours-rest', 'desk-8-ours'], 720, '0_0|w0_0');
   await browser.close();
   await server.close();
