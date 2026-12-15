@@ -18,7 +18,7 @@
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "vizcheck": "node scripts/vizcheck.mjs",
-    "verify": "pnpm build && pnpm lint && pnpm test && pnpm smoke && pnpm vizcheck",
+    "verify": "pnpm build && pnpm lint && pnpm format:check && pnpm test && pnpm smoke && pnpm vizcheck",
     "cf:check": "pnpm build && cf deploy ./dist --dry-run",
     "cf:deploy": "pnpm verify && cf deploy ./dist",
     "bookshots": "node scripts/bookshots.mjs",
