@@ -1,7 +1,7 @@
 {
   "name": "Hit things. On time.",
   "short_name": "Hit things",
-  "description": "A free practice room for the drum kit: the music plays along, a painted kit answers, and it listens back.",
+  "description": "A free practice room for the drum kit: the music plays along, a painted kit answers, and you mark each tempo done by ear.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",
@@ -33,5 +33,11 @@
       "purpose": "maskable"
     }
   ],
-  "lang": "en-GB"
+  "lang": "en-GB",
+  "id": "/",
+  "scope": "./",
+  "categories": [
+    "music",
+    "education"
+  ]
 }

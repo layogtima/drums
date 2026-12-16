@@ -1238,6 +1238,20 @@ requestAnimationFrame(frame);
 // Endless was last on the stand: put it back (its bars load on demand).
 if (saved.last === ENDLESS_ID) void selectEndless(null);
 
+// Offline: the published app keeps a copy of itself (see public/sw.js). Not in development or tests.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !new URLSearchParams(location.search).has('debug')) {
+  addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        const urls = performance.getEntriesByType('resource').map((r) => r.name);
+        reg.active?.postMessage({ type: 'keep', urls: [location.href.split('#')[0], ...urls] });
+      })
+      .catch(() => {});
+  });
+}
+
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
   Object.assign(window, {
     __hit: {

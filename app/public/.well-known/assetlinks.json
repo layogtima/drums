@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.layogtima.drums",
+      "sha256_cert_fingerprints": [
+        "67:FB:B8:57:1D:F1:36:AE:65:8C:46:E4:01:B3:F9:1E:FA:89:A3:71:D2:63:66:1C:C0:31:39:27:79:FA:89:D8"
+      ]
+    }
+  }
+]
