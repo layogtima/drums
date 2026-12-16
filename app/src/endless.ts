@@ -170,11 +170,6 @@ export class Endless {
     this.top = Math.min(this.top, from - 1);
   }
 
-  /** How the last pass went: the story climbs on clean ones and eases off on rough ones. */
-  result(clean: boolean): void {
-    this.heat = Math.min(3, Math.max(1, this.heat + (clean ? 0.25 : -0.25)));
-  }
-
   private pick<T>(list: T[]): T {
     return list[Math.floor(this.random() * list.length)];
   }

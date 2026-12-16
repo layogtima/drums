@@ -8,12 +8,8 @@ export interface LogEntry {
   title: string;
   bpm: number;
   seconds: number;
-  /** Passes that were listened to, and how many of them were clean. */
+  /** Times through the loop. */
   passes: number;
-  clean: number;
-  /** Average offset and scatter over those passes, in ms. Null when nothing was listening. */
-  mean: number | null;
-  spread: number | null;
 }
 
 export interface Saved {
@@ -28,7 +24,9 @@ export interface Saved {
   sub: boolean;
   demo: boolean;
   countIn: boolean;
-  /** Seconds between a click being scheduled and the microphone hearing a hit played on it. */
+  /** The line that follows the music, and the notes lighting as they pass. */
+  line: boolean;
+  /** Seconds between a click being scheduled and the microphone hearing it: how the click is told from a drum. */
   micLatency: number | null;
   part: string;
   /** Which kit is sounding: see kitDef() in kits.ts. */
@@ -60,6 +58,7 @@ const DEFAULTS: Saved = {
   sub: false,
   demo: false,
   countIn: true,
+  line: true,
   micLatency: null,
   part: 'all',
   kit: 'wood',
@@ -102,9 +101,6 @@ function logEntry(v: unknown): LogEntry | null {
     bpm: v.bpm,
     seconds: v.seconds,
     passes: isNumber(v.passes) ? v.passes : 0,
-    clean: isNumber(v.clean) ? v.clean : 0,
-    mean: isNumber(v.mean) ? v.mean : null,
-    spread: isNumber(v.spread) ? v.spread : null,
   };
 }
 
@@ -128,14 +124,14 @@ export function load(storage: Pick<Storage, 'getItem'> | null = safeStorage()): 
     const v = got[k];
     if (typeof v === 'string' && v) out[k] = v;
   };
-  const flag = (k: 'click' | 'sub' | 'demo' | 'countIn' | 'neon' | 'labels' | 'bookOpen' | 'pageOpen' | 'kitOpen'): void => {
+  const flag = (k: 'click' | 'sub' | 'demo' | 'countIn' | 'line' | 'neon' | 'labels' | 'bookOpen' | 'pageOpen' | 'kitOpen'): void => {
     const v = got[k];
     if (typeof v === 'boolean') out[k] = v;
   };
   text('last');
   text('part');
   text('kit');
-  for (const k of ['click', 'sub', 'demo', 'countIn', 'neon', 'labels', 'bookOpen', 'pageOpen', 'kitOpen'] as const) flag(k);
+  for (const k of ['click', 'sub', 'demo', 'countIn', 'line', 'neon', 'labels', 'bookOpen', 'pageOpen', 'kitOpen'] as const) flag(k);
   if (typeof got.view === 'string' && VIEWS.includes(got.view)) out.view = got.view as Saved['view'];
   if (isNumber(got.micLatency)) out.micLatency = got.micLatency;
   out.bpm = keep(got.bpm, isNumber);

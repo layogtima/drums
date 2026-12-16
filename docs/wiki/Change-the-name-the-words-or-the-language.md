@@ -13,9 +13,8 @@
 | `app/scripts/share-media.mjs` | the words on the share image – then run it again |
 
 ## The words
-Almost every word a reader sees lives in one of four places:
+Almost every word a reader sees lives in one of three places:
 - **The book and the app's exercises:** `src/content.py` (page titles, introductions, notes, the history, the credits) and `src/songs.py` (the show-off pieces). Change them there and both the book and the app follow, once you've run `python3 src/build.py` and `pnpm book`.
-- **What the app says while you play:** `app/src/score.ts` – "On it.", "Rushing a little", and so on. A few of these sentences are checked word for word by the tests in `app/test/score.test.ts`, so change them in both places.
 - **Everything else in the app** – buttons, notices, hints: mostly `app/src/main.ts`, with the book list's in `booklist.ts`, the kit row's in `kitbar.ts`, the log's in `logview.ts`, and `app/index.html` for the About box and the labels screen readers hear.
 - **The README and this wiki**, which are plain Markdown.
 

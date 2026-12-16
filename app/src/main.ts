@@ -23,7 +23,6 @@ import { band, type Onset } from './onset';
 import { Pacer } from './pace';
 import { CORAL, PLUM, WHITE, YELLOW, mix } from './palette';
 import { Room } from './room';
-import { CLEAN, Scorer, grade, sayEven, sayHit, sayLean, summarize, verdict, type PassStats } from './score';
 import { Sheet } from './sheet';
 import { isCleared, load, save, type LogEntry, type Saved } from './store';
 import { buildTimeline, type Timeline } from './timeline';
@@ -43,7 +42,6 @@ let deep: boolean | null = null;
 /** For tests: stop the frame loop driving the visualiser, so a script can step it frame by frame. */
 let frozen = false;
 const ear = new Ear();
-const scorer = new Scorer();
 
 let ex: Exercise = exerciseById(saved.last) ?? clickOnly();
 /** Endless mode's writer while it is the thing on the stand, and the pass on the page. */
@@ -52,10 +50,10 @@ let shownPass = 0;
 let tl: Timeline = buildTimeline(ex);
 const transport = new Transport(audio, tl);
 transport.opts = { click: saved.click, sub: saved.sub, demo: saved.demo, countIn: saved.countIn };
-transport.listener = scorer;
 
 const pacer = new Pacer();
-const listenBtn = $('listen');
+/** The listen switches: one on the kit's bar, one on the visualiser's. */
+let listenBtns: HTMLElement[] = [];
 const canvas = $<HTMLCanvasElement>('stage');
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 room.mount($<HTMLCanvasElement>('paper'));
@@ -80,6 +78,7 @@ const kitbar = new KitBar($('kit'), {
   stand: () => ({ id: ex.id, title: ex.title }),
   clean: () => clean,
   rendered: () => {
+    syncListen();
     footAt = '';
     renderWiden();
   },
@@ -102,40 +101,27 @@ const desk = new Desk({
 interface Session {
   startedAt: number;
   bpm: number;
-  /** Passes that were judged. */
-  passes: PassStats[];
-  /** Clean passes in a row. */
-  streak: number;
-  /** Passes spoiled by a tempo change. */
-  skip: Set<number>;
-  /** Pass → the heard time after which it can be summed up. */
-  closing: Map<number, number>;
-  /** Hits on the on-screen kit or over MIDI. */
-  kitHits: number;
-  /** What the microphone heard before the first pass, for measuring latency. */
+  /** Times through the loop, finished. */
+  passes: number;
+  /** What the microphone heard during the count-in: that is the click, and how loud it sounds from here. */
   countHits: Onset[];
-  /** Offsets of hits in improvised bars, against the nearest eighth note. */
-  freeMs: number[];
   calibrated: boolean;
 }
 
 let session: Session | null = null;
-/** The dots on the timing strip: where in the loop, and how far off. */
-let strip: { x: number; ms: number | null }[] = [];
-/** The pass before, drawn faint underneath so the strip is never bare. */
-let stripBefore: typeof strip = [];
-let last: PassStats | null = null;
 /** How loud the click is at the microphone, when it can hear it at all. */
 let clickPeak = 0;
 let wakeLock: WakeLockSentinel | null = null;
-/** Controls hidden: only the kit, or only the visualiser. They come back near the edges of the screen. */
+/** Controls hidden: only the kit, only the visualiser, or only the notes. They come back near the edges of the screen. */
 let clean = false;
+/** What is left showing while they are hidden. */
+let cleanOf: 'kit' | 'page' = 'kit';
 let cleanSides: { book: boolean; page: boolean; kit: boolean } | null = null;
 let peekTimer = 0;
 let cleanTold = false;
+let notesTold = false;
 
 const micLatency = (): number => saved.micLatency ?? audio.outputLatency + 0.03;
-const judging = (): boolean => ear.active || (session?.kitHits ?? 0) > 0;
 /** Saved as the desk really is: the fold that hiding the controls makes is temporary, and is not written down. */
 const persist = (): void =>
   save(cleanSides ? { ...saved, bookOpen: cleanSides.book, pageOpen: cleanSides.page, kitOpen: cleanSides.kit } : saved);
@@ -159,9 +145,6 @@ function select(next: Exercise, go: View | null = 'sheet'): void {
   transport.timeline = tl;
   transport.setBpm(defaultBpm(ex));
   saved.last = ex.id;
-  last = null;
-  strip = [];
-  stripBefore = [];
   persist();
   renderSheet();
   kitbar.render();
@@ -213,11 +196,6 @@ function rewriteEndless(): void {
   turnPhrase(shownPass);
 }
 
-/** The phrase for a pass, from whichever writer is running, or the plain loop. */
-function phraseTl(pass: number): Timeline {
-  return run ? run.phrase(pass).tl : tl;
-}
-
 /** Endless: put a pass's phrase on the page, with the next one waiting underneath. */
 function turnPhrase(pass: number): void {
   if (!run) return;
@@ -237,23 +215,7 @@ function neighbour(step: number): Exercise | null {
 
 function play(): void {
   if (transport.playing) return;
-  scorer.reset();
-  scorer.reach = Math.min(0.12, Math.max(0.05, 0.45 * tl.minGap * transport.spb));
-  session = {
-    startedAt: performance.now(),
-    bpm: transport.bpm,
-    passes: [],
-    streak: 0,
-    skip: new Set(),
-    closing: new Map(),
-    kitHits: 0,
-    countHits: [],
-    freeMs: [],
-    calibrated: false,
-  };
-  strip = [];
-  stripBefore = [];
-  sheet?.clearMarks();
+  session = { startedAt: performance.now(), bpm: transport.bpm, passes: 0, countHits: [], calibrated: false };
   transport.start();
   if (!transport.playing) {
     session = null;
@@ -267,6 +229,8 @@ function play(): void {
     })
     .catch(() => {});
   syncPlay();
+  // The count-in is the moment to find the music, not the first bar.
+  if (view === 'sheet') sheet?.reveal();
 }
 
 function stop(): void {
@@ -287,20 +251,8 @@ function stop(): void {
   syncPlay();
   if (!s) return;
   const seconds = Math.round((performance.now() - s.startedAt) / 1000);
-  if (seconds < 12 && !s.passes.length) return;
-  const judged = s.passes.filter((p) => p.hit > 0);
-  const n = judged.reduce((a, p) => a + p.hit, 0);
-  const entry: LogEntry = {
-    at: Date.now(),
-    id: ex.id,
-    title: ex.title,
-    bpm: s.bpm,
-    seconds,
-    passes: s.passes.length,
-    clean: s.passes.filter((p) => p.clean).length,
-    mean: n ? Math.round(judged.reduce((a, p) => a + p.mean * p.hit, 0) / n) : null,
-    spread: n ? Math.round(judged.reduce((a, p) => a + p.spread * p.hit, 0) / n) : null,
-  };
+  if (seconds < 12 && !s.passes) return;
+  const entry: LogEntry = { at: Date.now(), id: ex.id, title: ex.title, bpm: s.bpm, seconds, passes: s.passes };
   saved.log.push(entry);
   persist();
   if (view === 'log') renderLog();
@@ -315,40 +267,12 @@ function setBpm(bpm: number): void {
   // A held − or + changes the tempo nine times a second: it is written down once it settles.
   clearTimeout(bpmTimer);
   bpmTimer = window.setTimeout(persist, 300);
-  if (session) {
-    // The pass in progress straddles two tempos: it does not count.
-    const pass = Math.floor(transport.beatAt(audio.now) / tl.beats);
-    session.skip.add(pass);
-    session.streak = 0;
-    session.bpm = transport.bpm;
-    scorer.reset();
-  }
+  if (session) session.bpm = transport.bpm;
   renderTempo();
 }
 
-// ── hits ─────────────────────────────────────────────────────────────────────
-
-/** A hit at `time` on the audio clock, with latency already taken out. */
-function onHit(time: number): void {
-  if (!session || !transport.playing) return;
-  const res = scorer.hit(time);
-  const beat = transport.beatAt(time);
-  const x = (((beat % tl.beats) + tl.beats) % tl.beats) / tl.beats;
-  if (res.kind === 'note') {
-    // In endless mode an early hit can belong to the phrase that has not reached the page yet.
-    if (!run || res.pass === shownPass) sheet?.mark(res.key, grade(res.ms));
-    const ptl = phraseTl(res.pass);
-    strip.push({ x: ptl.onsets[res.key].beat / ptl.beats, ms: res.ms });
-    say(sayHit(res.ms));
-  } else if (res.kind === 'free' && beat >= -0.25) {
-    // Nothing written here, so the nearest eighth note is the mark.
-    const ms = (beat - Math.round(beat * 2) / 2) * transport.spb * 1000;
-    session.freeMs.push(ms);
-    strip.push({ x, ms });
-    say(sayHit(ms));
-  }
-  drawStrip();
-}
+// ── the microphone ───────────────────────────────────────────────────────────
+// It judges nothing. It lets your real drums light the painted kit and move the visualiser.
 
 function onMic(o: Onset): void {
   const b = band(o);
@@ -371,11 +295,7 @@ function onMic(o: Onset): void {
   // Your real kit, heard: the painted one answers it. Not while the demo is playing it already.
   else if (kit.visible && !isClick && !(transport.playing && transport.opts.demo)) kit.show(voice, loudness);
   else room.ripple(f ? (f.x0 + f.x1) / 2 : innerWidth / 2, (f?.y ?? innerHeight * 0.68) - 60, color, loudness, T);
-  if (!session || !transport.playing) return;
-  if (o.time < transport.timeOf(0) + 0.3) session.countHits.push(o);
-  if (isClick) return;
-  if (o.time - lat < transport.timeOf(0) - scorer.reach) return;
-  onHit(o.time - lat);
+  if (session && transport.playing && o.time < transport.timeOf(0) + 0.3) session.countHits.push(o);
 }
 
 /**
@@ -407,51 +327,6 @@ function calibrate(): void {
   saved.micLatency = delays[delays.length >> 1];
   clickPeak = peaks[peaks.length >> 1];
   persist();
-  say('I heard the click – we’re in step now.');
-}
-
-function closePass(pass: number): void {
-  const s = session;
-  if (!s) return;
-  let stats = scorer.close(pass);
-  const free = s.freeMs;
-  s.freeMs = [];
-  if (s.skip.has(pass) || !judging()) return;
-  if (!stats.expected) {
-    if (!free.length) return;
-    // An improvised pass: judged against the grid, never against the page.
-    stats = {
-      ...summarize(
-        pass,
-        free.map((ms) => ({ key: 0, pass, ms })),
-        0,
-        0,
-      ),
-      clean: false,
-    };
-    last = stats;
-    const lean = stats.mean < -CLEAN.mean ? 'Ahead of the beat.' : stats.mean > CLEAN.mean ? 'Behind the beat.' : 'On the beat.';
-    say(lean);
-    renderFeedback(lean, true);
-    return;
-  }
-  s.passes.push(stats);
-  last = stats;
-  run?.result(stats.clean);
-  s.streak = stats.clean ? s.streak + 1 : 0;
-  const line = verdict(stats);
-  say(stats.clean ? `${line} ${s.streak} of 3.` : line);
-  renderFeedback(line);
-  if (s.streak >= 3) {
-    s.streak = 0;
-    const list = (saved.cleared[ex.id] ??= []);
-    if (!list.includes(transport.bpm)) list.push(transport.bpm);
-    persist();
-    renderTempo();
-    book.row(ex.id);
-    room.ripple(innerWidth / 2, innerHeight / 2, YELLOW, 1, T);
-    toast(`Three clean passes at ${transport.bpm}! That tempo is circled. Ready for ${transport.bpm + 5}?`);
-  }
 }
 
 // ── frame ────────────────────────────────────────────────────────────────────
@@ -496,28 +371,7 @@ function frame(ms: number): void {
         if (cue.pass === 0) {
           calibrate();
           if ($('say').textContent?.length === 1) say('');
-        } else {
-          // Late notes, and the microphone's own delay, get a moment before the pass is summed up.
-          session.closing.set(cue.pass - 1, cue.time + scorer.reach + (ear.active ? micLatency() + 0.08 : 0.05));
-        }
-        stripBefore = strip;
-        strip = [];
-        drawStrip();
-      }
-    }
-    const lag = ear.active ? micLatency() + 0.05 : 0;
-    if (judging()) {
-      for (const j of scorer.missed(heard - lag)) {
-        if (!run || j.pass === shownPass) sheet?.mark(j.key, 'miss');
-        const ptl = phraseTl(j.pass);
-        strip.push({ x: ptl.onsets[j.key].beat / ptl.beats, ms: null });
-        drawStrip();
-      }
-    }
-    for (const [pass, at] of session.closing) {
-      if (heard >= at) {
-        session.closing.delete(pass);
-        closePass(pass);
+        } else session.passes = cue.pass;
       }
     }
     const beat = transport.beatAt(heard);
@@ -525,7 +379,7 @@ function frame(ms: number): void {
   }
   sheet?.tick(T);
 
-  if (ear.active) listenBtn.style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
+  if (ear.active) for (const b of listenBtns) b.style.setProperty('--lv', String(Math.min(1, ear.level * 6)));
 
   kit.still = calm.matches;
   room.still = calm.matches;
@@ -652,7 +506,8 @@ function layout(): void {
 function show(next: View): void {
   // On a wide screen the book and the kit are always there; only the middle changes.
   if (wide && (next === 'book' || next === 'kit')) next = 'sheet';
-  if (clean && !viz && !wide && next !== 'kit') setClean(false, false);
+  // On a phone, hidden controls belong to one view: leaving it brings them back.
+  if (clean && !viz && !wide && next !== (cleanOf === 'kit' ? 'kit' : 'sheet')) setClean(false, false);
   view = next;
   saved.view = next;
   persist();
@@ -672,7 +527,6 @@ function show(next: View): void {
   if (next === 'log') renderLog();
   if (next === 'book' || wide) renderBookProgress();
   layout();
-  if (next === 'sheet') drawStrip();
 }
 
 /**
@@ -717,10 +571,20 @@ function renderWiden(): void {
   b.setAttribute('aria-label', big ? 'Put the page back' : 'Just the kit');
   b.title = big ? 'Put the page back' : 'Just the kit';
   b.innerHTML = big ? ICON.narrow : ICON.wide;
+  // And the page's, over the music: let the page have the desk, or put the book and the kit back.
+  const p = document.getElementById('widenpage');
+  if (!p) return;
+  const alone = saved.pageOpen && !saved.bookOpen && !saved.kitOpen;
+  p.classList.toggle('on', alone);
+  p.setAttribute('aria-label', alone ? 'Put the book and the kit back' : 'Just the page');
+  p.title = alone ? 'Put the book and the kit back (\\)' : 'Just the page (\\)';
+  p.innerHTML = alone ? ICON.narrow : ICON.wide;
 }
 
 /** Book state before the kit took the whole desk, so narrowing it again puts things back as they were. */
 let bookBeforeWide = true;
+/** And what sat either side of the page before it took the desk. */
+let besidePage = { book: true, kit: true };
 
 function deskSide(side: string): void {
   if (clean && !viz) {
@@ -739,6 +603,13 @@ function deskSide(side: string): void {
       bookBeforeWide = b;
       setSides(false, false, true);
     } else setSides(bookBeforeWide, true, true);
+  } else if (side === 'page') {
+    // Just the page; from there, what was beside it comes back.
+    if (p && !b && !k) setSides(besidePage.book || !besidePage.kit, true, besidePage.kit || !besidePage.book);
+    else {
+      besidePage = { book: b, kit: k };
+      setSides(false, true, false);
+    }
   }
 }
 
@@ -779,21 +650,23 @@ function setViz(on: boolean): void {
   show(view);
 }
 
-/** Where hiding the controls means anything: the visualiser, or the kit when it is what you are looking at. */
+/** Where hiding the controls means anything: the visualiser, the kit when it is what you are looking at, or the page. */
 const kitInView = (): boolean => viz || (wide ? saved.kitOpen : view === 'kit');
+const pageInView = (): boolean => !viz && (wide ? saved.pageOpen : view === 'sheet');
 
 /**
  * Hide the controls, or bring them back. On a desk the kit gets the whole screen while they are
  * hidden, and the columns come back as they were.
  */
-function setClean(on: boolean, redraw = true): void {
-  if (on === clean || (on && !kitInView())) return;
+function setClean(on: boolean, redraw = true, what: 'kit' | 'page' = kitInView() ? 'kit' : 'page'): void {
+  if (on === clean || (on && !(what === 'kit' ? kitInView() : pageInView()))) return;
   clean = on;
+  if (on) cleanOf = what;
   if (on && wide && !viz) {
     cleanSides = { book: saved.bookOpen, page: saved.pageOpen, kit: saved.kitOpen };
     saved.bookOpen = false;
-    saved.pageOpen = false;
-    saved.kitOpen = true;
+    saved.pageOpen = what === 'page';
+    saved.kitOpen = what === 'kit';
   } else if (!on && cleanSides) {
     saved.bookOpen = cleanSides.book;
     saved.pageOpen = cleanSides.page;
@@ -801,12 +674,21 @@ function setClean(on: boolean, redraw = true): void {
     cleanSides = null;
   }
   document.body.classList.toggle('clean', on);
+  document.body.classList.toggle('cleanpage', on && what === 'page');
   document.body.classList.remove('peek');
   renderHide();
-  if (on && !cleanTold) {
+  const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (on && what === 'page' && !notesTold) {
+    notesTold = true;
+    toast(
+      mouse
+        ? 'Just the notes. Space plays and stops; C brings everything back.'
+        : 'Just the notes. Tap them to play or stop; the eye in the corner brings everything back.',
+    );
+  } else if (on && what === 'kit' && !cleanTold) {
     cleanTold = true;
     toast(
-      matchMedia('(hover: hover) and (pointer: fine)').matches
+      mouse
         ? 'Controls hidden. Move to the edge of the screen to find them, or press C.'
         : 'Controls hidden. The eye in the corner brings them back.',
     );
@@ -855,6 +737,7 @@ function renderSheet(): void {
   const next = neighbour(1);
   const solo = ex.id === 'M';
   const endless = ex.id === ENDLESS_ID;
+  const note = saved.notes[ex.id] ?? '';
   host.innerHTML = `
     <header class="exhead">
       <button class="nudge" id="prev" aria-label="Previous exercise" ${prev ? '' : 'disabled'}>‹</button>
@@ -868,27 +751,26 @@ function renderSheet(): void {
     ${ex.note ? `<p class="note">${ex.note}</p>` : ''}
     ${endless ? '<p class="note" id="chapterline" aria-live="polite"></p>' : ''}
     ${solo ? `<div class="chips" id="beats">${[2, 3, 4, 5, 6, 7].map((n) => `<button data-beats="${n}" aria-pressed="${tl.bars[0].len === n}">${n}</button>`).join('')}<span class="when">beats in a bar</span></div>` : ''}
-    <div class="systems" id="systems"></div>
-    ${ex.twist ? `<p class="twist"><b>Twist</b> ${ex.twist}</p>` : ''}
-    <div class="chips tempos" id="tempos"></div>
-    <section class="fb" id="fb" hidden>
-      <p class="tag">What I heard</p>
-      <p class="verdict" id="verdict"></p>
-      <p class="stats" id="stats"></p>
-      <canvas id="strip" height="84" aria-hidden="true"></canvas>
-      <p class="key"><i class="ok"></i>on time<i class="off"></i>early or late<i class="miss"></i>missed</p>
-      <div class="fbrow">
-        <span class="streak" id="streak" aria-label="clean passes in a row"><i></i><i></i><i></i></span>
-        <span class="when" id="streaksay"></span>
+    <div class="pagebar">
+      <div class="chips tempos" id="tempos"></div>
+      <div class="acts">
+      <button class="ib done" id="done" aria-pressed="false" hidden>${ICON.tick}<b></b></button>
+      <button class="ib" id="addnote" aria-expanded="${note ? 'true' : 'false'}" aria-controls="notesbox" aria-label="Note to self" title="Note to self">${ICON.pencil}</button>
+      <button class="ib" id="line" aria-pressed="${saved.line}" aria-label="The line that follows the music" title="The line that follows the music, and the notes lighting as they pass">${ICON.line}</button>
+      <button class="ib" id="justnotes" aria-label="Just the notes" title="Just the notes (C)">${ICON.eyeOff}</button>
+      <button class="widen" id="widenpage"></button>
       </div>
-      <button class="link" id="zero" hidden>Sure you were on time? Say so here, and I’ll count that as on time from now on.</button>
-    </section>
-    <label class="notes"><span class="tag">Notes to self</span>
-      <textarea id="notes" rows="3" placeholder="What did your teacher say? What went wrong, and what will you try tomorrow?">${esc(saved.notes[ex.id] ?? '')}</textarea>
-    </label>`;
+    </div>
+    <label class="notes" id="notesbox" ${note ? '' : 'hidden'}><span class="tag">Note to self</span>
+      <textarea id="notes" rows="2" placeholder="What did your teacher say? What will you try tomorrow?">${esc(note)}</textarea>
+    </label>
+    <div class="systems" id="systems"></div>
+    ${ex.twist ? `<p class="twist"><b>Twist</b> ${ex.twist}</p>` : ''}`;
   sheet = new Sheet($('systems'));
+  sheet.guide = saved.line;
   sheet.load(ex, tl);
   renderTempo();
+  renderWiden();
 }
 
 function renderPhrase(p: Phrase, next: Phrase): void {
@@ -921,89 +803,32 @@ function renderTempo(): void {
       .map(
         (t) => `<button data-bpm="${t}" class="${isCleared(saved, ex.id, t) ? 'cleared' : ''}" aria-pressed="${t === bpm}">${t}</button>`,
       )
-      .join('') +
-    `<span class="when">${ex.id === 'M' ? 'tap the number below in time to set it by ear' : 'three clean passes and a tempo is circled'}</span>`;
+      .join('') + (ex.id === 'M' ? '<span class="when">tap the number below in time to set it by ear</span>' : '');
+  // You are the judge: when a tempo sounds right to you, say so, and it is circled.
+  const done = document.getElementById('done');
+  if (!done) return;
+  done.hidden = ex.id === 'M' || ex.id === ENDLESS_ID;
+  const is = isCleared(saved, ex.id, bpm);
+  const say = is ? `${bpm} is done. Undo` : `Mark ${bpm} done`;
+  done.querySelector('b')!.textContent = String(bpm);
+  done.setAttribute('aria-label', say);
+  done.title = say;
+  done.setAttribute('aria-pressed', String(is));
 }
 
-function renderFeedback(line: string, free = false): void {
-  const fb = document.getElementById('fb');
-  if (!fb || !last) return;
-  fb.hidden = false;
-  $('verdict').textContent = line;
-  $('verdict').className = `verdict${last.clean ? ' clean' : ''}`;
-  const bits = [];
-  if (free) bits.push(`${last.hit} hits, your own bar`);
-  else bits.push(`${last.hit} of ${last.expected} notes`);
-  if (last.hit) bits.push(sayLean(last.mean));
-  if (last.hit > 1) bits.push(sayEven(last.spread));
-  if (last.flams) bits.push(`${last.flams} not quite together`);
-  if (last.extras) bits.push(`${last.extras} extra`);
-  $('stats').textContent = bits.join(' · ');
-  const n = session?.streak ?? 0;
-  [...$('streak').children].forEach((el, i) => el.classList.toggle('on', i < n));
-  $('streaksay').textContent = free
-    ? ''
-    : n > 0
-      ? `${n} clean in a row – three and the tempo is circled.`
-      : 'Play three clean passes in a row and this tempo is circled.';
-  $('zero').hidden = !(ear.active && last.hit >= 4 && Math.abs(last.mean) > 15 && last.spread < 40);
-  drawStrip();
-}
-
-/** The last pass, hit by hit: left to right through the loop, above the line is early, below is late. */
-function drawStrip(): void {
-  const c = document.getElementById('strip') as HTMLCanvasElement | null;
-  if (!c || !c.offsetParent) return;
-  const w = c.clientWidth;
-  const h = c.clientHeight;
-  const r = Math.min(window.devicePixelRatio || 1, 2.5);
-  if (c.width !== Math.round(w * r)) {
-    c.width = Math.round(w * r);
-    c.height = Math.round(h * r);
+/** Circle a tempo as played well enough, by your own ear, or rub the circle out. Tempos below it count as done too. */
+function toggleDone(bpm: number): void {
+  const list = (saved.cleared[ex.id] ??= []);
+  if (isCleared(saved, ex.id, bpm)) saved.cleared[ex.id] = list.filter((b) => b < bpm);
+  else {
+    list.push(bpm);
+    const next = ex.tempos.find((t) => t > bpm);
+    room.ripple(innerWidth / 2, innerHeight / 2, YELLOW, 1, T);
+    toast(next ? `${bpm} is circled. Ready for ${next}?` : `${bpm} is circled. That’s the top of this ladder.`);
   }
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  g.setTransform(r, 0, 0, r, 0, 0);
-  g.clearRect(0, 0, w, h);
-  const mid = h / 2;
-  const RANGE = 80; // ms from the centre line to the edge
-  const band = (CLEAN.tight / RANGE) * (mid - 6);
-  g.fillStyle = 'rgba(128,44,98,0.45)';
-  g.fillRect(0, mid - band, w, band * 2);
-  g.strokeStyle = 'rgba(255,255,255,0.5)';
-  g.lineWidth = 1;
-  g.beginPath();
-  g.moveTo(0, mid);
-  g.lineTo(w, mid);
-  g.stroke();
-  g.font = '700 9px "Avenir Next", system-ui, sans-serif';
-  g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(255,255,255,0.5)';
-  g.fillText('EARLY', 8, 9);
-  g.fillText('LATE', 8, h - 8);
-  const n = stripBefore.length;
-  for (let i = 0; i < n + strip.length; i++) {
-    // The pass before, faintly, under the one being played.
-    const p = i < n ? stripBefore[i] : strip[i - n];
-    g.globalAlpha = i < n ? 0.3 : 1;
-    const x = 6 + p.x * (w - 12);
-    if (p.ms === null) {
-      g.strokeStyle = PLUM;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(x - 4, mid - 4);
-      g.lineTo(x + 4, mid + 4);
-      g.moveTo(x - 4, mid + 4);
-      g.lineTo(x + 4, mid - 4);
-      g.stroke();
-      continue;
-    }
-    const y = mid + (Math.max(-RANGE, Math.min(RANGE, p.ms)) / RANGE) * (mid - 6);
-    g.fillStyle = Math.abs(p.ms) <= CLEAN.tight ? YELLOW : CORAL;
-    g.beginPath();
-    g.arc(x, y, 4, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.globalAlpha = 1;
+  persist();
+  renderTempo();
+  book.row(ex.id);
 }
 
 function renderLog(): void {
@@ -1047,7 +872,7 @@ function syncToggles(): void {
     const k = b.dataset.opt as keyof typeof transport.opts;
     b.setAttribute('aria-pressed', String(transport.opts[k]));
   }
-  $('listen').setAttribute('aria-pressed', String(ear.active));
+  syncListen();
 }
 
 function setOpt(k: keyof typeof transport.opts, v: boolean): void {
@@ -1058,14 +883,22 @@ function setOpt(k: keyof typeof transport.opts, v: boolean): void {
   if (k === 'demo') rewriteEndless();
 }
 
+/** The listen switches come and go with the kit's bar: find them again, and show whether the microphone is on. */
+function syncListen(): void {
+  listenBtns = [...document.querySelectorAll<HTMLElement>('button.listen')];
+  for (const b of listenBtns) {
+    b.setAttribute('aria-pressed', String(ear.active));
+    b.title = ear.active ? 'Stop listening' : 'Listen: your real drums light the kit';
+    if (!ear.active) b.style.removeProperty('--lv');
+  }
+}
+
 let listenStarting = false;
 async function toggleListen(): Promise<void> {
   if (listenStarting) return;
   if (ear.active) {
     ear.stop();
-    listenBtn.style.removeProperty('--lv');
-    syncToggles();
-    say('');
+    syncListen();
     return;
   }
   if (!window.isSecureContext || !Ear.supported) {
@@ -1083,9 +916,8 @@ async function toggleListen(): Promise<void> {
   }
   // The demo through a speaker would be heard as you playing. Off, unless asked for again.
   if (transport.opts.demo) setOpt('demo', false);
-  syncToggles();
-  say('Listening…');
-  if (saved.micLatency === null) toast('I’m listening. Leave the count-in on – I use those first clicks to get in step with you.');
+  syncListen();
+  toast('Listening. Play your drums: the kit lights up with them.');
 }
 
 // Tap the tempo in: the average gap between the last few taps.
@@ -1128,7 +960,6 @@ function bind(): void {
   hold($('slower'), () => setBpm(Math.ceil(transport.bpm / 5) * 5 - 5));
   hold($('faster'), () => setBpm(Math.floor(transport.bpm / 5) * 5 + 5));
   $('bpm').addEventListener('click', tapTempo);
-  $('listen').addEventListener('click', () => void toggleListen());
   for (const b of document.querySelectorAll<HTMLElement>('#dock [data-opt]')) {
     b.addEventListener('click', () => {
       const k = b.dataset.opt as keyof typeof transport.opts;
@@ -1192,15 +1023,37 @@ function bind(): void {
     const chip = t.closest<HTMLElement>('[data-bpm]');
     if (chip) {
       const bpm = Number(chip.dataset.bpm);
-      if (bpm === transport.bpm && ex.id !== 'M') {
-        // Tapping the tempo you are on circles it by hand, or rubs the circle out.
-        const list = (saved.cleared[ex.id] ??= []);
-        if (isCleared(saved, ex.id, bpm)) saved.cleared[ex.id] = list.filter((b) => b < bpm);
-        else list.push(bpm);
-        persist();
-        renderTempo();
-        book.row(ex.id);
-      } else setBpm(bpm);
+      setBpm(bpm);
+      return;
+    }
+    if (t.closest('#done')) {
+      toggleDone(transport.bpm);
+      return;
+    }
+    const pen = t.closest('#addnote');
+    if (pen) {
+      const box = $('notesbox');
+      box.hidden = !box.hidden;
+      pen.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) $('notes').focus();
+      return;
+    }
+    const line = t.closest('#line');
+    if (line) {
+      saved.line = !saved.line;
+      if (sheet) sheet.guide = saved.line;
+      line.setAttribute('aria-pressed', String(saved.line));
+      persist();
+      return;
+    }
+    if (t.closest('#justnotes')) {
+      setClean(true, true, 'page');
+      return;
+    }
+    // Just the notes on screen: a tap on them plays and stops.
+    if (clean && cleanOf === 'page' && t.closest('#systems')) {
+      if (transport.playing) stop();
+      else play();
       return;
     }
     const beats = t.closest<HTMLElement>('[data-beats]');
@@ -1214,11 +1067,8 @@ function bind(): void {
       $('sheet').scrollTo({ top: 0 });
       return;
     }
-    if (t.id === 'zero' && last) {
-      saved.micLatency = micLatency() + last.mean / 1000;
-      persist();
-      t.hidden = true;
-      toast('Done. From now on, that’s what on time means.');
+    if (t.closest('button.listen')) {
+      void toggleListen();
       return;
     }
     if (t.closest('button.hide, #unclean')) {
@@ -1262,9 +1112,9 @@ function bind(): void {
       renderLook();
       return;
     }
-    const widen = t.closest<HTMLElement>('#widen');
+    const widen = t.closest<HTMLElement>('#widen, #widenpage');
     if (widen) {
-      deskSide('wide');
+      deskSide(widen.id === 'widen' ? 'wide' : 'page');
       widen.blur();
       return;
     }
@@ -1299,14 +1149,11 @@ function bind(): void {
     else if ((e.code === 'KeyI' || e.code === 'KeyU') && !e.repeat) kitbar.step(e.code === 'KeyI' ? 1 : -1);
     else if (e.code === 'Escape' && clean) setClean(false);
     else if (e.code === 'Escape' && viz) setViz(false);
-    else if (e.code === 'KeyC' && !e.repeat && (clean || kitInView())) setClean(!clean);
+    else if (e.code === 'KeyC' && !e.repeat && (clean || kitInView() || pageInView())) setClean(!clean);
     else if (wide && !viz && e.code === 'BracketLeft') deskSide('book');
     else if (wide && !viz && e.code === 'BracketRight') deskSide('kit');
-    else if (wide && !viz && e.code === 'Backslash') {
-      // Focus: just the page; from there, everything back.
-      const focus = saved.pageOpen && !saved.bookOpen && !saved.kitOpen;
-      setSides(focus, true, focus);
-    } else if (e.code === 'Space' || e.code === 'Enter') {
+    else if (wide && !viz && e.code === 'Backslash') deskSide('page');
+    else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       if (!e.repeat) {
         if (transport.playing) stop();
@@ -1365,11 +1212,6 @@ function bind(): void {
     if (viz) lights.hit(voice, vel);
     else if (kit.visible) room.ripple(x, y, voiceColor(voice), (0.35 + vel * 0.65) * size, T, rx, ry);
   };
-  kit.onHit = () => {
-    if (!session) return;
-    session.kitHits++;
-    onHit(audio.now - audio.outputLatency);
-  };
   kit.onMidiState = () => {
     const b = document.getElementById('midi');
     if (b) b.dataset.state = kit.midiState;
@@ -1401,7 +1243,6 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
     __hit: {
       audio,
       transport,
-      scorer,
       ear,
       kit,
       room,
@@ -1415,7 +1256,7 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
       onMic,
       chooseKit: (id: string, announce?: boolean) => kitbar.choose(id, announce),
       setViz,
-      state: () => ({ ex, tl, session, last, strip, view, wide, viz, deep, kitCounts: kitbar.counts, run, shownPass }),
+      state: () => ({ ex, tl, session, view, wide, viz, deep, clean, cleanOf, kitCounts: kitbar.counts, run, shownPass }),
     },
   });
 }

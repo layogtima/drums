@@ -441,8 +441,6 @@ export class Kit {
   keys = false;
   /** The drums' names and key letters. Off, it is just the painting. */
   labels = true;
-  /** A hit by a person: touch, key or MIDI. Not the demo. */
-  onHit: ((voice: Voice, vel: number) => void) | null = null;
   /** Anything struck, with its edge as the screen sees it: centre and radii, in CSS pixels. */
   onStrike: ((x: number, y: number, rx: number, ry: number, voice: Voice, vel: number) => void) | null = null;
   midiState: 'none' | 'off' | 'live' | 'denied' = 'none';
@@ -597,7 +595,6 @@ export class Kit {
     this.everHit = true;
     this.audio.play(voice, vel);
     this.show(voice, vel);
-    this.onHit?.(voice, vel);
   }
 
   private strike(p: Piece, vel: number, bell?: boolean): void {

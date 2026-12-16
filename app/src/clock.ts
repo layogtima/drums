@@ -24,15 +24,6 @@ export type Cue =
   | { time: number; kind: 'note'; note: LoopNote; pass: number }
   | { time: number; kind: 'pass'; pass: number };
 
-export interface Listener {
-  /** A note is due. `key` indexes the timeline's onsets. */
-  expect(time: number, key: number, pass: number): void;
-  /** A pass runs between these times. */
-  span(pass: number, from: number, to: number): void;
-  /** An improvised bar: anything goes between these times. */
-  allow(from: number, to: number): void;
-}
-
 const LOOKAHEAD = 0.2;
 const TICK_MS = 25;
 const LEAD = 0.12;
@@ -44,7 +35,6 @@ export class Transport {
   cues: Cue[] = [];
   /** When each count-in click was scheduled, for measuring how late the microphone hears them. */
   countClicks: number[] = [];
-  listener: Listener | null = null;
   /**
    * Asked as each pass is about to be scheduled: a different timeline for that pass, or
    * nothing to repeat the one before. Endless mode writes its phrases here. Every
@@ -132,10 +122,6 @@ export class Transport {
         const swap = this.next?.(pass);
         if (swap) this.timeline = tl = swap;
         this.cues.push({ time: this.timeOf(base), kind: 'pass', pass });
-        this.listener?.span(pass, this.timeOf(base), this.timeOf(base + L));
-        for (const bar of tl.bars) {
-          if (bar.free) this.listener?.allow(this.timeOf(base + bar.start), this.timeOf(base + bar.start + bar.len));
-        }
       }
       for (const click of tl.clicks) {
         const b = base + click.beat;
@@ -162,10 +148,6 @@ export class Transport {
         }
         this.cues.push({ time, kind: 'note', note, pass });
       }
-      tl.onsets.forEach((onset, key) => {
-        const b = base + onset.beat;
-        if (within(b)) this.listener?.expect(this.timeOf(b), key, pass);
-      });
     }
     this.sched = to;
   }

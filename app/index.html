@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Hit things. On time. A drum kit practice room</title>
-    <meta name="description" content="A free practice room for the drum kit. The music plays along with you, a painted kit answers when you tap it, and it listens to tell you whether you rushed." />
+    <meta name="description" content="A free practice room for the drum kit. The music plays along with you, a painted kit answers when you tap it, and you mark each tempo done when it sounds right." />
     <meta name="author" content="Amit (layogtima)" />
     <link rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/" />
     <link rel="canonical" href="https://drums.layogtima.com/" />
@@ -14,7 +14,7 @@
     <meta property="og:locale" content="en_GB" />
     <meta property="og:url" content="https://drums.layogtima.com/" />
     <meta property="og:title" content="Hit things. On time. A drum book and a practice room" />
-    <meta property="og:description" content="A free drum book to print, and a practice room that plays along with you and listens back." />
+    <meta property="og:description" content="A free drum book to print, and a practice room that plays along with you." />
     <meta property="og:image" content="https://drums.layogtima.com/og.jpg" />
     <meta property="og:image:secure_url" content="https://drums.layogtima.com/og.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -23,7 +23,7 @@
     <meta property="og:image:alt" content="The words “Hit things. On time.” beside a large watercolour drum kit. drums.layogtima.com" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Hit things. On time." />
-    <meta name="twitter:description" content="A free drum book to print, and a practice room that plays along with you and listens back." />
+    <meta name="twitter:description" content="A free drum book to print, and a practice room that plays along with you." />
     <meta name="twitter:image" content="https://drums.layogtima.com/og.jpg" />
     <meta name="twitter:image:alt" content="The words “Hit things. On time.” beside a large watercolour drum kit. drums.layogtima.com" />
     <meta name="theme-color" content="#2b0d38" />
@@ -47,7 +47,7 @@
           "@id": "https://drums.layogtima.com/#app",
           "name": "Hit things. On time.",
           "url": "https://drums.layogtima.com/",
-          "description": "A free practice room for the drum kit. The music plays along with you, a painted kit answers when you tap it, and it listens to tell you whether you rushed.",
+          "description": "A free practice room for the drum kit. The music plays along with you, a painted kit answers when you tap it, and you mark each tempo done when it sounds right.",
           "applicationCategory": "MusicApplication",
           "operatingSystem": "Any (runs in a web browser)",
           "inLanguage": "en-GB",
@@ -129,7 +129,6 @@
           <button id="bpm" class="bpm" title="Tap in time to set the tempo"><b>80</b><i>bpm</i></button>
           <button id="faster" class="step" aria-label="Faster">+</button>
         </div>
-        <button id="listen" class="ear" aria-pressed="false" aria-label="Listen to me play"><span class="meter"></span><span>listen</span></button>
       </div>
       <div class="toggles">
         <button data-opt="click" aria-pressed="true">click</button>
@@ -159,11 +158,12 @@
       <button id="vizclose" class="ib" aria-label="Leave the visualiser" title="Leave the visualiser (Esc)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
       <span id="vizhint"></span>
       <button id="vizlook" class="ib" hidden></button>
+      <button class="ib listen" aria-pressed="false" aria-label="Listen to my drums"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.7" y="1.3" width="4.6" height="8" rx="2.3"/><path d="M3 7.4a5 5 0 0 0 10 0M8 12.4v2.3"/></svg></button>
       <button class="hide ib"></button>
       <button class="full icon ib" aria-label="Full screen" hidden></button>
     </div>
 
-    <button id="unclean" aria-label="Show the controls" title="Show the controls (C)"><svg class="ico" viewBox="0 0 20 14" aria-hidden="true"><path d="M1.5 7S5 1.5 10 1.5 18.5 7 18.5 7 15 12.5 10 12.5 1.5 7 1.5 7z"/><circle cx="10" cy="7" r="2.6"/></svg></button>
+    <button id="unclean" aria-label="Show everything again" title="Show everything again (C)"><svg class="ico" viewBox="0 0 20 14" aria-hidden="true"><path d="M1.5 7S5 1.5 10 1.5 18.5 7 18.5 7 15 12.5 10 12.5 1.5 7 1.5 7z"/><circle cx="10" cy="7" r="2.6"/></svg></button>
 
     <dialog id="aboutbox" aria-label="About">
       <button class="close" id="aboutclose">close</button>

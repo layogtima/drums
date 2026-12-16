@@ -1,12 +1,10 @@
-// The page: an exercise's notation, with a playhead that follows the click and notes
-// that light as they sound and colour as they are judged.
+// The page: an exercise's notation, with a line that follows the click and notes that
+// light as they sound. Both are a guide, and the guide can be switched off.
 
 import type { Exercise, Sys } from './data';
 import type { Timeline } from './timeline';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
-
-export type Mark = 'ok' | 'early' | 'late' | 'miss';
 
 interface Line {
   el: HTMLElement;
@@ -26,12 +24,29 @@ export class Sheet {
   private tl: Timeline | null = null;
   private current: Line | null = null;
   private lit = new Map<SVGGElement, number>();
+  private guided = true;
 
   /** The page changed size (a turned phone, a folded column): the lines are measured again when next needed. */
   private readonly watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.remeasure());
 
   constructor(private readonly host: HTMLElement) {
     this.watch?.observe(host);
+  }
+
+  /**
+   * The moving line and the notes lighting as they pass. Off, the page still turns to the line
+   * being played, and gives no other help.
+   */
+  get guide(): boolean {
+    return this.guided;
+  }
+  set guide(on: boolean) {
+    this.guided = on;
+    this.host.classList.toggle('unguided', !on);
+    if (!on) {
+      for (const g of this.lit.keys()) g.classList.remove('now');
+      this.lit.clear();
+    }
   }
 
   remeasure(): void {
@@ -51,6 +66,8 @@ export class Sheet {
         const el = document.createElement('div');
         el.className = 'sys';
         el.innerHTML = sys.svg;
+        // Its proportions, for the styles that size a line by its height (a phone on its side).
+        el.style.setProperty('--ar', (sys.width / sys.height).toFixed(4));
         const head = document.createElement('i');
         head.className = 'head';
         el.appendChild(head);
@@ -66,6 +83,16 @@ export class Sheet {
       }
       offset += part.bars.length;
     });
+  }
+
+  /**
+   * Bring the music into view. If every line fits on screen at once, show them all; otherwise
+   * keep the one being played (or, before anything plays, the first) in view.
+   */
+  reveal(line: HTMLElement | undefined = this.lines[0]?.el): void {
+    const room = this.host.parentElement?.clientHeight ?? 0;
+    const all = this.host.offsetHeight <= room;
+    (all ? this.host : line)?.scrollIntoView({ block: 'nearest', behavior: CALM.matches ? 'auto' : 'smooth' });
   }
 
   /** Put the playhead on a beat of the loop, or take it away. */
@@ -85,7 +112,7 @@ export class Sheet {
       this.current?.el.classList.remove('on');
       line.el.classList.add('on');
       this.current = line;
-      if (follow) line.el.scrollIntoView({ block: 'nearest', behavior: CALM.matches ? 'auto' : 'smooth' });
+      if (follow) this.reveal(line.el);
     }
     const slot = line.sys.bars[bi - line.first];
     const frac = Math.min(1, Math.max(0, (beat - bar.start) / bar.len));
@@ -108,6 +135,7 @@ export class Sheet {
 
   /** A note sounds: light it for a moment. `bar` is the loop bar, `t` beats into it. */
   flash(bar: number, t: number, now: number): void {
+    if (!this.guided) return;
     for (const g of this.notes.get(key(bar, t)) ?? []) {
       g.classList.add('now');
       this.lit.set(g, now + 0.14);
@@ -122,20 +150,5 @@ export class Sheet {
         this.lit.delete(g);
       }
     }
-  }
-
-  /** Colour the notes of one onset by how they were played. */
-  mark(onset: number, mark: Mark): void {
-    const o = this.tl?.onsets[onset];
-    if (!o) return;
-    for (const g of this.notes.get(key(o.bar, o.t)) ?? []) {
-      g.classList.remove('ok', 'early', 'late', 'miss');
-      g.classList.add(mark);
-    }
-  }
-
-  clearMarks(): void {
-    for (const list of this.notes.values()) for (const g of list) g.classList.remove('ok', 'early', 'late', 'miss', 'now');
-    this.lit.clear();
   }
 }

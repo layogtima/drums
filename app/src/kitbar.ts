@@ -83,6 +83,7 @@ export class KitBar {
       <span class="acts">
         <button class="ib" id="viz" aria-label="Visualiser" title="Visualiser">${ICON.viz}</button>
         <button class="ib midi" id="midi" ${kit.midiState === 'none' ? 'hidden' : ''} data-state="${kit.midiState}" aria-label="Play from a MIDI kit" title="Play from a MIDI kit">${ICON.midi}</button>
+        <button class="ib listen" aria-pressed="false" aria-label="Listen to my drums">${ICON.mic}</button>
         <button class="ib" id="labels" aria-pressed="${saved.labels}" aria-label="Names on the drums" title="${saved.labels ? 'Hide' : 'Show'} the names on the drums">${ICON.labels}</button>
         <button class="ib hide" aria-label="${clean ? 'Show' : 'Hide'} the controls" title="${clean ? 'Show' : 'Hide'} the controls (C)">${clean ? ICON.eye : ICON.eyeOff}</button>
         <button class="widen" id="widen"></button>

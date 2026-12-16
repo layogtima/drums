@@ -7,7 +7,7 @@ The book and the app share one source: every exercise is written once, in `src/`
 | Folder | What it is |
 |---|---|
 | `src/`, `out/` | The printed booklet. `src/` is its source (Python), `out/` the print-ready PDFs in A4 and US Letter. |
-| `app/` | The practice room: a phone-first web app with the book's notation, thirty-eight show-off pieces, a metronome, a drum kit to play, and an ear that listens to you and says whether you were late. |
+| `app/` | The practice room: a phone-first web app with the book's notation, thirty-eight show-off pieces, a metronome, a drum kit to play, and a microphone that lights that kit with your own drums. |
 | `set/` | The stand-alone drum set page the app's kit grew out of. |
 | `docs/` | This page; `wiki/`, the source of the GitHub wiki (the FAQ and the guides to forking and customising); and the pictures in the README (`app/scripts/readme-media.mjs` makes them). |
 
@@ -61,15 +61,15 @@ pnpm phone      # builds, then serves over HTTPS to your Wi-Fi
 | View | What is there |
 |---|---|
 | **Book** | The dot grid and the title, then **Just the click** (a bare metronome in 2 to 7 beats), **Endless** and **Your log**, then every exercise by chapter. One line of small capitals filters it: All, Warm up, Drill, Go wild, Show off, Lab. A pip per tempo, filled once you have cleared it. |
-| **Page** | One exercise: notation with a playhead, tempos to choose from, what the ear heard, and a box for your own notes. ‹ and › step to the page before and after; on a desk the book list follows, scrolling the new page's line into view and switching part if a filter was hiding it. |
+| **Page** | One exercise: its notation, and over it one row, as the kit has over the kit: the tempos on the left and the page's switches on the right. The tick marks the tempo you are on as done (and undoes it), the pencil opens a note to self, the next switch turns off the line that follows the music (and the notes lighting as they pass), the eye leaves just the notes on screen, and on a desk the arrows give the page the whole desk. ‹ and › step to the page before and after; on a desk the book list follows, scrolling the new page's line into view and switching part if a filter was hiding it. |
 | **Kit** | The painted drum set. Tap it, play it from the keyboard, or plug in a MIDI kit. |
-| **Log** | "Receipts": what you played, at what tempo, for how long, and how clean. It opens from **Your log** in the book; ‹ in its header goes back to the music. |
+| **Log** | "Receipts": what you played, at what tempo, for how long, and how many times through. It opens from **Your log** in the book; ‹ in its header goes back to the music. |
 
 On a phone you see one view at a time, chosen in the bar at the bottom: Book, Page, Kit, Full. On a screen at least 1100 px wide the book, the page and the kit sit side by side: the book is a contents list on the left, the page (or the log) is in the middle, and the kit stands on the right with the metronome under it, always playable from the keyboard.
 
 **The desk bar.** One quiet line across the top, with three icons. At each edge, a panel icon folds away the column on that side, the book on the left and the kit on the right; its panel is filled while the column shows. The full-screen icon sits beside the kit's. The arrows at the top right of the kit give it the whole desk; pressed again, everything comes back as it was. The page and the kit are never both away. Columns slide open and shut over about half a second (`src/desk.ts`); with reduce motion on they snap. The keyboard still plays a folded kit, and the choice is remembered.
 
-**The dock** is the metronome: play, tempo (`−` and `+` move in fives; tap the number in time to set it by ear), **click**, **+ ands** (clicks the eighth notes too), **count in**, **demo** (the kit plays the written notes), and **listen**.
+**The dock** is the metronome: play, tempo (`−` and `+` move in fives; tap the number in time to set it by ear), **click**, **+ ands** (clicks the eighth notes too), **count in**, **demo** (the kit plays the written notes). Play sits at one end of its row and the tempo at the other.
 
 **The kit's bar.** Icons at the top right of the kit: the visualiser, MIDI (shown where the browser has MIDI; it lights yellow while a kit is connected), names (the drum names and key letters on or off), hide (an eye: just the kit, nothing else) and, on a desk, widen. With the controls hidden, moving to an edge of the screen brings them back for a moment; **C** or **Esc** brings them back for good. Under the painting, on the floor the kit stands on, is the row of kit names (see The kit's sound).
 
@@ -93,8 +93,8 @@ At the foot of the book: **On paper.** downloads the printed booklet (A4 or US L
 | `I`, `U` | The next kit, the one before |
 | `Space` (or `Enter`) | Play, stop |
 | `↑` `↓` | Tempo up or down by one; with `Shift`, by five |
-| `C` | Hide or show the controls, when the kit is in view |
-| `[` `]` `\` | On a desk: fold the book, fold the kit, fold both (focus: just the page and the metronome) |
+| `C` | Hide or show everything else: with the kit in view, only the kit is left; with the page in view, only the notes |
+| `[` `]` `\` | On a desk: fold the book, fold the kit, fold both (just the page and the metronome, as the page's own arrows do) |
 | `Esc` | Close what is open, one thing at a time: the list of machines, hidden controls, the visualiser, About |
 
 While a button, a link or a text box has the keyboard's focus, `Space`, `Enter` and the arrows belong to it, not to the metronome; a click with the mouse hands the keys straight back to the music. While About is open, nothing behind it takes keys.
@@ -170,32 +170,22 @@ The ∞ row in the book list. It never loops: every four bars it puts a new phra
 
 - **The bars.** `src/export_app.py` takes every distinct bar in 4/4 from the book and the show-off pieces (309 of them), engraves each one alone, and sorts it: groove, fill, sparse, your-own-bar or other. That goes to `app/src/endless.json`, which the app loads only when Endless is picked (about 30 KB compressed).
 - **The story.** `app/src/endless.ts` writes four bars at a time by chapter, round and round: *Settle in* (one groove ×4), *An answer* (groove ×3 and a fill), *Somewhere new* (a crash into a new groove), *Your turn* (two bars blank), *Quiet now* (sparse bars), *Bring it home* (two fills). Each chapter has a line or two of what to listen for.
-- **Getting harder.** Bars are graded 1–3 by how many separate moments they ask for. Each full round raises the ceiling by half a grade; a clean pass nudges it up and a rough one eases it down.
+- **Getting harder.** Bars are graded 1–3 by how many separate moments they ask for. Each full round raises the ceiling by half a grade.
 - **Demo.** With the demo on, the chapters change to show-off ones (*The drop*, *Break*, *Fill city*…), using the busiest bars from the show-off pieces, with no blank bars. Switching the demo rewrites every phrase not yet on its way to the speakers.
 - **The joins.** Each bar is engraved with its clef at the same width, so two can sit on one line: the second is cropped after its clef and laid on the first one's barline. The time signature is kept on the phrase's first line only.
-- **The transport.** `Transport.next` is asked for each pass's timeline just before that pass is scheduled, so a new phrase lands exactly on its bar line. Every phrase is 16 beats, so pass numbers, scoring and the playhead work as they do for any exercise.
+- **The transport.** `Transport.next` is asked for each pass's timeline just before that pass is scheduled, so a new phrase lands exactly on its bar line. Every phrase is 16 beats, so pass numbers and the playhead work as they do for any exercise.
 
-## Listening
+## Who judges, and what the microphone is for
 
-Press **listen** and allow the microphone. While the transport runs, every hit it hears is matched to the nearest written note:
+Nothing in the app marks your playing: you do. When a tempo sounds right, the tick over the music circles it, and the row for that exercise in the book fills in a dot; press the tick again to rub the circle out, along with any above it. The log keeps what you played, at what tempo, for how long and how many times through.
 
-- on the page, the note turns yellow (on time), coral (early or late) or plum (never played);
-- the dock says how the last hit landed: "On it.", "A touch early.", "Late.", "Way late.";
-- the strip under the notation plots each hit, early above the line and late below;
-- at the end of each pass you get one line (clean, rushing, dragging, uneven, or notes missing) and a plain summary such as "14 of 16 notes · a little early · even".
+The microphone is a light show and nothing more. Its icon is on the kit's bar and the visualiser's. While it is on, every hit it hears lights the painted kit, the room and the visualiser, sorted roughly into low, middle and high.
 
-All of it is in words. The numbers behind the words live in `src/score.ts`: "on time" is within 25 ms of the note.
+It still has to tell the click from you, when the click comes out of a speaker beside it. During the count-in it hears the clicks, measures how long they take to come back round (`micLatency`) and how loud they are from where it sits, and from then on a sound that lands on a click and is no louder than one is taken for the click.
 
-Three clean passes in a row at one tempo circles that tempo. Tapping the tempo chip you are on circles it by hand.
+**What it cannot do.** It hears *when*, not *what*: two limbs landing together are one sound, and it has no idea whether you hit the right drum.
 
-Hits on the on-screen kit and over MIDI are judged the same way, with no microphone needed.
-
-**Latency.** The microphone hears a hit some milliseconds after it happens, and the click reaches your ears some milliseconds after it is scheduled. Two ways to cancel that out:
-
-- *Phone speaker:* leave **count in** on. The microphone hears the count-in clicks, measures the round trip, and uses it. It also learns how loud the click is from where it sits, so it can tell the click from you.
-- *Headphones:* play a pass as evenly as you can, then tap "Sure you were on time? Say so here…" under the result. This assumes your average was on the click, so it cannot tell you about a steady lean afterwards, only about unevenness and changes.
-
-**What it cannot do.** It hears *when*, not *what*: two limbs landing together are one sound, and it does not check that you hit the right drum. A hit that lands on a click and is no louder than the click is taken for the click. The low / middle / high colour of a ripple is a rough guess.
+**Why it no longer keeps time for you.** An earlier version matched each hit to the nearest written note, coloured the notes, and gave a verdict on every pass. Through a phone's microphone, next to an acoustic kit, it was distracting and not accurate enough to trust, so it was taken out. The ear is the better judge, and the one that needs the practice.
 
 ## Where things come from
 
@@ -214,6 +204,7 @@ Everything is one JSON object in the browser's local storage, under the key `hit
 | `log` | The practice log (the newest 400 entries are kept) |
 | `click`, `sub`, `countIn`, `demo` | The metronome's switches |
 | `micLatency` | The measured delay between a click and the microphone hearing it |
+| `line` | Whether the line follows the music on the page |
 | `kit`, `variants`, `kitUse` | The kit sounding, which variant of each sound per drum machine, and how many hits each kit has had |
 | `neon`, `labels` | The visualiser's colours; the names on the kit |
 | `bookOpen`, `pageOpen`, `kitOpen` | Which desk columns are open |
@@ -250,7 +241,6 @@ The type-checker is TypeScript 7 (`tsc`). The linter's TypeScript plugin still n
 | `clock.ts` | The transport: schedules clicks, demo notes and expected notes on the audio clock |
 | `timeline.ts` | An exercise flattened onto one loop of beats |
 | `endless.ts` | Endless: writes the next phrase from the sorted bars |
-| `score.ts` | Matching hits to notes, pass statistics, and everything it says about them |
 | `onset.ts`, `onset-worklet.ts`, `listen.ts` | Hearing hits: the detector, its audio-thread wrapper, the microphone |
 | `kit.ts`, `room.ts` | The painted drum set (and the keyboard and MIDI that play it), and the room around it |
 | `viz3d.ts`, `bands.ts` | The visualiser: the scene, its shaders and its camera; the sound in twelve bands |
@@ -262,7 +252,7 @@ The type-checker is TypeScript 7 (`tsc`). The linter's TypeScript plugin still n
 | `store.ts`, `data.ts`, `palette.ts` | What is remembered; the book as data; the four colours |
 | `book.json`, `endless.json` | Written by `pnpm book` from the booklet's source; not edited by hand |
 
-`test/` has a file per module worth testing on its own: scoring and its wording, hit detection, the sound bands, the book's data, the kits, Endless, the saved data, the transport (against a fake sound card), the desk's columns, the log, the pacer, and the palette (the four colours agree in the drawing code, the app's styles and the book's).
+`test/` has a file per module worth testing on its own: hit detection, the sound bands, the book's data, the kits, Endless, the saved data, the transport (against a fake sound card), the desk's columns, the log, the pacer, and the palette (the four colours agree in the drawing code, the app's styles and the book's).
 
 **The tools**, in `app/scripts/`:
 
@@ -281,7 +271,7 @@ The type-checker is TypeScript 7 (`tsc`). The linter's TypeScript plugin still n
 
 **Keeping it quick.** The paper behind everything is painted once per screen size into its own canvas (`#paper`), so the stage is only cleared each frame. The painting is shrunk once to the size it is shown at, rather than every frame. The painted edges are fixed shapes used as masks, not a live filter. While it plays, the notation's line sizes are measured once and reused, not asked of the browser every frame. The stage is drawn at no more than two pixels per point. If frames come slowly while things move, `src/pace.ts` tries a lower resolution for a second: if that makes frames quicker it stays there and climbs back later, and if it doesn't (a display that simply runs at 30 frames a second, say) it goes back to full sharpness and stops trying.
 
-**Looking inside.** Open the page with `?debug` (or run `pnpm dev`) for a `window.__hit` handle: `audio`, `transport`, `scorer`, `ear`, `kit`, `room`, `lights`, `saved`, `chooseKit(id)`, `setViz(on)`, and `state()`, which returns the current exercise, timeline, view and the rest. The browser test drives the app through it.
+**Looking inside.** Open the page with `?debug` (or run `pnpm dev`) for a `window.__hit` handle: `audio`, `transport`, `ear`, `kit`, `room`, `lights`, `saved`, `chooseKit(id)`, `setViz(on)`, and `state()`, which returns the current exercise, timeline, view and the rest. The browser test drives the app through it.
 
 **Styles.** `src/style.css` is one file. Colours, the two small-capitals styles (`--caps-label`, `--caps-menu`), the stacking levels (`--z-…`) and the painted shapes are variables at the top; hover styles sit together at the end, inside `@media (hover: hover)`, so they don't stick on a touch screen.
 
@@ -302,7 +292,7 @@ The programs are GPL-3.0 (`app/LICENSE`); the words and music in `app/src/book.j
 
 ## Not done yet
 
-- It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) and what counts as clean (`CLEAN` in `src/score.ts`) are first guesses.
+- It has been tested in desktop Chrome at phone and desktop sizes, not on a real phone or against a real acoustic kit. The detector's thresholds (`src/onset.ts`) are first guesses.
 - The Wood kit was built by measurement (length, level, where the attack starts), not by ear. The balance between its drums is set by the gains in `src/kits.ts`.
 - The room redraws all the time the app is open (twenty frames a second when nothing is happening), so the kit can breathe and the paint can dry. Its cost on a phone's battery has not been measured.
 - It has not been tried with a screen reader. Buttons are labelled and the keyboard reaches everything, but the kit and the notation are pictures: the kit says which keys play it, and the notation has no spoken form.

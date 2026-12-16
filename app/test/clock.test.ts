@@ -102,20 +102,6 @@ describe('the transport', () => {
     expect(plays.length).toBeGreaterThanOrEqual(beat.notes.length);
   });
 
-  it('tells its listener about every written note, once a pass', () => {
-    const { audio } = fakeAudio();
-    const t = new Transport(audio as unknown as Audio, beat);
-    t.opts.countIn = false;
-    const seen: string[] = [];
-    const spans: number[] = [];
-    t.listener = { expect: (_time, key, pass) => void seen.push(`${pass}:${key}`), span: (pass) => void spans.push(pass), allow: () => {} };
-    t.start();
-    run(t, audio, 2 * beat.beats * t.spb - 0.3);
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(seen.filter((s) => s.startsWith('0:')).length).toBe(beat.onsets.length);
-    expect(spans.slice(0, 2)).toEqual([0, 1]);
-  });
-
   it('changes tempo without losing its place', () => {
     const { audio } = fakeAudio();
     const t = new Transport(audio as unknown as Audio, beat);

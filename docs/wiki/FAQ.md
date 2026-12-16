@@ -27,8 +27,11 @@ Not yet. It needs to load from the internet each time you open it. The drum mach
 ### Why does listening need a secure (https) address?
 Because browsers only lend out the microphone to secure pages. The published site is https, so it just works. If you're running your own copy on your home network, `pnpm phone` starts it with a certificate for exactly this reason.
 
+### Does it tell me whether I'm in time?
+No. You're the judge: when a tempo sounds right, press the tick over the music and that tempo is circled. Press it again to rub the circle out. An earlier version did mark your timing through the microphone, but next to a real kit it was more distracting than right, so it went.
+
 ### Does it hear which drum I hit?
-No, only when you hit. It can tell whether you were early, late or right on the beat, but two limbs landing together sound like one hit to it, and it can't check that you played the snare rather than the tom. A rough guess at low, middle and high is as far as it goes.
+No, only when you hit, and it uses that for one thing: with the microphone on (the icon over the kit), the painted kit and the visualiser light up with your own drums. Two limbs landing together sound like one hit to it, and a rough guess at low, middle and high is as far as it goes.
 
 ### Can I plug in my electronic kit?
 Yes, over MIDI, in Chrome and Edge. Firefox asks you to allow it first. Safari doesn't support MIDI in web pages at all, so on an iPhone or a Mac with Safari, tap the kit or use the keyboard instead.

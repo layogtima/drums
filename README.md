@@ -41,7 +41,7 @@ Every line is new, and each one comes with a ladder of tempos to climb. Any prin
 
 - **Every line in the book, ready to play.** The music scrolls past with a playhead, and a metronome keeps you honest.
 - **A kit of its own.** A watercolour painting of a drum kit that plays when you touch it, when you type, or when you plug in an electronic kit.
-- **It listens to you.** Press listen and play your own drums. It tells you, in plain words, whether you rushed, dragged or sat right on the beat.
+- **You're the judge.** When a tempo sounds right to you, mark it done; it's circled, and you climb to the next. Switch on the microphone and the painted kit lights up with your own drums.
 - **38 show-off pieces.** Grooves worth learning so you can play them for someone – from a two-bar ending to a disco four-on-the-floor.
 - **Endless.** Four new bars at a time, for as long as you keep playing. Each phrase comes with a line about what to listen for, and the story asks a little more each time round. Switch on the demo and it plays the wildest grooves and fills in the book, forever.
 - **Sounds worth practising to.** A real acoustic kit, recorded softly and loudly, or one of the drum machines that made the eighties sound the way they did.
@@ -68,7 +68,7 @@ What does a drum beat look like? Here it's a living cell. It breathes with the m
 
 **Can I print copies for my students, or sell them?** Yes. Keep the credit and the licence, and print as many as you like.
 
-**Does it hear which drum I hit?** No, only *when* you hit: it tells you whether you were early, late or right on the beat.
+**Does it tell me whether I'm in time?** No, and on purpose: that's your ear's job, and your teacher's. It hears *when* you hit, well enough to light the painted kit with your playing, but not well enough to mark you. You decide when a tempo is done.
 
 **Can I plug in my electronic kit?** Yes, over MIDI, in Chrome and Edge.
 

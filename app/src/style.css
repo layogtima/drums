@@ -759,23 +759,10 @@ svg.music .mk {
   letter-spacing: 0.12em;
 }
 
-/* a note: white until it sounds, then whatever it earned */
+/* a note: white, lit for a moment as it sounds */
 svg.music .ev {
   fill: currentColor;
   transition: color 0.18s;
-}
-
-svg.music .ev.ok {
-  color: var(--yellow);
-}
-
-svg.music .ev.early,
-svg.music .ev.late {
-  color: var(--coral);
-}
-
-svg.music .ev.miss {
-  color: var(--plum);
 }
 
 svg.music .ev.now {
@@ -799,96 +786,9 @@ svg.music .ev.now {
   opacity: 0.85;
 }
 
-.tempos {
-  margin-top: 20px;
-}
-
-.fb {
-  margin-top: 26px;
-}
-
-.verdict {
-  margin: 2px 0 4px;
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-
-.verdict.clean {
-  color: var(--yellow);
-}
-
-.stats {
-  margin: 0 0 10px;
-  font-size: 13px;
-  color: var(--dim);
-}
-
-#strip {
-  display: block;
-  width: 100%;
-  height: 84px;
-}
-
-/* what the colours on the strip and on the notes mean */
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 8px 0 0;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--dim);
-}
-
-.key i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-left: 10px;
-}
-
-.key i:first-child {
-  margin-left: 0;
-}
-
-.key .ok {
-  background: var(--yellow);
-}
-
-.key .off {
-  background: var(--coral);
-}
-
-.key .miss {
-  background: var(--plum);
-  box-shadow: 0 0 0 1px var(--dim);
-}
-
-.fbrow {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 10px;
-}
-
-.streak {
-  display: inline-flex;
-  gap: 5px;
-}
-
-.streak i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--plum);
-}
-
-.streak i.on {
-  background: var(--yellow);
-  box-shadow: none;
+/* The guide switched off: the page turns with the music, and gives no other help. */
+.systems.unguided .head {
+  display: none;
 }
 
 .link {
@@ -900,14 +800,59 @@ svg.music .ev.now {
   text-underline-offset: 3px;
 }
 
-.fb > .link {
-  display: block;
-  margin-top: 10px;
+/* The page's own switches, over the music on the right, as the kit's sit over the kit: mark this tempo
+   done, a note to self, the line that follows the music, and just the notes. */
+.pagebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 6px -10px 0 -8px;
+}
+
+/* The tempos on the left, the switches on the right; on a narrow page the switches drop to a line of their own. */
+.pagebar .tempos {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.pagebar .acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.pagebar .widen {
+  margin-right: 0;
+}
+
+.pagebar .done {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagebar #line[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.pagebar #line[aria-pressed='false'] {
+  color: var(--quiet);
+}
+
+.pagebar .done[aria-pressed='true'],
+.pagebar #addnote[aria-expanded='true'] {
+  color: var(--yellow);
 }
 
 .notes {
   display: block;
-  margin-top: 24px;
+  margin: 2px 0 10px;
 }
 
 .notes textarea {
@@ -1194,11 +1139,17 @@ body.playing .play {
   --pc: var(--yellow);
 }
 
+/* Play at one end of the row and the tempo at the other, each over the end of the switches below. */
 .tempo {
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+}
+
+#faster {
+  padding-right: 3px;
+  text-align: right;
 }
 
 .step {
@@ -1237,40 +1188,6 @@ body.playing .play {
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--quiet);
-}
-
-.ear {
-  position: relative;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--faint);
-  overflow: hidden;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.ear span:last-child {
-  position: relative;
-}
-
-.ear .meter {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(var(--lv, 0) * 100%);
-  background: var(--plum);
-  opacity: 0.7;
-}
-
-.ear[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--yellow);
-  color: var(--yellow);
 }
 
 .toggles {
@@ -1715,19 +1632,47 @@ body.wide #toast {
   top: 18px;
 }
 
-/* short landscape phones: the dock goes on a diet */
+/* A phone on its side: the dock goes on a diet, and the music is sized by the height that is left,
+   so two lines of it are on screen together. */
 @media (max-height: 480px) {
   #dock {
-    gap: 6px;
-    padding-top: 8px;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 22px;
+    padding-top: 4px;
+    padding-bottom: 2px;
+  }
+
+  #dock > * {
+    width: auto;
+    margin: 0;
+  }
+
+  #sheet {
+    /* what the dock and the bar under it take */
+    --bars: 104px;
+  }
+
+  body.cleanpage #sheet {
+    --bars: 0px;
+  }
+
+  #sheet .sys {
+    padding-block: 4px;
+  }
+
+  #sheet .sys > svg {
+    margin-inline: auto;
+    /* as wide as two lines' worth of height allows, and never wider than the page */
+    width: min(100%, calc((100dvh - var(--bars) - var(--sat) - var(--sab) - 44px) / 2 * var(--ar, 4)));
   }
 
   .toggles {
     display: none;
   }
 
-  .play,
-  .ear {
+  .play {
     width: 48px;
     height: 48px;
   }
@@ -1760,8 +1705,7 @@ body.wide #toast {
     min-width: 72px;
   }
 
-  .play,
-  .ear {
+  .play {
     width: 50px;
     height: 50px;
   }
@@ -2002,6 +1946,46 @@ body.clean:not(.viz) #dock {
   padding-top: 40px;
 }
 
+/* Just the notes: the page keeps only its music, as big as the screen allows. A tap on it plays and stops. */
+body.cleanpage #sheet > :not(.systems) {
+  display: none;
+}
+
+body.cleanpage #sheet {
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--sat) + 12px);
+  padding-bottom: calc(var(--sab) + 12px);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+body.cleanpage #sheet .systems {
+  /* centred when it fits, scrolled from the top when it doesn't */
+  margin-block: auto;
+  cursor: pointer;
+}
+
+/* The bars are out of the way of the music, and float over it when they peek. */
+body.cleanpage #dock,
+body.cleanpage #deskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+}
+
+body.cleanpage #dock {
+  bottom: 0;
+}
+
+body.cleanpage #deskbar {
+  top: 0;
+}
+
+body.cleanpage #nav {
+  display: none;
+}
+
 #unclean {
   display: none;
 }
@@ -2027,6 +2011,27 @@ body.clean #unclean:focus-visible {
 body.clean.peek #unclean {
   opacity: 0;
   visibility: hidden;
+}
+
+/* Just the notes has no bar of its own to peek, so its eye stays, clear of the desk's bar. */
+body.cleanpage.peek #unclean {
+  opacity: 1;
+  visibility: visible;
+}
+
+body.wide.cleanpage #unclean {
+  top: 50px;
+  right: 16px;
+}
+
+/* And its metronome peeks as a band across the foot of the screen, not a box over the music. */
+body.wide.cleanpage #dock {
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+  margin: 0;
+  padding-left: calc(50% - 230px);
+  padding-right: calc(50% - 230px);
 }
 
 #unclean .ico {
@@ -2063,6 +2068,22 @@ body.clean.peek #unclean {
 
 #labels[aria-pressed='false'] {
   color: var(--quiet);
+}
+
+/* Listening: the icon is yellow, with a ring that swells with what the microphone hears. */
+.listen[aria-pressed='true'] {
+  position: relative;
+  color: var(--yellow);
+}
+
+.listen[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--yellow);
+  opacity: calc(0.15 + var(--lv, 0) * 0.6);
+  transform: scale(calc(1 + var(--lv, 0) * 0.25));
 }
 
 .ib .swatch {

@@ -10,9 +10,6 @@ const entry = (when: number, id: string, seconds = 60, more: Partial<LogEntry> =
   bpm: 80,
   seconds,
   passes: 0,
-  clean: 0,
-  mean: null,
-  spread: null,
   ...more,
 });
 
@@ -63,8 +60,9 @@ describe('the log', () => {
     expect(html).toContain('&lt;img');
   });
 
-  it('shows what the listener found, when it listened', () => {
-    const html = logHtml([entry(at(2026, 12, 16), 'D11', 60, { passes: 4, clean: 3, mean: -18, spread: 12 })], {});
-    expect(html).toContain('3/4 clean');
+  it('says how many times through', () => {
+    expect(logHtml([entry(at(2026, 12, 16), 'D11', 60, { passes: 4 })], {})).toContain('4 times through');
+    expect(logHtml([entry(at(2026, 12, 16), 'D11', 60, { passes: 1 })], {})).toContain('once through');
+    expect(logHtml([entry(at(2026, 12, 16), 'D11', 60, { passes: 0 })], {})).not.toContain('through');
   });
 });

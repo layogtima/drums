@@ -2,7 +2,6 @@
 
 import { esc } from './dom';
 import { ENDLESS_ID } from './endless';
-import { sayLean } from './score';
 import { sameDay, streak, type LogEntry } from './store';
 
 export interface Day {
@@ -38,7 +37,7 @@ export function logHtml(log: LogEntry[], cleared: Record<string, number[]>, now 
   const fmtDay = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const row = (e: LogEntry): string => `<button class="row" data-id="${esc(e.id)}">
       <span class="id">${esc(idOf(e.id))}</span><span class="ttl">${esc(e.title)}</span>
-      <span class="when">${e.bpm} bpm · ${dur(e.seconds)}${e.passes ? ` · ${e.clean}/${e.passes} clean` : ''}${e.mean !== null ? ` · ${sayLean(e.mean)}` : ''}</span>
+      <span class="when">${e.bpm} bpm · ${dur(e.seconds)}${e.passes ? ` · ${e.passes === 1 ? 'once' : `${e.passes} times`} through` : ''}</span>
     </button>`;
   return `
     <header class="exhead">

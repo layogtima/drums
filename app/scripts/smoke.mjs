@@ -226,12 +226,67 @@ try {
   check('stops', !(await hit(() => window.__hit.transport.playing)));
   await page.locator('[data-opt="demo"]').tap();
 
-  // ── judged on the on-screen kit: play W1 by key, dead on the click ───────
+  // ── you are the judge: the page's own switches, over the music ───────────
   await page.locator('#nav [data-go="book"]').tap();
   await page.locator('#book .row[data-id="W1"]').tap();
-  await page.locator('#nav [data-go="kit"]').tap();
+  await settle(400);
+  const bar = await hit(() => {
+    const r = (el) => el.getBoundingClientRect();
+    const bar = r(document.querySelector('.pagebar'));
+    const sys = r(document.getElementById('systems'));
+    const last = r(document.getElementById('justnotes'));
+    return {
+      above: bar.bottom <= sys.top + 1,
+      right: Math.round(sys.right - last.right),
+      dock: !!document.querySelector('#dock #line'),
+      tempos: !!document.querySelector('.pagebar #tempos'),
+    };
+  });
+  check(
+    'the page has its switches over the music, on the right',
+    bar.above && Math.abs(bar.right) <= 16 && !bar.dock && bar.tempos,
+    JSON.stringify(bar),
+  );
+  await page.locator('#done').tap();
+  check(
+    'a tempo is marked done by hand, and circled',
+    await hit(
+      () =>
+        document.getElementById('done').getAttribute('aria-pressed') === 'true' &&
+        /80 is done/.test(document.getElementById('done').getAttribute('aria-label')) &&
+        document.querySelector('#tempos [data-bpm="80"]').classList.contains('cleared') &&
+        window.__hit.saved.cleared.W1.includes(80),
+    ),
+  );
+  await page.locator('#done').tap();
+  check(
+    'and unmarked again',
+    await hit(
+      () => !window.__hit.saved.cleared.W1.includes(80) && document.getElementById('done').getAttribute('aria-pressed') === 'false',
+    ),
+  );
+  await page.locator('#done').tap();
   await page.locator('#play').tap();
-  // A robot drummer: presses S the frame each beat is heard, for two passes.
+  await until(page, pastBeat, 10_000, 1);
+  check('the line follows the music', await hit(() => getComputedStyle(document.querySelector('#systems .head')).display !== 'none'));
+  await page.locator('#line').tap();
+  await settle(200);
+  check(
+    'the line can be switched off, and it is remembered',
+    await hit(
+      () =>
+        document.getElementById('systems').classList.contains('unguided') &&
+        getComputedStyle(document.querySelector('#systems .head')).display === 'none' &&
+        window.__hit.saved.line === false,
+    ),
+  );
+  await shot('06-page-no-line');
+  await page.locator('#line').tap();
+  check(
+    'and on again',
+    await hit(() => !document.getElementById('systems').classList.contains('unguided') && window.__hit.saved.line === true),
+  );
+  // Twice through, with the kit played over it: nothing marks the notes, and nothing gives a verdict.
   await hit(() => {
     const { transport, audio } = window.__hit;
     let next = 0;
@@ -249,42 +304,87 @@ try {
     };
     requestAnimationFrame(tick);
   });
-  await page.waitForTimeout(3200 + 2 * 12000 + 900);
-  const judged = await hit(() => {
-    const s = window.__hit.state();
-    return {
-      passes: s.session?.passes.length ?? 0,
-      last: s.last && { hit: s.last.hit, expected: s.last.expected, mean: s.last.mean, spread: s.last.spread, clean: s.last.clean },
-    };
-  });
-  check('judges passes played on the kit', judged.passes >= 2, `${judged.passes} passes`);
-  check('hears every note', judged.last?.hit === 16 && judged.last?.expected === 16, JSON.stringify(judged.last));
-  check(
-    'a robot on the click is clean',
-    judged.last?.clean === true,
-    `mean ${judged.last?.mean.toFixed(1)} ms, scatter ${judged.last?.spread.toFixed(1)} ms`,
-  );
-  await shot('06-kit-judged');
-  await page.locator('#nav [data-go="sheet"]').tap();
-  await settle(500);
-  check('shows what it heard', await page.locator('#fb').isVisible());
-  check(
-    'colours the notes',
-    (await page.locator('#systems .ev.ok').count()) >= 12,
-    `${await page.locator('#systems .ev.ok').count()} notes marked`,
-  );
-  await page.locator('#fb').scrollIntoViewIfNeeded();
-  await settle();
-  await shot('07-page-feedback');
+  await until(page, () => (window.__hit.state().session?.passes ?? 0) >= 2, 40_000);
+  const played = await hit(() => ({
+    passes: window.__hit.state().session?.passes ?? 0,
+    marked: document.querySelectorAll('#systems .ok, #systems .early, #systems .late, #systems .miss').length,
+    verdict: document.querySelectorAll('#fb, #strip, .verdict').length,
+  }));
+  check('counts the times through', played.passes >= 2, `${played.passes} passes`);
+  check('the notes keep their colour, and nothing passes judgement', played.marked === 0 && played.verdict === 0, JSON.stringify(played));
   await page.locator('#play').tap();
 
-  // ── the microphone: a recording of hits every 0.75 s ─────────────────────
-  await page.locator('#book').evaluate(() => {});
+  // ── just the notes ──────────────────────────────────────────────────────
+  await page.locator('#justnotes').tap();
+  await settle(500);
+  const only = () =>
+    hit(() => {
+      const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+      const kids = [...document.getElementById('sheet').children].filter(shown);
+      return {
+        mode: document.body.classList.contains('cleanpage'),
+        kids: kids.map((k) => k.id || k.className),
+        dock: shown(document.getElementById('dock')),
+        nav: shown(document.getElementById('nav')),
+      };
+    });
+  const alone = await only();
+  check(
+    'just the notes: only the music is on the page',
+    alone.mode && alone.kids.length === 1 && alone.kids[0] === 'systems' && !alone.dock && !alone.nav,
+    JSON.stringify(alone),
+  );
+  await shot('07-just-the-notes');
+  await page.locator('#systems .sys').first().tap();
+  await settle(300);
+  check('a tap on the notes plays', await hit(() => window.__hit.transport.playing));
+  await page.locator('#systems .sys').first().tap();
+  await settle(200);
+  check('and another stops', !(await hit(() => window.__hit.transport.playing)));
+  // On its side, both lines of a two-line exercise are on the screen at once.
+  const linesIn = () =>
+    hit(() => {
+      const dock = document.getElementById('dock');
+      const floor =
+        getComputedStyle(dock).visibility === 'hidden' || document.body.classList.contains('cleanpage')
+          ? innerHeight
+          : dock.getBoundingClientRect().top;
+      const rs = [...document.querySelectorAll('#systems .sys')].map((el) => el.getBoundingClientRect());
+      return {
+        n: rs.length,
+        top: Math.round(Math.min(...rs.map((r) => r.top))),
+        bottom: Math.round(Math.max(...rs.map((r) => r.bottom))),
+        floor: Math.round(floor),
+        ok: rs.length === 2 && rs.every((r) => r.top >= -1 && r.bottom <= floor + 1 && r.height > 40),
+      };
+    });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await settle(700);
+  const sideOnly = await linesIn();
+  check('on its side, just the notes shows both lines', sideOnly.ok, JSON.stringify(sideOnly));
+  await shot('07a-just-the-notes-side');
+  await page.locator('#unclean').tap();
+  await settle(400);
+  check('the eye in the corner brings everything back', !(await only()).mode && (await page.locator('#dock').isVisible()));
+  await page.locator('#play').tap();
+  await until(page, pastBeat, 10_000, 1);
+  await settle(700);
+  const sideAll = await linesIn();
+  check('on its side with the metronome showing, both lines fit above it while it plays', sideAll.ok, JSON.stringify(sideAll));
+  await shot('07b-page-side');
+  await page.locator('#play').tap();
+  await page.setViewportSize(PHONE);
+  await settle(600);
+
+  // ── the microphone: a recording of hits every 0.75 s lights the kit ──────
   await page.locator('#nav [data-go="book"]').tap();
   await page.locator('#book .row[data-id="M"]').tap();
-  await page.locator('#listen').tap();
+  check('the click has nothing to mark done', await page.locator('#done').isHidden());
+  await page.locator('#nav [data-go="kit"]').tap();
+  await settle(300);
+  await page.locator('.kitbar .listen').tap();
   await settle(800);
-  check('the microphone opens', await hit(() => window.__hit.ear.active));
+  check('the microphone opens from the kit', await hit(() => window.__hit.ear.active));
   await hit(() => {
     const { ear } = window.__hit;
     const inner = ear.onOnset;
@@ -294,21 +394,14 @@ try {
       inner(o);
     };
   });
+  const litBefore = await hit(() => Math.max(...Object.values(window.__hit.kit.P).map((p) => p.hitT)));
   await page.locator('#play').tap();
-  await until(
-    page,
-    () => window.__heard.length >= 11 && /On it|early|late/i.test(document.getElementById('say').textContent ?? ''),
-    16_000,
-  );
-  const heard = await hit(() => {
-    const { transport } = window.__hit;
-    return {
-      times: window.__heard.map((o) => o.time),
-      t0: transport.timeOf(0),
-      spb: transport.spb,
-      said: document.getElementById('say').textContent,
-    };
-  });
+  await until(page, () => window.__heard.length >= 11, 16_000);
+  const heard = await hit(() => ({
+    times: window.__heard.map((o) => o.time),
+    lit: Math.max(...Object.values(window.__hit.kit.P).map((p) => p.hitT)),
+    said: document.getElementById('say').textContent,
+  }));
   const gaps = heard.times.slice(1).map((t, i) => t - heard.times[i]);
   const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
   check('hears the hits', heard.times.length >= 9, `${heard.times.length} onsets`);
@@ -322,27 +415,24 @@ try {
     off.length <= Math.ceil(gaps.length / 8),
     `gaps ${gaps.map((g) => (g * 1000).toFixed(1)).join(' ')}`,
   );
-  check(
-    'says how each hit landed, in words',
-    /On it|early|late/i.test(heard.said ?? '') && !/\d\s*ms\b/.test(heard.said ?? ''),
-    heard.said,
-  );
-  await page.locator('#nav [data-go="sheet"]').tap();
-  await settle(400);
-  await shot('08-click-listening');
+  check('the painted kit lights up with them', heard.lit > litBefore, `${litBefore} → ${heard.lit}`);
+  check('and says nothing about how they landed', !/early|late|on it/i.test(heard.said ?? ''), heard.said);
+  await shot('08-kit-listening');
   await page.locator('#play').tap();
-  await page.locator('#listen').tap();
+  await page.locator('.kitbar .listen').tap();
   check('the microphone closes', !(await hit(() => window.__hit.ear.active)));
   await until(page, () => (window.__hit.audio.scope()?.peak ?? 0) < 0.002, 5000);
   check('the scope goes quiet when the sound does', (await hit(() => window.__hit.audio.scope()?.peak ?? 0)) < 0.002);
 
   // ── notes and the log ───────────────────────────────────────────────────
-  await page.locator('#book').evaluate(() => {});
   await page.locator('#nav [data-go="book"]').tap();
   await page.locator('#book .row[data-id="G2"]').tap();
+  check('the note to self is out of the way until asked for', await page.locator('#notesbox').isHidden());
+  await page.locator('#addnote').tap();
   await page.locator('#notes').fill('Bar 8: the fill rushes.');
   await settle(600);
   check('keeps a note', await hit(() => JSON.parse(localStorage.getItem('hitthings.v1')).notes.G2 === 'Bar 8: the fill rushes.'));
+  await page.locator('#notes').blur();
   check('a sixteen-bar piece has eight lines', (await page.locator('#systems .sys').count()) === 8);
   await page.locator('#sheet').evaluate((el) => el.scrollTo(0, 0));
   await shot('09-piece');
@@ -365,7 +455,7 @@ try {
   await settle();
   check(
     'logs what was played',
-    /W1.*80 bpm.*clean/s.test((await page.locator('#log .day .row').first().textContent()) ?? ''),
+    /W1.*80 bpm.*times through/s.test((await page.locator('#log').textContent()) ?? ''),
     (await page.locator('#log .day .row').first().textContent())?.replace(/\s+/g, ' ').trim(),
   );
   await shot('10-log');
@@ -673,6 +763,83 @@ try {
           !document.body.classList.contains('nokit') &&
           !!document.getElementById('book').offsetParent &&
           !!document.getElementById('kit').offsetParent,
+      ),
+    );
+    // The page has the same two switches as the kit, over the music: widen it, or hide everything but the notes.
+    const row = await wide.evaluate(() => {
+      const r = (el) => el.getBoundingClientRect();
+      const t = r(document.getElementById('tempos'));
+      const acts = r(document.querySelector('.pagebar .acts'));
+      const sys = r(document.getElementById('systems'));
+      return {
+        oneLine: Math.abs(t.top + t.height / 2 - (acts.top + acts.height / 2)) < 12,
+        left: t.right <= acts.left,
+        above: acts.bottom <= sys.top + 1,
+      };
+    });
+    check('the tempos sit left of the page’s switches, over the music', row.oneLine && row.left && row.above, JSON.stringify(row));
+    await wide.locator('#widenpage').click();
+    await settled();
+    check(
+      'the page’s own switch gives it the whole desk',
+      await wide.evaluate(
+        () =>
+          document.body.classList.contains('nobook') &&
+          document.body.classList.contains('nokit') &&
+          !!document.getElementById('sheet').offsetParent &&
+          !!document.getElementById('dock').offsetParent,
+      ),
+    );
+    await wide.locator('#widenpage').click();
+    await settled();
+    check(
+      'and puts the book and the kit back',
+      await wide.evaluate(() => !document.body.classList.contains('nobook') && !document.body.classList.contains('nokit')),
+    );
+    await wide.locator('#justnotes').click();
+    await wide.waitForTimeout(700);
+    await wide.mouse.move(720, 450);
+    await wide.waitForTimeout(2200);
+    const bare = await wide.evaluate(() => {
+      const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+      return {
+        kids: [...document.getElementById('sheet').children].filter(shown).map((k) => k.id || k.className),
+        dock: shown(document.getElementById('dock')),
+        bar: shown(document.getElementById('deskbar')),
+        book: !!document.getElementById('book').offsetParent,
+        kit: !!document.getElementById('kit').offsetParent,
+      };
+    });
+    check(
+      'the eye leaves only the notes on the desk',
+      bare.kids.length === 1 && bare.kids[0] === 'systems' && !bare.dock && !bare.bar && !bare.book && !bare.kit,
+      JSON.stringify(bare),
+    );
+    await wide.mouse.move(720, 895);
+    await wide.waitForTimeout(450);
+    const peeked = await wide.evaluate(() => {
+      const u = document.getElementById('unclean');
+      const r = u.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const d = document.getElementById('dock').getBoundingClientRect();
+      return {
+        eye: !!top?.closest('#unclean') && getComputedStyle(u).visibility === 'visible',
+        dock: Math.round(d.width),
+        wide: innerWidth,
+      };
+    });
+    check('with the controls peeking, the eye is not behind them', peeked.eye, JSON.stringify(peeked));
+    check('and the metronome is a band across the foot, not a box', peeked.dock >= peeked.wide - 1, JSON.stringify(peeked));
+    await wide.screenshot({ path: `${SHOTS}/17a-desk-just-the-notes.png` });
+    await wide.locator('#unclean').click();
+    await settled();
+    check(
+      'the eye brings everything back as it was',
+      await wide.evaluate(
+        () =>
+          !document.body.classList.contains('clean') &&
+          !document.body.classList.contains('nobook') &&
+          !document.body.classList.contains('nokit'),
       ),
     );
     await wide.locator('#widen').click();

@@ -16,7 +16,7 @@ describe('what was saved, read back with suspicion', () => {
     const b = load(holding({}));
     a.kitUse.wood = 5;
     a.notes.D11 = 'mine';
-    a.log.push({ at: 1, id: 'D11', title: 'The beat', bpm: 80, seconds: 30, passes: 0, clean: 0, mean: null, spread: null });
+    a.log.push({ at: 1, id: 'D11', title: 'The beat', bpm: 80, seconds: 30, passes: 0 });
     expect(b.kitUse).toEqual({});
     expect(b.notes).toEqual({});
     expect(b.log).toEqual([]);
@@ -77,7 +77,7 @@ describe('what was saved, read back with suspicion', () => {
       }),
     );
     expect(s.log.map((e) => e.id)).toEqual(['D11', 'W1']);
-    expect(s.log[1]).toMatchObject({ passes: 0, clean: 0, mean: null, spread: null });
+    expect(s.log[1]).toMatchObject({ passes: 0 });
   });
 
   it('never comes back with both the page and the kit folded away', () => {
