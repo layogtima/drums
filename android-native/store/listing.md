@@ -3,7 +3,9 @@
 Paste these into Play Console. Each field's limit is in brackets.
 
 ## App name (30)
-Hit things. On time. – Drums
+Hit things. On time.
+
+Under the icon on the phone it says **Drums**.
 
 ## Short description (80)
 Drum practice: music that plays along, a painted kit and a steady click.
@@ -50,7 +52,17 @@ Source: github.com/layogtima/drums
 Made by Amit (layogtima), dedicated to Rahul, the teacher whose lessons started every page.
 
 ## Release notes (500)
-The first release: the whole book, the painted kit, Endless, the light show, and a click that keeps going with the screen off.
+Hello, drummers! This is the first release.
+
+• 66 exercises and 38 show-off pieces, with music that follows along
+• A click that keeps going with the screen off
+• A painted kit to play, with 60 drum machines to try
+• Endless: new bars for as long as you keep playing
+• A light show for every hit
+• Plug in a USB kit, or let the app hear your real drums
+• A practice log and a home screen widget
+
+Free, with no ads and no account. Now go and hit things.
 
 ## Category and details
 - App or game: **App**. Category: **Music & Audio**. Price: **Free**.
