@@ -752,9 +752,11 @@ function renderSheet(): void {
     ${endless ? '<p class="note" id="chapterline" aria-live="polite"></p>' : ''}
     ${solo ? `<div class="chips" id="beats">${[2, 3, 4, 5, 6, 7].map((n) => `<button data-beats="${n}" aria-pressed="${tl.bars[0].len === n}">${n}</button>`).join('')}<span class="when">beats in a bar</span></div>` : ''}
     <div class="pagebar">
-      <div class="chips tempos" id="tempos"></div>
+      <div class="ladder">
+        <div class="chips tempos" id="tempos"></div>
+        <button class="ib done" id="done" aria-pressed="false" hidden>${ICON.tick}<b>done</b></button>
+      </div>
       <div class="acts">
-      <button class="ib done" id="done" aria-pressed="false" hidden>${ICON.tick}<b></b></button>
       <button class="ib" id="addnote" aria-expanded="${note ? 'true' : 'false'}" aria-controls="notesbox" aria-label="Note to self" title="Note to self">${ICON.pencil}</button>
       <button class="ib" id="line" aria-pressed="${saved.line}" aria-label="The line that follows the music" title="The line that follows the music, and the notes lighting as they pass">${ICON.line}</button>
       <button class="ib" id="justnotes" aria-label="Just the notes" title="Just the notes (C)">${ICON.eyeOff}</button>
@@ -810,7 +812,6 @@ function renderTempo(): void {
   done.hidden = ex.id === 'M' || ex.id === ENDLESS_ID;
   const is = isCleared(saved, ex.id, bpm);
   const say = is ? `${bpm} is done. Undo` : `Mark ${bpm} done`;
-  done.querySelector('b')!.textContent = String(bpm);
   done.setAttribute('aria-label', say);
   done.title = say;
   done.setAttribute('aria-pressed', String(is));

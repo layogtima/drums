@@ -800,8 +800,8 @@ svg.music .ev.now {
   text-underline-offset: 3px;
 }
 
-/* The page's own switches, over the music on the right, as the kit's sit over the kit: mark this tempo
-   done, a note to self, the line that follows the music, and just the notes. */
+/* The page's own controls, over the music: how fast, and whether that tempo is done; then, on the right
+   as the kit's sit over the kit, a note to self, the line that follows the music, and just the notes. */
 .pagebar {
   display: flex;
   flex-wrap: wrap;
@@ -810,7 +810,14 @@ svg.music .ev.now {
   margin: 6px -10px 0 -8px;
 }
 
-/* The tempos on the left, the switches on the right; on a narrow page the switches drop to a line of their own. */
+/* Two things, kept apart: the tempos with "done" at the end of them on the left, and the music's own switches
+   on the right. On a narrow page the switches drop to a line of their own, over the music. */
+.pagebar .ladder {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .pagebar .tempos {
   flex: 0 1 auto;
   min-width: 0;
