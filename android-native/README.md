@@ -6,9 +6,10 @@ The native app, in Kotlin. The web wrapper that came before it is in `../android
 
 1. In `../app`, run `pnpm export-android`. It writes the book, its engraved music and the painted shapes into
    this app, from the same files the website uses. Run it again whenever the book changes.
-2. Here, with JDK 17 and the Android SDK installed: `./gradlew :app:installDebug`.
+2. Here, with JDK 17 and the Android SDK installed: `./gradlew :app:installPreview`. That one is as quick as the
+   release. `installDebug` builds faster, but scrolls badly: never judge smoothness by it.
 
-The test build is called `com.layogtima.drums.dev`, so it sits beside the one from Play.
+Both test builds are called `com.layogtima.drums.dev`, so they sit beside the one from Play.
 `./gradlew :app:testDebugUnitTest :app:lintDebug` runs the checks; one of them compares the timing of all
 104 exercises with the website's.
 

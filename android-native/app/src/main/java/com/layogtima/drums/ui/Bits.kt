@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -100,17 +101,19 @@ fun Level(level: Int, modifier: Modifier = Modifier) = Dots(3, modifier, Ink.Cor
 @Composable
 fun Pips(done: List<Boolean>, modifier: Modifier = Modifier) = Dots(done.size, modifier, Ink.Yellow, Ink.Quiet) { done[it] }
 
+/** One drawing for the whole row of them: the book has hundreds, and it has to scroll smoothly. */
 @Composable
 private fun Dots(n: Int, modifier: Modifier, color: Color, empty: Color = color, on: (Int) -> Boolean) {
-    Row(modifier, Arrangement.spacedBy(3.dp)) {
-        repeat(n) { i ->
-            Spacer(
-                Modifier.size(7.dp).drawBehind {
-                    if (on(i)) drawCircle(color) else drawCircle(empty, (size.minDimension - 1.2.dp.toPx()) / 2, style = Stroke(1.2.dp.toPx()))
-                },
-            )
-        }
-    }
+    Spacer(
+        modifier.size(width = (n * 10 - 3).dp, height = 7.dp).drawBehind {
+            val line = 1.2.dp.toPx()
+            val r = size.height / 2
+            repeat(n) { i ->
+                val at = Offset(r + i * 10.dp.toPx(), r)
+                if (on(i)) drawCircle(color, r, at) else drawCircle(empty, r - line / 2, at, style = Stroke(line))
+            }
+        },
+    )
 }
 
 /** A ring round something that has been earned, the way you would in pencil. */
