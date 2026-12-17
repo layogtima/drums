@@ -6,9 +6,12 @@ set -e
 cd "$(dirname "$0")"
 DRUMS_KEYSTORE="${DRUMS_KEYSTORE:-$HOME/keys/drums-upload.keystore}"
 [ -f "$DRUMS_KEYSTORE" ] || { echo "No key at $DRUMS_KEYSTORE. README.md says how to make one."; exit 1; }
-printf 'Password for %s: ' "$DRUMS_KEYSTORE"
-trap 'stty echo' EXIT
-stty -echo; read -r DRUMS_KEY_PASSWORD; stty echo; echo
+# A password manager can hand the password over in DRUMS_KEY_PASSWORD instead.
+if [ -z "$DRUMS_KEY_PASSWORD" ]; then
+  printf 'Password for %s: ' "$DRUMS_KEYSTORE"
+  trap 'stty echo' EXIT
+  stty -echo; IFS= read -r DRUMS_KEY_PASSWORD; stty echo; echo
+fi
 export DRUMS_KEYSTORE DRUMS_KEY_PASSWORD
 (cd ../app && pnpm -s export-android)
 # No daemon: a background Gradle would go on remembering the password.
