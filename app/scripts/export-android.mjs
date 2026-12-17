@@ -5,7 +5,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runnerImport } from 'vite';
+import { build, runnerImport } from 'vite';
 import { buildTimeline } from '../src/timeline.ts';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -104,6 +104,59 @@ const shape = (name) => {
   return found[1];
 };
 write(assets, 'paint.json', { drops: ['drop1', 'drop2', 'drop3'].map(shape), brush: shape('brush') });
+
+// The painted kit: the painting, where each piece is in it, and what each plays.
+const { module: kit } = await runnerImport(join(app, 'src', 'kit-shapes.ts'), { configFile: false, logLevel: 'error' });
+const prim = (p) => ('ell' in p ? { ell: p.ell } : { poly: p.poly });
+write(assets, 'kit.json', {
+  width: kit.W,
+  height: kit.H,
+  pieces: kit.DEFS.map(({ keys: _keys, cap: _cap, ...d }) => ({ ...d, ...kit.GEO[d.id] })),
+  paint: Object.fromEntries(
+    Object.entries(kit.PAINT).map(([id, p]) => [
+      id,
+      { mask: p.mask.map(([sign, m]) => ({ add: sign === '+', ...prim(m) })), pivot: p.pivot, label: p.label, dark: !!p.dark },
+    ]),
+  ),
+  patch: kit.PATCH.map(({ into, clip, from, replace }) => ({ into, clip: prim(clip), from, replace: !!replace })),
+  claim: kit.CLAIM,
+  rod: kit.HAT_ROD,
+  tint: kit.TINT,
+  plays: kit.VOICE_PIECE,
+  midi: kit.GM,
+  octave: kit.OCTAVE,
+});
+copyFileSync(join(app, 'src', 'assets', 'kit-painted.webp'), join(assets, 'kit-painted.webp'));
+
+// The light show, as one page with everything in it: the app opens it without a network, and feeds it the sound.
+const made = await build({
+  configFile: false,
+  root: app,
+  logLevel: 'error',
+  build: {
+    write: false,
+    target: 'es2022',
+    lib: { entry: join(app, 'src', 'android-lights.ts'), formats: ['iife'], name: 'lights' },
+  },
+});
+const js = [made].flat()[0].output.find((o) => o.type === 'chunk').code;
+const page = `<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Light show</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#150619;touch-action:none}canvas{position:fixed;inset:0;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="flat"></canvas><canvas id="deep"></canvas>
+<script>${js.replaceAll('</script', '<\\/script')}</script>
+</body>
+</html>
+`;
+writeFileSync(join(assets, 'lights.html'), page);
+console.log(`lights.html  ${(page.length / 1024).toFixed(0)} KB`);
 
 const exercises = book.sections.flatMap((s) => s.items.filter((i) => i.kind === 'ex'));
 write(tests, 'timelines.json', Object.fromEntries(exercises.map((e) => [e.id, buildTimeline(e)])));

@@ -1,10 +1,6 @@
 package com.layogtima.drums
 
-import android.app.Application
 import android.os.SystemClock
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.viewModelScope
 import com.layogtima.drums.book.Book
 import com.layogtima.drums.book.CLICK
 import com.layogtima.drums.book.ENDLESS
@@ -18,9 +14,12 @@ import com.layogtima.drums.sound.Session
 import com.layogtima.drums.store.LogEntry
 import com.layogtima.drums.store.Saved
 import com.layogtima.drums.store.savedStore
+import com.layogtima.drums.phone.Reminder
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +32,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class Screen { Book, Page, Log }
+/** In the order they slide past each other. [Lights] covers everything. */
+enum class Screen { Book, Page, Kit, Log, About, Lights }
 
 /** Endless as the page shows it: the phrase being played, and the one waiting. */
 data class Turn(val now: Phrase, val next: Phrase)
@@ -47,17 +47,21 @@ data class Desk(val book: Book, val saved: Saved, val stand: Exercise, val timel
     fun bpm(ex: Exercise): Int = saved.bpm[ex.id] ?: if (ex.level < 3) 80 else 60
 }
 
-class Practice(app: Application, private val state: SavedStateHandle) : AndroidViewModel(app) {
-    private val drums = app as DrumsApp
+/** The practice session itself. It belongs to the app, not to a screen, so the music can go on when there is no screen. */
+class Practice(private val drums: DrumsApp) {
+    private val scope = CoroutineScope(drums.scope.coroutineContext + Dispatchers.Main.immediate)
     private val player = drums.player
     private val _desk = MutableStateFlow<Desk?>(null)
 
     /** Null only for the moment it takes to read the book and what was saved. */
     val desk: StateFlow<Desk?> = _desk.asStateFlow()
-    val screen: StateFlow<Screen> = state.getStateFlow("screen", Screen.Book)
+    private val _screen = MutableStateFlow(Screen.Book)
+    val screen: StateFlow<Screen> = _screen.asStateFlow()
+    private var cameFrom = Screen.Kit
 
-    /** Only the notes on screen. */
-    val full: StateFlow<Boolean> = state.getStateFlow("full", false)
+    /** Only the notes on screen, or only the kit. */
+    private val _full = MutableStateFlow(false)
+    val full: StateFlow<Boolean> = _full.asStateFlow()
     val playing: StateFlow<Boolean> = player.playing
 
     private var run: Endless? = null
@@ -66,9 +70,9 @@ class Practice(app: Application, private val state: SavedStateHandle) : AndroidV
     init {
         player.onPass = ::onPass
         player.onSession = ::onSession
-        viewModelScope.launch {
+        scope.launch {
             val book = drums.book.await()
-            val saved = app.savedStore.data.first()
+            val saved = drums.savedStore.data.first()
             val stand = book.exercises.getOrNull(book.indexOf(saved.last)) ?: justTheClick()
             _desk.value = Desk(book, saved, stand, Timeline.of(stand))
             put(saved.last)
@@ -81,23 +85,27 @@ class Practice(app: Application, private val state: SavedStateHandle) : AndroidV
                     if (player.feel != it.feel) player.feel = it.feel
                 }
             }
+            launch { _desk.filterNotNull().map { it.saved.kit }.distinctUntilChanged().collect(drums::loadKit) }
         }
         // Written down as it changes, by a scope that outlives the screen, so the last change is never lost.
         drums.scope.launch {
             _desk.filterNotNull().map { it.saved }.distinctUntilChanged().drop(1).conflate()
-                .collect { saved -> app.savedStore.updateData { saved } }
+                .collect { saved -> drums.savedStore.updateData { saved } }
         }
     }
 
-    override fun onCleared() = player.stop()
-
     fun go(to: Screen) {
-        if (to != Screen.Page) setFull(false)
-        state["screen"] = to
+        if (to == _screen.value) return
+        setFull(false)
+        if (to == Screen.Lights) cameFrom = _screen.value
+        _screen.value = to
     }
 
+    /** Out of the light show, to wherever it was opened from. */
+    fun lightsOut() = go(cameFrom)
+
     fun setFull(on: Boolean) {
-        state["full"] = on
+        _full.value = on
     }
 
     private fun change(edit: (Saved) -> Saved) = _desk.update { it?.copy(saved = edit(it.saved)) }
@@ -120,10 +128,10 @@ class Practice(app: Application, private val state: SavedStateHandle) : AndroidV
         val desk = _desk.value ?: return
         run = null
         when (id) {
-            ENDLESS -> viewModelScope.launch {
+            ENDLESS -> scope.launch {
                 val fresh = newRun()
                 run = fresh
-                change { it.copy(last = ENDLESS) }
+                change { it.copy(last = ENDLESS, title = "Endless") }
                 turn(0)
                 player.load(fresh.phrase(0).timeline)
             }
@@ -133,7 +141,7 @@ class Practice(app: Application, private val state: SavedStateHandle) : AndroidV
     }
 
     private fun place(ex: Exercise) =
-        _desk.update { it?.copy(saved = it.saved.copy(last = ex.id), stand = ex, timeline = Timeline.of(ex), turn = null) }
+        _desk.update { it?.copy(saved = it.saved.copy(last = ex.id, title = ex.title), stand = ex, timeline = Timeline.of(ex), turn = null) }
 
     /** Just the click: how many beats in its bar. */
     fun setBeats(n: Int) {
@@ -176,8 +184,11 @@ class Practice(app: Application, private val state: SavedStateHandle) : AndroidV
             player.stop()
             return true
         }
-        return player.start(_desk.value?.saved?.countIn ?: true)
+        return play()
     }
+
+    /** False if the phone won't hand over its speaker. */
+    fun play(): Boolean = player.start(_desk.value?.saved?.countIn ?: true)
 
     fun stop() = player.stop()
 
@@ -207,6 +218,16 @@ class Practice(app: Application, private val state: SavedStateHandle) : AndroidV
     fun setCountIn(on: Boolean) = change { it.copy(countIn = on) }
 
     fun setFeel(on: Boolean) = change { it.copy(feel = on) }
+
+    fun setKit(id: String) = change { it.copy(kit = id) }
+
+    fun setNeon(on: Boolean) = change { it.copy(neon = on) }
+
+    /** Minutes after midnight, or null for never. */
+    fun remindAt(minutes: Int?) {
+        change { it.copy(remindAt = minutes) }
+        Reminder.set(drums, minutes)
+    }
 
     fun setLine(on: Boolean) = change { it.copy(line = on) }
 

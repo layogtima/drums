@@ -21,6 +21,8 @@ data class LogEntry(val at: Long, val id: String, val title: String, val bpm: In
 data class Saved(
     /** The exercise on the stand. */
     val last: String = "D11",
+    /** Its name, for the widget and the reminder, which have no book to look in. */
+    val title: String = "",
     /** The part of the book being shown. */
     val part: String = "all",
     val bpm: Map<String, Int> = emptyMap(),
@@ -36,6 +38,12 @@ data class Saved(
     val feel: Boolean = false,
     /** The line that follows the music, and the notes lighting as they pass. */
     val line: Boolean = true,
+    /** Which kit it plays: see kits.json. */
+    val kit: String = "wood",
+    /** The light show in bright colours, or the booklet's four. */
+    val neon: Boolean = true,
+    /** When to be reminded to practise, in minutes after midnight. Null is never. */
+    val remindAt: Int? = null,
 ) {
     /** A tempo counts as done if it, or anything faster, has been marked. */
     fun isCleared(id: String, bpm: Int): Boolean = cleared[id].orEmpty().any { it >= bpm }

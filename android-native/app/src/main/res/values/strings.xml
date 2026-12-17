@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hit things.</string>
+    <string name="widget_empty">Hit things. On time.</string>
+    <string name="widget_what">Plays what you were last working on, and counts your days in a row.</string>
+    <string name="play_or_stop">Play or stop</string>
 </resources>

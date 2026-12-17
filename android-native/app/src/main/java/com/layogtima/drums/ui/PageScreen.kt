@@ -204,7 +204,7 @@ private fun Controls(ex: Exercise, desk: Desk, practice: Practice, say: (String)
 
 /** The lines of an exercise, the one being played kept in view. Endless has the next phrase waiting faintly under this one. */
 @Composable
-private fun Music(ex: Exercise, desk: Desk, head: Playhead, modifier: Modifier = Modifier) {
+fun Music(ex: Exercise, desk: Desk, head: Playhead, modifier: Modifier = Modifier) {
     val turn = desk.turn.takeIf { ex.id == ENDLESS }
     Column(modifier, Arrangement.spacedBy(16.dp)) {
         var before = 0

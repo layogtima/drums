@@ -92,7 +92,9 @@ fun BookScreen(desk: Desk, practice: Practice, modifier: Modifier = Modifier, on
             Column(Modifier.padding(start = side - 8.dp, end = EDGE - 8.dp, top = 10.dp)) {
                 Solo("Just the click", "A metronome, and nothing else", saved.last == CLICK) { onOpen(CLICK) }
                 Solo("Endless", "Four new bars at a time, for as long as you play", saved.last == ENDLESS) { onOpen(ENDLESS) }
+                Solo("Light show", "Everything you play, as a moving picture", false) { practice.go(Screen.Lights) }
                 Solo("Your log", "What you’ve played, and for how long", false) { practice.go(Screen.Log) }
+                Solo("About", "Who it’s for, who made it, and what’s yours to copy", false) { practice.go(Screen.About) }
             }
         }
         for (section in sections) {

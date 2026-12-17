@@ -37,6 +37,9 @@ class Player(private val app: Application, private val scope: CoroutineScope) {
     var onPass: (Int) -> Unit = {}
     var onSession: (Session) -> Unit = {}
 
+    /** Called as the music starts, however it was started. */
+    var onStart: () -> Unit = {}
+
     var timeline: Timeline? = null
         private set
 
@@ -56,8 +59,8 @@ class Player(private val app: Application, private val scope: CoroutineScope) {
     private var watch: Job? = null
     private var rest: Job? = null
 
-    /** The kit is on screen: keep the road to the speaker open, so the first tap is as quick as the rest. */
-    private var ready = false
+    /** Who wants the road to the speaker kept open, so the first tap is as quick as the rest: the kit on screen, or one plugged in. */
+    private val holders = HashSet<String>()
 
     // Reading the delay is cheap but jumpy, so it is smoothed.
     private var late = 0.0
@@ -100,6 +103,7 @@ class Player(private val app: Application, private val scope: CoroutineScope) {
         late = 0.0
         Engine.start(countIn)
         _playing.value = true
+        onStart()
         watch = scope.launch(Dispatchers.Main) { follow() }
         if (feel) startBuzz()
         return true
@@ -117,8 +121,8 @@ class Player(private val app: Application, private val scope: CoroutineScope) {
         restSoon()
     }
 
-    fun hold(open: Boolean) {
-        ready = open
+    fun hold(who: String, open: Boolean) {
+        if (if (open) !holders.add(who) else !holders.remove(who)) return
         if (open) {
             rest?.cancel()
             Engine.open()
@@ -133,7 +137,7 @@ class Player(private val app: Application, private val scope: CoroutineScope) {
         rest = scope.launch(Dispatchers.Main) {
             do delay(1500) while (Engine.sounding() > 0)
             delay(1500)
-            if (!ready && !_playing.value) Engine.close()
+            if (holders.isEmpty() && !_playing.value) Engine.close()
         }
     }
 

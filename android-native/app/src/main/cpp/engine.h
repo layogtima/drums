@@ -80,7 +80,7 @@ public:
     /** Grab a cymbal: whatever it is still ringing stops. */
     bool choke(int voice);
     Place place() const;
-    /** The last `n` frames heard, mixed to mono, for drawing. */
+    /** The last `n` frames of the kit, in mono and without the click, for drawing. */
     void scope(float* out, int n) const;
     /** How many voices are sounding: the stream can rest when this is 0 and nothing is playing. */
     int sounding() const { return sounding_; }

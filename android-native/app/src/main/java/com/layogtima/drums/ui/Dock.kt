@@ -171,8 +171,9 @@ private fun Step(sign: String, label: String, go: () -> Unit) {
     ) { Text(sign, Modifier.clearAndSetSemantics { }, color = Ink.Dim, style = Type.sign.inherit()) }
 }
 
+/** A word that is on or off: the brush says which. */
 @Composable
-private fun Switch(name: String, on: Boolean, set: (Boolean) -> Unit, aloud: String = name) {
+fun Switch(name: String, on: Boolean, set: (Boolean) -> Unit, aloud: String = name) {
     Box(
         Modifier
             .heightIn(min = FINGER)

@@ -49,10 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.layogtima.drums.Practice
+import com.layogtima.drums.DrumsApp
 import com.layogtima.drums.Screen
 import com.layogtima.drums.book.CLICK
 import kotlinx.coroutines.launch
@@ -65,7 +63,8 @@ private val LOW = 480.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Room(practice: Practice) {
+fun Room(drums: DrumsApp) {
+    val practice = drums.practice
     val ready by practice.desk.collectAsStateWithLifecycle()
     val screen by practice.screen.collectAsStateWithLifecycle()
     val snacks = remember { SnackbarHostState() }
@@ -80,31 +79,44 @@ fun Room(practice: Practice) {
     val playing by practice.playing.collectAsStateWithLifecycle()
     val wantsFull by practice.full.collectAsStateWithLifecycle()
     val head = rememberPlayhead(playing, practice)
-    KeepAwake(playing)
-    // Out of sight, the music stops.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.stop() }
+    KeepAwake(playing || screen == Screen.Lights)
+    Greet(drums, say)
 
     BoxWithConstraints(Modifier.fillMaxSize().room()) {
         val desk = ready ?: return@BoxWithConstraints
         val wide = maxWidth >= TWO_UP
         val low = maxHeight < LOW
-        val full = wantsFull && (wide || screen == Screen.Page) && desk.stand.id != CLICK
-        HideBars(full)
-        BackHandler(full) { practice.setFull(false) }
+        val kitOnly = wantsFull && screen == Screen.Kit
+        val full = wantsFull && (if (wide) screen != Screen.Kit else screen == Screen.Page) && desk.stand.id != CLICK
+        val lights = screen == Screen.Lights
+        HideBars(full || kitOnly || lights)
         // Back goes to the book first, and leaves the app from there.
-        BackHandler(!full && (if (wide) screen == Screen.Log else screen != Screen.Book)) { practice.go(Screen.Book) }
+        BackHandler(!full && !kitOnly && screen != Screen.Book && !(wide && screen == Screen.Page)) { practice.go(Screen.Book) }
+        BackHandler(full || kitOnly) { practice.setFull(false) }
+        BackHandler(lights, practice::lightsOut)
 
         when {
+            lights -> LightShow(desk, drums, playing, say)
+            kitOnly -> JustTheKit(desk, drums, head, playing, say)
             full -> PageScreen(desk, practice, head, true, say, Modifier.fillMaxSize())
             wide -> Row(Modifier.fillMaxSize()) {
-                if (screen == Screen.Log) {
-                    LogScreen(desk, { practice.go(Screen.Book) }, practice::pick, Modifier.width(410.dp))
-                } else {
-                    BookScreen(desk, practice, Modifier.width(410.dp), onOpen = practice::pick)
+                val left = Modifier.width(410.dp)
+                when (screen) {
+                    Screen.Log -> LogScreen(desk, practice, { practice.go(Screen.Book) }, practice::pick, say, left)
+                    Screen.About -> AboutScreen({ practice.go(Screen.Book) }, left)
+                    else -> BookScreen(desk, practice, left, onOpen = practice::pick)
                 }
                 Column(Modifier.weight(1f)) {
-                    PageScreen(desk, practice, head, false, say, Modifier.weight(1f))
-                    Dock(desk, practice, playing, head, say, Modifier.dockEdges().padding(bottom = 12.dp).widthIn(max = 520.dp))
+                    val kit = screen == Screen.Kit
+                    if (kit) {
+                        KitScreen(desk, drums, head, false, say, Modifier.weight(1f).widthIn(max = 900.dp))
+                    } else {
+                        PageScreen(desk, practice, head, false, say, Modifier.weight(1f))
+                    }
+                    Row(Modifier.dockEdges().padding(bottom = 12.dp).fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
+                        Dock(desk, practice, playing, head, say, Modifier.weight(1f, fill = false).widthIn(max = 520.dp))
+                        Tabs(if (kit) Screen.Kit else Screen.Page, practice::go, Modifier.width(200.dp), listOf(Screen.Page, Screen.Kit))
+                    }
                 }
             }
             else -> {
@@ -123,7 +135,10 @@ fun Room(practice: Practice) {
                         when (at) {
                             Screen.Book -> BookScreen(desk, practice, Modifier.fillMaxSize(), onOpen = practice::open)
                             Screen.Page -> PageScreen(desk, practice, head, false, say, Modifier.fillMaxSize())
-                            Screen.Log -> LogScreen(desk, { practice.go(Screen.Book) }, practice::open, Modifier.fillMaxSize())
+                            Screen.Kit -> KitScreen(desk, drums, head, low, say, Modifier.fillMaxSize())
+                            Screen.Log -> LogScreen(desk, practice, { practice.go(Screen.Book) }, practice::open, say, Modifier.fillMaxSize())
+                            Screen.About -> AboutScreen({ practice.go(Screen.Book) }, Modifier.fillMaxSize())
+                            Screen.Lights -> Unit
                         }
                     }
                 }
@@ -152,7 +167,7 @@ fun Room(practice: Practice) {
                     Column(Modifier.fillMaxSize()) {
                         screens(Modifier.weight(1f))
                         if (!typing) {
-                            if (screen == Screen.Page) Dock(desk, practice, playing, head, say, Modifier.dockEdges(bottom = false))
+                            if (screen == Screen.Page || screen == Screen.Kit) Dock(desk, practice, playing, head, say, Modifier.dockEdges(bottom = false))
                             Tabs(
                                 screen,
                                 practice::go,
@@ -178,6 +193,20 @@ private fun Modifier.dockEdges(bottom: Boolean = true): Modifier = this
     )
     .padding(horizontal = 20.dp)
 
+/** An electronic kit plays the moment it is plugged in. Say so, and keep the sound ready for it. */
+@Composable
+private fun Greet(drums: DrumsApp, say: (String) -> Unit) {
+    val kit by drums.midi.kit.collectAsStateWithLifecycle()
+    DisposableEffect(kit) {
+        val name = kit
+        if (name != null) {
+            drums.player.hold("electronic", true)
+            say("$name is plugged in. Play away.")
+        }
+        onDispose { drums.player.hold("electronic", false) }
+    }
+}
+
 /** While music plays the screen stays on: your hands are full. */
 @Composable
 private fun KeepAwake(on: Boolean) {
@@ -202,11 +231,16 @@ private fun HideBars(on: Boolean) {
 }
 
 @Composable
-private fun Tabs(screen: Screen, go: (Screen) -> Unit, modifier: Modifier = Modifier) {
+private fun Tabs(
+    screen: Screen,
+    go: (Screen) -> Unit,
+    modifier: Modifier = Modifier,
+    tabs: List<Screen> = listOf(Screen.Book, Screen.Page, Screen.Kit),
+) {
     Row(
         modifier.fillMaxWidth().selectableGroup(),
     ) {
-        for (tab in listOf(Screen.Book, Screen.Page)) {
+        for (tab in tabs) {
             val on = tab == screen
             Box(
                 Modifier.weight(1f).heightIn(min = 56.dp).selectable(on, role = Role.Tab) { go(tab) },

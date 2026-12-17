@@ -4,8 +4,8 @@ The native app, in Kotlin. The web wrapper that came before it is in `../android
 
 ## Build it
 
-1. In `../app`, run `pnpm export-android`. It writes the book, its engraved music and the painted shapes into
-   this app, from the same files the website uses. Run it again whenever the book changes.
+1. In `../app`, run `pnpm export-android`. It writes the book, its engraved music, the sounds, the painted kit and
+   the light show into this app, from the same files the website uses. Run it again whenever the book changes.
 2. Here, with JDK 17 and the Android SDK installed: `./gradlew :app:installPreview`. That one is as quick as the
    release. `installDebug` builds faster, but scrolls badly: never judge smoothness by it.
 
@@ -17,9 +17,16 @@ Both test builds are called `com.layogtima.drums.dev`, so they sit beside the on
 
 - `book/`: the exercises, and an exercise laid out in time.
 - `music/`: reads the engraved music and draws it.
+- `kit/`: the painted kit: what is where, how it moves, how it is cut up and drawn. Every hit, whoever made it,
+  passes through `Stage`.
+- `phone/`: playing on with the screen off, the notification, the widget and the reminder.
 - `sound/` and `cpp/`: the sound. The engine keeps time in C++, on the audio thread, and everything else asks it
   where the music is. `app/src/test/cpp/run.sh` plays it for ten minutes and checks where every click fell.
 - `store/`: what the app remembers, on the phone only.
+- `Practice.kt`: what is on the stand and what is playing. It belongs to the app, not to a screen.
 - `ui/`: the screens, the colours and the painted shapes.
+
+The light show is the website's own (`app/src/android-lights.ts`), as one page with no network, shown in a web
+view and fed by the engine. The app asks for no internet permission at all.
 
 The typeface is Nunito Sans, under the SIL Open Font License (`app/src/main/assets/fonts`).

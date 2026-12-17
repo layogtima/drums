@@ -241,7 +241,7 @@ void Engine::mix(float* out, int frames) {
     int busy = 0;
     for (int from = 0; from < frames;) {
         const int n = std::min(frames - from, 128);
-        float wet[128] = {};
+        float wet[128] = {}, drums[128] = {};
         busy = 0;
         for (Playing& v : voices_) {
             if (!v.sample) continue;
@@ -262,6 +262,7 @@ void Engine::mix(float* out, int frames) {
                 out[(from + i) * 2] += x * v.left;
                 out[(from + i) * 2 + 1] += x * v.right;
                 wet[i] += x * (v.left + v.right) * 0.7f * v.send;
+                if (!v.click) drums[i] += x * (v.left + v.right) * 0.5f;
                 v.pos += v.step;
                 v.fade *= v.fadeStep;
             }
@@ -289,7 +290,7 @@ void Engine::mix(float* out, int frames) {
             out[(from + i) * 2] = left;
             out[(from + i) * 2 + 1] = right;
             const uint32_t s = scopeAt_.load(std::memory_order_relaxed);
-            scope_[s % kScope].store((left + right) * 0.5f, std::memory_order_relaxed);
+            scope_[s % kScope].store(drums[i] + (d[0] + d[1] + d[2] + d[3]) * 0.45f, std::memory_order_relaxed);
             scopeAt_.store(s + 1, std::memory_order_release);
         }
         from += n;

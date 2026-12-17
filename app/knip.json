@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/onset-worklet.ts", "scripts/*.mjs", "cloudflare.config.ts"],
+  "entry": ["src/onset-worklet.ts", "src/android-lights.ts", "scripts/*.mjs", "cloudflare.config.ts"],
   "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.mjs"],
   "ignoreBinaries": ["openssl", "ffmpeg", "pdftoppm"],
   "ignoreExportsUsedInFile": true

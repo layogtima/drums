@@ -1,5 +1,6 @@
 package com.layogtima.drums.ui
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -12,6 +13,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.graphics.createBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -29,6 +37,17 @@ import kotlinx.serialization.json.Json
 
 /** The painted shapes shared with the website: three drops of paint (100 by 100) and a brush stroke (100 by 10). */
 class PaintShapes private constructor(val drops: List<Path>, val brush: Path) {
+    /** The cover as a picture, for the notification and the lock screen. */
+    val cover: Bitmap by lazy {
+        val side = 384
+        createBitmap(side, side).also { picture ->
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture.asImageBitmap()), Size(side.toFloat(), side.toFloat())) {
+                drawRect(Brush.verticalGradient(listOf(Ink.Purple, Ink.Deep)))
+                inset(side * 0.14f, side * 0.235f) { cover(drops) }
+            }
+        }
+    }
+
     @Serializable
     private data class Raw(val drops: List<String>, val brush: String)
 
@@ -117,9 +136,11 @@ private val COVER = listOf(
 @Composable
 fun Cover(modifier: Modifier = Modifier) {
     val drops = LocalPaint.current.drops
-    Canvas(modifier) {
-        val gap = size.width * 0.05f
-        val d = (size.width - gap * 3) / 4
-        COVER.forEachIndexed { i, c -> drop(drops[i % 3], c, Offset((i % 4) * (d + gap), (i / 4) * (d + gap)), d) }
-    }
+    Canvas(modifier) { cover(drops) }
+}
+
+private fun DrawScope.cover(drops: List<Path>) {
+    val gap = size.width * 0.05f
+    val d = (size.width - gap * 3) / 4
+    COVER.forEachIndexed { i, c -> drop(drops[i % 3], c, Offset((i % 4) * (d + gap), (i / 4) * (d + gap)), d) }
 }

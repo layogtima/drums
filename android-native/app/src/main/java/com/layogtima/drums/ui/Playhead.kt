@@ -1,5 +1,6 @@
 package com.layogtima.drums.ui
 
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -8,8 +9,16 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
 import com.layogtima.drums.Practice
 import com.layogtima.drums.sound.Heard
+
+/** Asked for less motion, in the phone's own settings. */
+@Composable
+fun rememberCalm(): Boolean {
+    val context = LocalContext.current
+    return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
 
 /**
  * Where the music is on this frame: beats since the first pass began, negative while counting in, NaN when
