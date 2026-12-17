@@ -55,7 +55,29 @@ class KitShapes(
     val plays: Map<Voice, String>,
     private val midi: Map<Int, Voice>,
     private val octave: List<Voice>,
+    /** The same kit rearranged for a phone held upright: see app/scripts/kit-tall.mjs. */
+    val tall: Tall,
 ) {
+    @Serializable
+    class Tall(val frame: Frame, val moves: Map<String, Move>, val stands: List<Stand>)
+
+    @Serializable
+    class Frame(val x: Float, val y: Float, val w: Float, val h: Float)
+
+    @Serializable
+    class Move(val by: List<Float>, val name: List<Float> = listOf(0f, 0f), val trim: List<Float>? = null)
+
+    /** A piece of the bare painting, and how far it moves. */
+    @Serializable
+    class Stand(val clip: Region, val by: List<Float>)
+
+    /** As painted: everything where it is. */
+    val asPainted = Frame(0f, 0f, width.toFloat(), height.toFloat())
+
+    fun frame(upright: Boolean): Frame = if (upright) tall.frame else asPainted
+
+    fun move(id: String, upright: Boolean): Move? = if (upright) tall.moves[id] else null
+
     /** How a piece is cut out, the point it moves about, and where its name goes. */
     @Serializable
     class Paint(val mask: List<Region>, val pivot: List<Float>, val label: List<Float>, val dark: Boolean)
@@ -78,7 +100,10 @@ class KitShapes(
     fun voiceFor(note: Int): Voice = midi[note] ?: octave[note % 12]
 
     /** What is under a finger, nearest first. [pad] is how far it may miss by. */
-    fun pick(x: Float, y: Float, pad: Float): Struck? = pieces.asReversed().firstNotNullOfOrNull { hit(it, x, y, pad) }
+    fun pick(x: Float, y: Float, pad: Float, upright: Boolean = false): Struck? = pieces.asReversed().firstNotNullOfOrNull {
+        val by = move(it.id, upright)?.by
+        hit(it, x - (by?.get(0) ?: 0f), y - (by?.get(1) ?: 0f), pad)
+    }
 
     private fun hit(p: Piece, x: Float, y: Float, pad: Float): Struck? {
         if (p.ghost) return null

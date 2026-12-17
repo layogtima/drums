@@ -38,6 +38,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,6 +82,7 @@ fun Room(drums: DrumsApp) {
     val head = rememberPlayhead(playing, practice)
     KeepAwake(playing || screen == Screen.Lights)
     Greet(drums, say)
+    LaunchedEffect(practice) { practice.news.collect(say) }
 
     BoxWithConstraints(Modifier.fillMaxSize().room()) {
         val desk = ready ?: return@BoxWithConstraints

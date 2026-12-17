@@ -179,6 +179,7 @@ private fun Page(phone: Phone, modifier: Modifier, gone: () -> Unit) {
                 setBackgroundColor(0xFF150619.toInt())
                 settings.javaScriptEnabled = true
                 settings.allowContentAccess = false
+                settings.blockNetworkLoads = true
                 addJavascriptInterface(phone, "Phone")
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true

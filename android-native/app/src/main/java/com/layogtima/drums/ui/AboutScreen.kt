@@ -43,14 +43,14 @@ private val ABOUT = listOf(
     ),
     "Made by" to listOf("Amit (${link("layogtima.com", "layogtima")}). Every exercise and piece here is original."),
     "Sounds, letters and parts" to listOf(
-        "Wood kit: the ${link("github.com/sgossner/VCSL", "Versilian Community Sample Library")} (public domain, CC0).",
+        "Wood kit: the ${link("github.com/sgossner/VCSL", "Versilian Community Sample Library")} (public domain, CC0). Drum machines: the sample banks shared by the ${link("strudel.cc", "Strudel")} project.",
         "The typeface is Nunito Sans, under the ${link("openfontlicense.org", "SIL Open Font License")}. The sound goes out through " +
             "${link("github.com/google/oboe", "Oboe")}, and the screens are built with Android’s own Jetpack libraries: both under the " +
             "${link("www.apache.org/licenses/LICENSE-2.0", "Apache License 2.0")}.",
     ),
     "Privacy" to listOf(
-        "Nothing about you is collected, and this app can’t use the internet at all: your tempos, notes and log stay on this phone, and in your own " +
-            "backup if you have one. The microphone is only on while its button is lit, and what it hears is never kept. " +
+        "Nothing about you is collected or sent anywhere: your tempos, notes and log stay on this phone, and in your own backup if you have one. " +
+            "The app uses the internet for one thing, fetching a drum machine’s sounds from GitHub the first time you pick it. The microphone is only on while its button is lit, and what it hears is never kept. " +
             link("drums.layogtima.com/privacy.html", "The details."),
     ),
 )

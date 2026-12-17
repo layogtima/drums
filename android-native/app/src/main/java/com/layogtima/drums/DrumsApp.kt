@@ -14,6 +14,7 @@ import com.layogtima.drums.sound.ClickSpotter
 import com.layogtima.drums.sound.Ear
 import com.layogtima.drums.sound.Engine
 import com.layogtima.drums.sound.KitDef
+import com.layogtima.drums.sound.Machines
 import com.layogtima.drums.sound.Midi
 import com.layogtima.drums.sound.MidiEar
 import com.layogtima.drums.sound.Onset
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -49,6 +49,7 @@ class DrumsApp : Application() {
     }
     val paint: PaintShapes by lazy { PaintShapes.parse(asset("paint.json")) }
     val kits: List<KitDef> by lazy { KitDef.all(assets) }
+    val machines by lazy { Machines(this, asset("machines.json")) }
     val shapes: KitShapes by lazy { KitShapes.parse(asset("kit.json")) }
 
     /** Cut up the first time it is shown: a tenth of a second's work, kept off the screen's thread. */
@@ -77,10 +78,9 @@ class DrumsApp : Application() {
     }
 
     private val clicks = ClickSpotter()
-    private val loading = Mutex()
 
     suspend fun loadKit(id: String) = withContext(Dispatchers.IO) {
-        loading.withLock { (kits.find { it.id == id } ?: kits.first()).load(assets) }
+        KitDef.loading.withLock { (kits.find { it.id == id } ?: kits.first()).load(assets) }
     }
 
     /** Your real kit, heard: the pictures answer it. Not the click, and not while the demo is playing them already. */

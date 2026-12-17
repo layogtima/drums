@@ -5,6 +5,7 @@ app/src/main/assets/endless.json
 app/src/main/assets/kits.json
 app/src/main/assets/sounds/
 app/src/main/assets/kit.json
+app/src/main/assets/machines.json
 app/src/main/assets/kit-painted.webp
 app/src/main/assets/lights.html
 app/src/test/resources/timelines.json

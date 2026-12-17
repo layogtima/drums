@@ -11,18 +11,25 @@ import com.layogtima.drums.book.Timeline
 import com.layogtima.drums.book.justTheClick
 import com.layogtima.drums.sound.Engine
 import com.layogtima.drums.sound.Session
+import com.layogtima.drums.sound.Voice
 import com.layogtima.drums.store.LogEntry
 import com.layogtima.drums.store.Saved
 import com.layogtima.drums.store.savedStore
 import com.layogtima.drums.phone.Reminder
+import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -31,6 +38,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** A kit introduces itself. */
+private val TASTE = listOf(Voice.kick to 0.9f, Voice.hatC to 0.6f, Voice.snare to 0.9f, Voice.hatC to 0.6f, Voice.kick to 0.9f, Voice.crashL to 0.8f)
 
 /** In the order they slide past each other. [Lights] covers everything. */
 enum class Screen { Book, Page, Kit, Log, About, Lights }
@@ -85,7 +95,7 @@ class Practice(private val drums: DrumsApp) {
                     if (player.feel != it.feel) player.feel = it.feel
                 }
             }
-            launch { _desk.filterNotNull().map { it.saved.kit }.distinctUntilChanged().collect(drums::loadKit) }
+            launch { _desk.filterNotNull().map { it.saved.kit to it.saved.takes[it.saved.kit].orEmpty() }.distinctUntilChanged().collectLatest { (id, takes) -> sound(id, takes) } }
         }
         // Written down as it changes, by a scope that outlives the screen, so the last change is never lost.
         drums.scope.launch {
@@ -220,6 +230,50 @@ class Practice(private val drums: DrumsApp) {
     fun setFeel(on: Boolean) = change { it.copy(feel = on) }
 
     fun setKit(id: String) = change { it.copy(kit = id) }
+
+    /** A drum machine has several of most sounds: another one of each. */
+    fun shuffleKit() {
+        val machine = drums.machines.find(_desk.value?.saved?.kit ?: return) ?: return
+        change { it.copy(takes = it.takes + (machine.id to machine.others(it.takes[machine.id].orEmpty()))) }
+    }
+
+    /** The kit that last loaded: where a failed one falls back to. */
+    private var sounding: Pair<String, Map<String, Int>>? = null
+
+    private suspend fun sound(id: String, takes: Map<String, Int>) {
+        val first = sounding == null
+        val machine = drums.machines.find(id)
+        _fetching.value = machine != null && !drums.machines.has(machine, takes)
+        try {
+            if (machine != null) drums.machines.load(machine, takes) else drums.loadKit(id)
+        } catch (_: IOException) {
+            val more = id == sounding?.first
+            _news.emit("Couldn’t fetch ${if (more) "more recordings of " else ""}the ${machine?.name ?: id}. ${if (more) "New ones need" else "It needs"} the internet the first time.")
+            // Back to what was playing, or to one that is always here.
+            val back = sounding
+            if (back == null) drums.loadKit("wood")
+            change { it.copy(kit = back?.first ?: "wood", takes = if (back == null) it.takes else it.takes + back) }
+            return
+        } finally {
+            _fetching.value = false
+        }
+        sounding = id to takes
+        // A taste of it, unless the music is already giving one.
+        if (first || player.playing.value) return
+        for ((voice, vel) in TASTE) {
+            drums.stage.play(voice, vel)
+            delay(190)
+        }
+    }
+
+    private val _fetching = MutableStateFlow(false)
+
+    /** A drum machine is on its way. */
+    val fetching: StateFlow<Boolean> = _fetching.asStateFlow()
+    private val _news = MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    /** Things worth saying that nobody asked for. */
+    val news: SharedFlow<String> = _news.asSharedFlow()
 
     fun setNeon(on: Boolean) = change { it.copy(neon = on) }
 

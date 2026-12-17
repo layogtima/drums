@@ -1,6 +1,7 @@
 package com.layogtima.drums.sound
 
 import android.content.res.AssetManager
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -52,6 +53,9 @@ data class KitDef(val id: String, val name: String, val blurb: String, val drift
     }
 
     companion object {
+        /** The engine is handed one kit at a time. */
+        val loading = Mutex()
+
         fun all(assets: AssetManager): List<KitDef> =
             Json.decodeFromString(assets.open("kits.json").bufferedReader().use { it.readText() })
     }

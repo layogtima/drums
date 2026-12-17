@@ -31,7 +31,7 @@ YOU'RE THE JUDGE
 
 THE KIT
 • A watercolour drum kit that moves when you play it: use all your fingers.
-• Two sets of sounds, wood and classic.
+• A wooden kit, a classic electronic one, and 60 drum machines to fetch when you want them.
 • Plug in an electronic kit over USB and it plays at once.
 • Switch on the microphone and the painted kit answers your real drums.
 
@@ -42,7 +42,7 @@ THE LIGHT SHOW
 Every hit as light: a living, breathing shape that answers your playing.
 
 FREE, AND YOURS
-No account, no ads, no tracking. The app can't even use the internet: your tempos, notes and log stay on your phone.
+No account, no ads, no tracking. Your tempos, notes and log stay on your phone. The app works offline, and uses the internet only to fetch a drum machine's sounds the first time you pick it.
 
 It goes with a free printed practice book of the same name. The book, the music and the code are copyleft and open source: print them, change them, share them.
 Source: github.com/layogtima/drums
@@ -66,7 +66,7 @@ The first release: the whole book, the painted kit, Endless, the light show, and
 - **Ads:** no. **App access:** everything works without an account.
 - **Content rating:** category *All other app types*; **No** to every question. Expected: everyone.
 - **Target audience:** **13 and over**. Younger groups bring the Families policy, which restricts the links out to GitHub and Instagram.
-- **Data safety:** collects or shares user data: **No**. The microphone is used on the phone as it happens and never kept or sent, and the app has no internet permission.
+- **Data safety:** collects or shares user data: **No**. The microphone is used on the phone as it happens and never kept or sent, and the only use of the internet is downloading drum machine sounds from GitHub, which sends nothing about the user.
 - **Foreground service permission:** type **media playback**. What to write: "Plays a metronome and practice music the user starts. It continues with the screen off so they can practise, and shows a media notification with stop and tempo controls. Stopping the music ends the service." Play also asks for a link to a short video: press play, lock the phone, then stop it from the lock screen.
 - **News, government, finance, health:** no to all.
 
@@ -77,4 +77,5 @@ The first release: the whole book, the painted kit, Endless, the light show, and
 | Notifications | The daily reminder. Asked for only when one is set |
 | Microphone | The kit and light show answer real drums. Asked for only when that is switched on |
 | Run at startup | Puts the reminder back after the phone restarts |
+| Internet | Fetches a drum machine's sounds from GitHub the first time it is picked. Nothing else uses it |
 | Vibrate | Feeling the beat |

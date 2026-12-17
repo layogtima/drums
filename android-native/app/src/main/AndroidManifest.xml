@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- There is no internet permission here: nothing this app knows can leave the phone. -->
+    <!-- For one thing: fetching a drum machine's sounds the first time it is picked. See sound/Machines.kt. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- For feeling the beat, when that is switched on. -->
     <uses-permission android:name="android.permission.VIBRATE" />

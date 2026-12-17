@@ -46,6 +46,10 @@ class KitPainting(val shapes: KitShapes, painting: Bitmap) {
     }
 
     private val base: Bitmap
+
+    /** The stands, moved to where an upright kit needs them. */
+    private val tallBase: Bitmap
+    private val trims: Map<String, Path> = shapes.tall.moves.mapNotNull { (id, m) -> m.trim?.let { id to path(Region(poly = it)) } }.toMap()
     private val layers = HashMap<String, Layer>()
 
     private val plain = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -109,8 +113,17 @@ class KitPainting(val shapes: KitShapes, painting: Bitmap) {
                 drawBitmap(painting, -p.from[0], -p.from[1], mode(PorterDuff.Mode.DST_OVER))
             }
         }
+        val frame = shapes.tall.frame
+        tallBase = createBitmap(frame.w.toInt(), frame.h.toInt())
+        Canvas(tallBase).run {
+            for (stand in shapes.tall.stands) withSave {
+                translate(stand.by[0] - frame.x, stand.by[1] - frame.y)
+                clipPath(path(stand.clip))
+                drawBitmap(base, 0f, 0f, mode(null))
+            }
+        }
         // Shown smaller than it was painted on most phones: this keeps its lines from crumbling.
-        for (b in layers.values.map { it.img } + base) b.setHasMipMap(true)
+        for (b in layers.values.map { it.img } + base + tallBase) b.setHasMipMap(true)
     }
 
     private fun path(r: Region) = Path().apply {
@@ -143,18 +156,28 @@ class KitPainting(val shapes: KitShapes, painting: Bitmap) {
         )
     }
 
-    /** Draw it as it is now, in the painting's own pixels. [px] is one screen pixel, and [names] how big a name is, or 0. */
-    fun draw(c: Canvas, m: KitMotion, px: Float, names: Float, face: Typeface) {
+    /**
+     * Draw it as it is now, in the painting's own pixels, as painted or rearranged [upright]. [px] is one screen
+     * pixel, and [names] how big a name is, or 0.
+     */
+    fun draw(c: Canvas, m: KitMotion, px: Float, names: Float, face: Typeface, upright: Boolean) {
         c.withSave {
             // The bass drum's thump goes through the floor: the whole kit sits down a hair.
             translate(0f, (1.3 * m.press(m.of("kickPedal"), 18.0)).toFloat())
-            drawBitmap(base, 0f, 0f, plain)
-            for (mover in m.movers) if (!mover.piece.ghost && mover.piece.kind != Piece.Kind.pedal) piece(this, m, mover, px)
-            if (names > 0) names(this, m, names, face)
+            if (upright) drawBitmap(tallBase, shapes.tall.frame.x, shapes.tall.frame.y, plain) else drawBitmap(base, 0f, 0f, plain)
+            for (mover in m.movers) {
+                if (mover.piece.ghost || mover.piece.kind == Piece.Kind.pedal) continue
+                val by = shapes.move(mover.piece.id, upright)?.by
+                withSave {
+                    if (by != null) translate(by[0], by[1])
+                    piece(this, m, mover, px, trims[mover.piece.id].takeIf { upright })
+                }
+            }
+            if (names > 0) names(this, m, names, face, upright)
         }
     }
 
-    private fun piece(c: Canvas, m: KitMotion, mover: KitMotion.Mover, px: Float) {
+    private fun piece(c: Canvas, m: KitMotion, mover: KitMotion.Mover, px: Float, trim: Path?) {
         val p = mover.piece
         val layer = layers[p.id] ?: return
         val (pivotX, pivotY) = shapes.paint.getValue(p.id).pivot
@@ -198,6 +221,7 @@ class KitPainting(val shapes: KitShapes, painting: Bitmap) {
         if (lift > 0.3) c.drawLine(shapes.rod.x, shapes.rod.y - lift.toFloat() - 6, shapes.rod.x, shapes.rod.y + 2, rod)
         c.withSave {
             about(pivotX, pivotY, turn, sx, sy, dip - lift)
+            if (trim != null) clipPath(trim)
             paint(this, layer, (if (p.kind == Piece.Kind.hatpedal) 0.25 else 0.42) * wake)
             if (shine > 0.02) shine(this, layer, shine, m.age(mover))
             if (p.kind == Piece.Kind.kick) {
@@ -277,7 +301,7 @@ class KitPainting(val shapes: KitShapes, painting: Bitmap) {
     }
 
     /** Each piece's name, beside it in the painting, while it is being played. */
-    private fun names(c: Canvas, m: KitMotion, size: Float, face: Typeface) {
+    private fun names(c: Canvas, m: KitMotion, size: Float, face: Typeface, upright: Boolean) {
         words.typeface = face
         words.textSize = size
         for (mover in m.movers) {
@@ -290,7 +314,10 @@ class KitPainting(val shapes: KitShapes, painting: Bitmap) {
             words.alpha = (a * 0.9 * 255).toInt()
             // Under the painting's own edge, where there is no paint to sit on.
             val under = if (mover.piece.kind == Piece.Kind.hatpedal) size * 0.5f else 0f
-            c.drawText(name, spot.label[0], spot.label[1] + size * 0.35f + under, words)
+            val move = shapes.move(mover.piece.id, upright)
+            val x = spot.label[0] + (move?.run { by[0] + this.name[0] } ?: 0f)
+            val y = spot.label[1] + (move?.run { by[1] + this.name[1] } ?: 0f)
+            c.drawText(name, x, y + size * 0.35f + under, words)
         }
     }
 

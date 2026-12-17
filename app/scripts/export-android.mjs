@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, runnerImport } from 'vite';
 import { buildTimeline } from '../src/timeline.ts';
+import * as tall from './kit-tall.mjs';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
 const native = join(app, '..', 'android-native', 'app', 'src');
@@ -97,6 +98,27 @@ for (const file of new Set(shipped.flatMap((k) => k.voices.flatMap((v) => v.laye
 }
 write(assets, 'kits.json', shipped);
 
+// Every drum machine in Strudel's library: what it is called and where its recordings are. The app fetches a
+// machine's own few files when it is first picked, and keeps them.
+const map = await (await fetch(kits.MACHINES_URL)).json();
+const SOUNDS = ['bd', 'sd', 'rim', 'hh', 'oh', 'cr', 'rd', 'cb', 'ht', 'mt', 'lt'];
+write(assets, 'machines.json', {
+  base: map._base,
+  parts: Object.fromEntries(
+    Object.entries(kits.KITS['909'].parts).map(([voice, parts]) => [
+      voice,
+      parts.map(({ rate = 1, send = 0, ...p }) => ({ ...p, rate, send })),
+    ]),
+  ),
+  machines: kits.MACHINE_LIST.map(([bank, maker, model]) => ({
+    id: `m:${bank}`,
+    maker,
+    model,
+    room: kits.kitDef(kits.machineId(bank)).room,
+    sounds: Object.fromEntries(SOUNDS.map((s) => [s, map[`${bank}_${s}`]]).filter(([, files]) => files?.length)),
+  })),
+});
+
 const css = readFileSync(join(app, 'src', 'style.css'), 'utf8');
 const shape = (name) => {
   const found = css.match(new RegExp(`--${name}: url\\("data:[^"]*?path d='([^']+)'`));
@@ -125,6 +147,7 @@ write(assets, 'kit.json', {
   plays: kit.VOICE_PIECE,
   midi: kit.GM,
   octave: kit.OCTAVE,
+  tall: { frame: tall.frame, moves: tall.moves, stands: tall.stands.map(({ clip, by }) => ({ clip: { poly: clip }, by })) },
 });
 copyFileSync(join(app, 'src', 'assets', 'kit-painted.webp'), join(assets, 'kit-painted.webp'));
 

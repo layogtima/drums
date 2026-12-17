@@ -7,6 +7,7 @@ import com.layogtima.drums.kit.Piece
 import com.layogtima.drums.phone.Reminder
 import com.layogtima.drums.sound.ClickSpotter
 import com.layogtima.drums.sound.Cues
+import com.layogtima.drums.sound.Machine
 import com.layogtima.drums.sound.MidiEar
 import com.layogtima.drums.sound.MidiReader
 import com.layogtima.drums.sound.Onset
@@ -18,6 +19,11 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,6 +39,40 @@ class KitTest {
             assertEquals(p.id, shapes.pick(p.x, p.y, 0f)?.piece?.id)
         }
         assertNull(shapes.pick(5f, 5f, 0f))
+    }
+
+    @Test fun standingUprightEveryPieceIsStillWhereItLooks() {
+        val frame = shapes.frame(upright = true)
+        for (p in shapes.pieces) {
+            if (p.ghost) continue
+            val by = shapes.move(p.id, true)?.by ?: listOf(0f, 0f)
+            val x = p.x + by[0]
+            val y = p.y + by[1]
+            assertEquals(p.id, shapes.pick(x, y, 0f, upright = true)?.piece?.id)
+            assertTrue("${p.id} is in the picture", x > frame.x && x < frame.x + frame.w && y > frame.y && y < frame.y + frame.h)
+        }
+    }
+
+    @Test fun everyDrumMachineHasSomethingForEveryDrum() {
+        val library = Json.parseToJsonElement(File("src/main/assets/machines.json").readText()).jsonObject
+        val parts = library.getValue("parts").jsonObject
+        val machines = Json.decodeFromJsonElement<List<Machine>>(library.getValue("machines"))
+        assertEquals(machines.size, machines.map { it.id }.toSet().size)
+        for (m in machines) for (v in Voice.entries) {
+            val choices = parts.getValue(v.name).jsonArray.map { it.jsonObject.getValue("s").jsonPrimitive.content }
+            assertTrue("${m.name}: $v", choices.any { m.file(it, emptyMap()) != null })
+        }
+    }
+
+    @Test fun shufflingAlwaysFindsAnotherRecording() {
+        val m = Machine("m", "A", "B", 1f, mapOf("bd" to listOf("1", "2", "3"), "sd" to listOf("only")))
+        var takes = emptyMap<String, Int>()
+        repeat(50) {
+            val next = m.others(takes)
+            assertTrue(m.file("bd", next) != m.file("bd", takes))
+            assertEquals("only", m.file("sd", next))
+            takes = next
+        }
     }
 
     @Test fun theMiddleIsLouderThanTheEdge() {

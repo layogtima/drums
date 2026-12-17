@@ -40,6 +40,8 @@ data class Saved(
     val line: Boolean = true,
     /** Which kit it plays: see kits.json. */
     val kit: String = "wood",
+    /** Which recording of each sound, for a drum machine that has several. */
+    val takes: Map<String, Map<String, Int>> = emptyMap(),
     /** The light show in bright colours, or the booklet's four. */
     val neon: Boolean = true,
     /** When to be reminded to practise, in minutes after midnight. Null is never. */

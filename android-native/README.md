@@ -41,6 +41,9 @@ Both test builds are called `com.layogtima.drums.dev`, so they sit beside the on
 - `ui/`: the screens, the colours and the painted shapes.
 
 The light show is the website's own (`app/src/android-lights.ts`), as one page with no network, shown in a web
-view and fed by the engine. The app asks for no internet permission at all.
+view and fed by the engine.
+
+The app uses the internet for one thing: a drum machine's sounds are fetched from GitHub the first time it is picked,
+then kept (`sound/Machines.kt`).
 
 The typeface is Nunito Sans, under the SIL Open Font License (`app/src/main/assets/fonts`).

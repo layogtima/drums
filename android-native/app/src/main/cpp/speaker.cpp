@@ -108,30 +108,33 @@ Speaker& speaker() {
     return *one;
 }
 
-/** A 16-bit PCM WAV, mixed to mono if it has to be. */
+/** A 16 or 24-bit PCM WAV, mixed to mono if it has to be. */
 drums::Sample readWav(const uint8_t* d, size_t n) {
     drums::Sample out;
     int channels = 1;
+    size_t bytes = 2;
     for (size_t at = 12; at + 8 <= n;) {
         uint32_t size;
         memcpy(&size, d + at + 4, 4);
         const uint8_t* body = d + at + 8;
         size = (uint32_t)std::min<size_t>(size, n - at - 8);
         if (!memcmp(d + at, "fmt ", 4) && size >= 16) {
-            uint16_t ch;
+            uint16_t ch, bits;
             uint32_t rate;
             memcpy(&ch, body + 2, 2);
             memcpy(&rate, body + 4, 4);
+            memcpy(&bits, body + 14, 2);
+            bytes = bits == 24 ? 3 : 2;
             channels = std::max<int>(1, ch);
             out.rate = (float)rate;
         } else if (!memcmp(d + at, "data", 4)) {
-            const size_t frames = size / 2 / (size_t)channels;
+            const size_t frames = size / bytes / (size_t)channels;
             out.pcm.resize(frames);
             for (size_t i = 0; i < frames; i++) {
                 float sum = 0;
                 for (int c = 0; c < channels; c++) {
                     int16_t x;
-                    memcpy(&x, body + (i * (size_t)channels + (size_t)c) * 2, 2);
+                    memcpy(&x, body + (i * (size_t)channels + (size_t)c) * bytes + (bytes - 2), 2);  // of 24 bits, the top 16 are plenty
                     sum += x;
                 }
                 out.pcm[i] = sum / 32768.0f / (float)channels;

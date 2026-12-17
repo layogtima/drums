@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -78,6 +79,13 @@ import kotlinx.coroutines.flow.first
 private const val FOOT = 30f
 private const val SHAPE = 1084f / (742f + FOOT)
 
+/** The same, rearranged for a phone held upright. */
+private const val TALL_W = 797f
+private const val TALL_H = 884f + FOOT
+
+/** What the upright kit leaves for its row of tools and a line of music. */
+private val OVER = 170.dp
+
 /** The kit, with the music you were on over it when there is room. [low] is a phone on its side: the kit alone. */
 @Composable
 fun KitScreen(desk: Desk, drums: DrumsApp, head: Playhead, low: Boolean, say: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -89,6 +97,10 @@ fun KitScreen(desk: Desk, drums: DrumsApp, head: Playhead, low: Boolean, say: (S
     ) {
         // The music goes over the kit only if a few lines of it fit there.
         val alone = low || maxHeight < maxWidth / SHAPE + 190.dp
+        // Held upright, the kit stands taller and closer together, so every drum is bigger. The music keeps a line or two,
+        // and on a shorter phone the kit gives way a little, for as long as that still beats the wide one.
+        val tall = min((maxWidth / TALL_W).value, ((maxHeight - OVER) / TALL_H).value)
+        val upright = !alone && tall > (maxWidth / 1084f).value * 1.1f
         Column(Modifier.fillMaxSize()) {
             if (!alone) {
                 Column(
@@ -105,11 +117,7 @@ fun KitScreen(desk: Desk, drums: DrumsApp, head: Playhead, low: Boolean, say: (S
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 Arrangement.SpaceBetween,
             ) {
-                Row {
-                    for (kit in drums.kits) {
-                        Switch(kit.name, desk.saved.kit == kit.id, { practice.setKit(kit.id) }, "${kit.name} sound", Role.RadioButton)
-                    }
-                }
+                KitPicker(desk, drums)
                 Row(Modifier.offset(x = 8.dp)) {
                     Listen(drums, say)
                     Tool("Light show", { practice.go(Screen.Lights) }) { Icon(Ico.Lights) }
@@ -120,7 +128,12 @@ fun KitScreen(desk: Desk, drums: DrumsApp, head: Playhead, low: Boolean, say: (S
                 desk,
                 drums,
                 head,
-                (if (alone) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(SHAPE)).padding(horizontal = 4.dp),
+                when {
+                    alone -> Modifier.weight(1f).fillMaxWidth()
+                    upright -> Modifier.fillMaxWidth().height((tall * TALL_H).dp)
+                    else -> Modifier.fillMaxWidth().aspectRatio(SHAPE)
+                }.padding(horizontal = 4.dp),
+                upright,
             )
         }
     }
@@ -146,9 +159,9 @@ fun JustTheKit(desk: Desk, drums: DrumsApp, head: Playhead, playing: Boolean, sa
     }
 }
 
-/** The painted kit: it plays, and it answers whatever else is playing. */
+/** The painted kit: it plays, and it answers whatever else is playing. [stands] picks the upright arrangement; left out, the space decides. */
 @Composable
-private fun Kit(desk: Desk, drums: DrumsApp, head: Playhead, modifier: Modifier) {
+private fun Kit(desk: Desk, drums: DrumsApp, head: Playhead, modifier: Modifier, stands: Boolean? = null) {
     val painting by produceState<KitPainting?>(null) { value = drums.painting.await() }
     val motion = remember { KitMotion(drums.shapes) }
     motion.still = rememberCalm()
@@ -195,12 +208,14 @@ private fun Kit(desk: Desk, drums: DrumsApp, head: Playhead, modifier: Modifier)
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val scale = min(w / drums.shapes.width, h / (drums.shapes.height + FOOT))
-        val left = (w - drums.shapes.width * scale) / 2
-        val top = (h - (drums.shapes.height + FOOT) * scale) / 2
+        val upright = stands ?: (w < h)
+        val shown = drums.shapes.frame(upright)
+        val scale = min(w / shown.w, h / (shown.h + FOOT))
+        val left = (w - shown.w * scale) / 2 - shown.x * scale
+        val top = (h - (shown.h + FOOT) * scale) / 2 - shown.y * scale
         val one = density.density
         // Names grow with the phone's text size until they would run into each other. On a very small kit there are none.
-        val names = if (drums.shapes.width * scale / one >= 300) min(with(density) { 12.sp.toPx() } / scale, 40f) else 0f
+        val names = if (shown.w * scale / one >= 300) min(with(density) { 12.sp.toPx() } / scale, 40f) else 0f
 
         fun strike(piece: Piece, vel: Float, bell: Boolean) {
             val voice = when {
@@ -226,7 +241,7 @@ private fun Kit(desk: Desk, drums: DrumsApp, head: Playhead, modifier: Modifier)
                     drawIntoCanvas {
                         it.nativeCanvas.withTranslation(left, top) {
                             scale(scale, scale)
-                            p.draw(this, motion, one / scale, names, face)
+                            p.draw(this, motion, one / scale, names, face, upright)
                         }
                     }
                 }
@@ -238,7 +253,7 @@ private fun Kit(desk: Desk, drums: DrumsApp, head: Playhead, modifier: Modifier)
                                 for (change in awaitPointerEvent().changes) {
                                     if (change.changedToDown()) {
                                         val at = (change.position - Offset(left, top)) / scale
-                                        val hit = drums.shapes.pick(at.x, at.y, 8 * one / scale) ?: continue
+                                        val hit = drums.shapes.pick(at.x, at.y, 8 * one / scale, upright) ?: continue
                                         change.consume()
                                         if (hit.piece.kind == Piece.Kind.hatpedal) {
                                             feet += change.id
@@ -261,12 +276,15 @@ private fun Kit(desk: Desk, drums: DrumsApp, head: Playhead, modifier: Modifier)
         // For a screen reader each drum is a button, lying over its picture. A finger never meets these.
         for (p in drums.shapes.pieces) {
             val name = p.name ?: continue
+            val by = drums.shapes.move(p.id, upright)?.by
+            val x = p.x + (by?.get(0) ?: 0f)
+            val y = p.y + (by?.get(1) ?: 0f)
             val rx = max(p.rx, max(p.r, p.w / 2)) * scale
             val ry = max(max(p.ry, max(p.r, p.h / 2)) * scale, 24 * one)
             with(density) {
                 Box(
                     Modifier
-                        .offset((left + p.x * scale - rx).toDp(), (top + p.y * scale - ry).toDp())
+                        .offset((left + x * scale - rx).toDp(), (top + y * scale - ry).toDp())
                         .size((rx * 2).toDp(), (ry * 2).toDp())
                         .semantics {
                             contentDescription = name
