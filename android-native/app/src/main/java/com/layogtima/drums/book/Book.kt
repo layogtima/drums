@@ -1,7 +1,9 @@
 package com.layogtima.drums.book
 
+import com.layogtima.drums.music.Mark
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 // The book, as app/scripts/export-android.mjs writes it. Beats are quarter notes unless said otherwise.
@@ -29,6 +31,8 @@ data class MusicSystem(
     val height: Float,
     val width: Float,
     val staff: List<Float>,
+    /** Already read, for a line put together on the phone instead of by the engraver. */
+    @Transient val marks: List<Mark>? = null,
 )
 
 @Serializable
@@ -87,6 +91,20 @@ data class Book(val sections: List<Section>) {
         fun parse(text: String): Book = json.decodeFromString(text)
     }
 }
+
+/** The metronome on its own: one free bar, so nothing is expected. */
+fun justTheClick(beats: Int = 4) = Exercise(
+    id = CLICK,
+    title = "Just the click",
+    level = 1,
+    tempos = listOf(60, 80, 100, 120),
+    note = "No page. No rules. Play anything, as long as it lands.",
+    parts = listOf(Part(listOf(beats, 4), listOf(Bar(beats.toDouble(), free = true)), emptyList())),
+)
+
+/** The ids of the two things that are not in the book. */
+const val CLICK = "M"
+const val ENDLESS = "E"
 
 /** The parts of the book, in order, as the menu names them. */
 val PARTS = listOf(

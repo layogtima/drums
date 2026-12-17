@@ -17,6 +17,8 @@ Both test builds are called `com.layogtima.drums.dev`, so they sit beside the on
 
 - `book/`: the exercises, and an exercise laid out in time.
 - `music/`: reads the engraved music and draws it.
+- `sound/` and `cpp/`: the sound. The engine keeps time in C++, on the audio thread, and everything else asks it
+  where the music is. `app/src/test/cpp/run.sh` plays it for ten minutes and checks where every click fell.
 - `store/`: what the app remembers, on the phone only.
 - `ui/`: the screens, the colours and the painted shapes.
 

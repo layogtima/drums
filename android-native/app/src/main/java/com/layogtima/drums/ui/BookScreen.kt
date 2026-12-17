@@ -53,8 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.layogtima.drums.Desk
 import com.layogtima.drums.Practice
+import com.layogtima.drums.Screen
 import com.layogtima.drums.book.Block
 import com.layogtima.drums.book.Box as SideBox
+import com.layogtima.drums.book.CLICK
+import com.layogtima.drums.book.ENDLESS
 import com.layogtima.drums.book.Exercise
 import com.layogtima.drums.book.PARTS
 import com.layogtima.drums.store.Saved
@@ -84,6 +87,13 @@ fun BookScreen(desk: Desk, practice: Practice, modifier: Modifier = Modifier, on
         }
         stickyHeader(key = "parts", contentType = "parts") {
             Parts(saved.part, stuck, side, practice::choosePart)
+        }
+        item(key = "solo", contentType = "solo") {
+            Column(Modifier.padding(start = side - 8.dp, end = EDGE - 8.dp, top = 10.dp)) {
+                Solo("Just the click", "A metronome, and nothing else", saved.last == CLICK) { onOpen(CLICK) }
+                Solo("Endless", "Four new bars at a time, for as long as you play", saved.last == ENDLESS) { onOpen(ENDLESS) }
+                Solo("Your log", "What you’ve played, and for how long", false) { practice.go(Screen.Log) }
+            }
         }
         for (section in sections) {
             item(key = section.title, contentType = "intro") {
@@ -130,6 +140,17 @@ private fun Parts(chosen: String, stuck: Boolean, side: Dp, choose: (String) -> 
                 contentAlignment = Alignment.Center,
             ) { Text(name, Modifier.brushed(on), color = if (on) Ink.White else Ink.Quiet, style = Type.menu.inherit(), maxLines = 1) }
         }
+    }
+}
+
+/** The rows that are not exercises. */
+@Composable
+private fun Solo(name: String, what: String, here: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 52.dp).padding(8.dp),
+    ) {
+        Text(name, color = if (here) Ink.Yellow else Ink.White, style = Type.row.inherit())
+        Text(what, color = Ink.Dim, style = Type.small.inherit())
     }
 }
 

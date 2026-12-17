@@ -31,6 +31,28 @@ data class OvalMark(override val note: NoteKey?, val cx: Float, val cy: Float, v
 
 data class BoxMark(override val note: NoteKey?, val x: Float, val y: Float, val w: Float, val h: Float) : Mark
 
+/** This mark moved along by [dx], or null if it belongs to the part that is cut away, left of [crop]. */
+private fun Mark.placed(dx: Float, crop: Float, bar: Int): Mark? {
+    val at = note?.copy(bar = bar)
+    return when (this) {
+        is PathMark -> {
+            val start = Regex("""^M([-\d.]+)""").find(d)?.groupValues?.get(1)?.toFloat() ?: 0f
+            when {
+                this.dx + start * scale >= crop -> copy(note = at, dx = this.dx + dx)
+                // A staff line runs the whole width: keep the part of it that shows.
+                'H' in d && start * scale < 1 -> copy(note = at, d = d.replaceFirst(Regex("""^M[-\d.]+"""), "M$crop"), dx = this.dx + dx)
+                else -> null
+            }
+        }
+        is OvalMark -> if (cx < crop) null else copy(note = at, cx = cx + dx)
+        is BoxMark -> if (x < crop) null else copy(note = at, x = x + dx)
+        is WordMark -> if (x < crop) null else copy(note = at, x = x + dx)
+    }
+}
+
+/** One bar set into a line of its own making: shifted by [dx], with everything left of [crop] cut away, and renumbered [bar]. */
+fun List<Mark>.setIn(dx: Float, crop: Float, bar: Int): List<Mark> = mapNotNull { it.placed(dx, crop, bar) }
+
 /** [style] is the engraver's name for the kind of word: a sticking, a count, a time signature and so on. */
 data class WordMark(override val note: NoteKey?, val x: Float, val y: Float, val text: String, val style: String, val centred: Boolean) :
     Mark

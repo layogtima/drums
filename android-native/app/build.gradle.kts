@@ -16,6 +16,8 @@ android {
         // The web wrapper in ../android took the numbers below 100.
         versionCode = 100
         versionName = "2.0"
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     buildTypes {
         debug {
@@ -38,7 +40,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        prefab = true
+    }
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     lint {
         warningsAsErrors = false
         // New library versions appear weekly; they are taken on purpose, not by nagging.
@@ -67,6 +79,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.datastore:datastore:1.2.1")
+    implementation("com.google.oboe:oboe:1.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     testImplementation("junit:junit:4.13.2")
 }

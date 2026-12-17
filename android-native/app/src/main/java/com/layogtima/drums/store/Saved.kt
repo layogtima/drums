@@ -12,6 +12,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
+/** One sitting: when it ended, what, how fast, for how long, and how many times through. */
+@Serializable
+data class LogEntry(val at: Long, val id: String, val title: String, val bpm: Int, val seconds: Int, val passes: Int)
+
 /** What the app remembers, on this phone and nowhere else. */
 @Serializable
 data class Saved(
@@ -23,6 +27,15 @@ data class Saved(
     /** Tempos marked done, by ear, per exercise. */
     val cleared: Map<String, List<Int>> = emptyMap(),
     val notes: Map<String, String> = emptyMap(),
+    val log: List<LogEntry> = emptyList(),
+    val click: Boolean = true,
+    val ands: Boolean = false,
+    val countIn: Boolean = true,
+    val demo: Boolean = false,
+    /** Each beat as a tap under the fingers. */
+    val feel: Boolean = false,
+    /** The line that follows the music, and the notes lighting as they pass. */
+    val line: Boolean = true,
 ) {
     /** A tempo counts as done if it, or anything faster, has been marked. */
     fun isCleared(id: String, bpm: Int): Boolean = cleared[id].orEmpty().any { it >= bpm }
@@ -33,6 +46,8 @@ data class Saved(
         val next = if (isCleared(id, bpm)) marks.filter { it < bpm } else marks + bpm
         return copy(cleared = if (next.isEmpty()) cleared - id else cleared + (id to next))
     }
+
+    fun logged(entry: LogEntry): Saved = copy(log = (log + entry).takeLast(2000))
 
     fun withNote(id: String, text: String): Saved = copy(notes = if (text.isBlank()) notes - id else notes + (id to text))
 }

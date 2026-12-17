@@ -1,6 +1,9 @@
 # written by app/scripts/export-android.mjs, from the same book the website uses
 app/src/main/assets/book.json
 app/src/main/assets/paint.json
+app/src/main/assets/endless.json
+app/src/main/assets/kits.json
+app/src/main/assets/sounds/
 app/src/test/resources/timelines.json
 # signing keys never go in the repository
 *.keystore

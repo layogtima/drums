@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 enum class Ico(d: String) {
     Tick("M2.5 8.6l3.6 3.6 7.4-8.4"),
     Pencil("M2 14l.8-3.4 8.4-8.4a1 1 0 0 1 1.4 0l1.2 1.2a1 1 0 0 1 0 1.4L5.4 13.2zM9.8 3.6l2.6 2.6"),
+    Line("M1.5 5h13M1.5 8h13M1.5 11h13M8 1.5v13"),
+    Wide("M9.5 1.5h5v5M14.5 1.5 9 7M6.5 14.5h-5v-5M1.5 14.5 7 9"),
+    Narrow("M14.5 6.5h-5v-5M9.5 6.5 15 1M1.5 9.5h5v5M6.5 9.5 1 15"),
     Back("M10 2.5 4.5 8l5.5 5.5"),
     Next("M6 2.5 11.5 8 6 13.5"),
     ;

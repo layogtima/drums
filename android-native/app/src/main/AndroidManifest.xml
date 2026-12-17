@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- For feeling the beat, when that is switched on. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:name=".DrumsApp"
         android:allowBackup="true"

@@ -60,6 +60,8 @@ object Type {
     val row = TextStyle(fontSize = 17.sp, lineHeight = 1.2.em, fontWeight = FontWeight.Bold)
     val menu = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
     val tempo = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+    val number = TextStyle(fontSize = 44.sp, lineHeight = 1.1.em, fontWeight = FontWeight.Black, letterSpacing = (-0.03).em, fontFeatureSettings = "tnum")
+    val sign = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Medium)
     val small = TextStyle(fontSize = 13.sp, lineHeight = 1.4.em)
 }
 
