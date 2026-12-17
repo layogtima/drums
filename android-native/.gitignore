@@ -1,0 +1,17 @@
+# written by app/scripts/export-android.mjs, from the same book the website uses
+app/src/main/assets/book.json
+app/src/main/assets/paint.json
+app/src/test/resources/timelines.json
+# signing keys never go in the repository
+*.keystore
+*.jks
+keystore.properties
+# build output and this machine's settings
+build/
+.gradle/
+.kotlin/
+.cxx/
+.idea/
+local.properties
+*.apk
+*.aab

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="deep">#2B0D38</color>
+    <color name="purple">#421454</color>
+    <style name="Theme.Drums" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/deep</item>
+        <item name="android:colorAccent">#FF5B42</item>
+    </style>
+</resources>

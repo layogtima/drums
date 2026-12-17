@@ -30,7 +30,8 @@
     "share-media": "node scripts/share-media.mjs",
     "readme-media": "node scripts/readme-media.mjs",
     "book-props": "node scripts/book-props.mjs",
-    "store-media": "node scripts/store-media.mjs"
+    "store-media": "node scripts/store-media.mjs",
+    "export-android": "node scripts/export-android.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

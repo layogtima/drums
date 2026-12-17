@@ -1,0 +1,57 @@
+package com.layogtima.drums.store
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.Serializer
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.dataStore
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/** What the app remembers, on this phone and nowhere else. */
+@Serializable
+data class Saved(
+    /** The exercise on the stand. */
+    val last: String = "D11",
+    /** The part of the book being shown. */
+    val part: String = "all",
+    val bpm: Map<String, Int> = emptyMap(),
+    /** Tempos marked done, by ear, per exercise. */
+    val cleared: Map<String, List<Int>> = emptyMap(),
+    val notes: Map<String, String> = emptyMap(),
+) {
+    /** A tempo counts as done if it, or anything faster, has been marked. */
+    fun isCleared(id: String, bpm: Int): Boolean = cleared[id].orEmpty().any { it >= bpm }
+
+    /** Mark a tempo done; or, if it already counts as done, take back it and everything faster. */
+    fun toggleCleared(id: String, bpm: Int): Saved {
+        val marks = cleared[id].orEmpty()
+        val next = if (isCleared(id, bpm)) marks.filter { it < bpm } else marks + bpm
+        return copy(cleared = if (next.isEmpty()) cleared - id else cleared + (id to next))
+    }
+
+    fun withNote(id: String, text: String): Saved = copy(notes = if (text.isBlank()) notes - id else notes + (id to text))
+}
+
+private object SavedSerializer : Serializer<Saved> {
+    private val json = Json { ignoreUnknownKeys = true }
+    override val defaultValue = Saved()
+
+    override suspend fun readFrom(input: InputStream): Saved = try {
+        json.decodeFromString(input.readBytes().decodeToString())
+    } catch (e: SerializationException) {
+        throw CorruptionException("Unreadable save", e)
+    }
+
+    override suspend fun writeTo(t: Saved, output: OutputStream) = output.write(json.encodeToString(Saved.serializer(), t).encodeToByteArray())
+}
+
+val Context.savedStore: DataStore<Saved> by dataStore(
+    fileName = "saved.json",
+    serializer = SavedSerializer,
+    corruptionHandler = ReplaceFileCorruptionHandler { Saved() },
+)

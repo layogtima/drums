@@ -1,0 +1,22 @@
+# Hit things. On time. for Android
+
+The native app, in Kotlin. The web wrapper that came before it is in `../android`.
+
+## Build it
+
+1. In `../app`, run `pnpm export-android`. It writes the book, its engraved music and the painted shapes into
+   this app, from the same files the website uses. Run it again whenever the book changes.
+2. Here, with JDK 17 and the Android SDK installed: `./gradlew :app:installDebug`.
+
+The test build is called `com.layogtima.drums.dev`, so it sits beside the one from Play.
+`./gradlew :app:testDebugUnitTest :app:lintDebug` runs the checks; one of them compares the timing of all
+104 exercises with the website's.
+
+## Where things are
+
+- `book/`: the exercises, and an exercise laid out in time.
+- `music/`: reads the engraved music and draws it.
+- `store/`: what the app remembers, on the phone only.
+- `ui/`: the screens, the colours and the painted shapes.
+
+The typeface is Nunito Sans, under the SIL Open Font License (`app/src/main/assets/fonts`).
