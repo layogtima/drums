@@ -3,7 +3,7 @@
 Paste these into Play Console. Each field's limit is in brackets; every one fits.
 
 ## App name (30)
-Hit things. On time. – Drums
+Hit things. On time.
 
 ## Short description (80)
 Drum practice with music that plays itself, a painted kit and a metronome.
