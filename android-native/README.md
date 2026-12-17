@@ -13,6 +13,20 @@ Both test builds are called `com.layogtima.drums.dev`, so they sit beside the on
 `./gradlew :app:testDebugUnitTest :app:lintDebug` runs the checks; one of them compares the timing of all
 104 exercises with the website's.
 
+## Release it on Google Play
+
+1. Make the upload key, once. You type its password yourself. Keep the file and the password safe outside this
+   folder: every later version must be signed with them.
+
+   ```sh
+   mkdir -p ~/keys
+   keytool -genkeypair -v -keystore ~/keys/drums-upload.keystore -alias upload -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Raise `versionCode` in `app/build.gradle.kts`, then run `./release.sh`. It asks for the password and makes the
+   `.aab` file.
+3. Fill in Play Console from `store/listing.md`, and upload the file to Internal testing first.
+
 ## Where things are
 
 - `book/`: the exercises, and an exercise laid out in time.

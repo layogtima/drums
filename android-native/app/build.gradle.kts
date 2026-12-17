@@ -19,6 +19,16 @@ android {
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
+    // The real key lives outside this folder, and its password only in the head of whoever types it into release.sh.
+    val key = System.getenv("DRUMS_KEYSTORE")
+    if (key != null) {
+        signingConfigs.create("upload") {
+            storeFile = file(key)
+            storePassword = System.getenv("DRUMS_KEY_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("DRUMS_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         debug {
             // A name of its own, so a test build sits beside the one from Play.
@@ -28,6 +38,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
+            // For Play to make sense of a crash in the sound engine.
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
         // The one to try on a phone: as quick as the release, but signed and named as a test build.
         create("preview") {

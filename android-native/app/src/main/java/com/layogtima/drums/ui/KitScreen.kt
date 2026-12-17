@@ -107,7 +107,7 @@ fun KitScreen(desk: Desk, drums: DrumsApp, head: Playhead, low: Boolean, say: (S
             ) {
                 Row {
                     for (kit in drums.kits) {
-                        Switch(kit.name, desk.saved.kit == kit.id, { practice.setKit(kit.id) }, "${kit.name} sound")
+                        Switch(kit.name, desk.saved.kit == kit.id, { practice.setKit(kit.id) }, "${kit.name} sound", Role.RadioButton)
                     }
                 }
                 Row(Modifier.offset(x = 8.dp)) {

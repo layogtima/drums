@@ -173,13 +173,13 @@ private fun Step(sign: String, label: String, go: () -> Unit) {
 
 /** A word that is on or off: the brush says which. */
 @Composable
-fun Switch(name: String, on: Boolean, set: (Boolean) -> Unit, aloud: String = name) {
+fun Switch(name: String, on: Boolean, set: (Boolean) -> Unit, aloud: String = name, role: Role = Role.Switch) {
     Box(
         Modifier
             .heightIn(min = FINGER)
             .widthIn(min = FINGER)
             .clip(CircleShape)
-            .toggleable(on, role = Role.Switch, onValueChange = set)
+            .toggleable(on, role = role, onValueChange = set)
             .semantics(mergeDescendants = true) { contentDescription = aloud }
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
