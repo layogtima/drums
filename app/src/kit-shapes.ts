@@ -212,7 +212,11 @@ export const PATCH: { into: string; clip: Prim; from: [number, number]; replace?
   { into: 'kick', clip: { ell: [515, 518, 22, 22, 0] }, from: [0, -42], replace: true },
   { into: 'kick', clip: { poly: [508, 528, 536, 528, 541, 569, 516, 569] }, from: [30, 0], replace: true },
   { into: 'kick', clip: { poly: [512, 598, 552, 604, 548, 690, 470, 690, 490, 625] }, from: [0, -16] },
-  { into: 'base', clip: { poly: [114, 616, 156, 614, 224, 710, 224, 742, 164, 742, 114, 690] }, from: [0, -14] },
+  {
+    into: 'base',
+    clip: { poly: [120, 625, 150, 621, 161, 642, 194, 682, 218, 714, 218, 730, 170, 730, 143, 703, 123, 666, 119, 642] },
+    from: [0, -14],
+  },
 ];
 
 /** Claimed front to back: a nearer piece takes the pixels it shares with one behind it. */
