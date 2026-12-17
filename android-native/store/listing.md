@@ -76,7 +76,7 @@ Free, with no ads and no account. Now go and hit things.
 
 ## App content (the policy forms)
 - **Ads:** no. **App access:** everything works without an account.
-- **Content rating:** category *All other app types*; **No** to every question. Expected: everyone.
+- **Content rating:** category *All other app types*; **Yes** to "News or Educational" (it teaches drumming), **No** to the rest. Expected: everyone.
 - **Target audience:** **13 and over**. Younger groups bring the Families policy, which restricts the links out to GitHub and Instagram.
 - **Data safety:** collects or shares user data: **No**. The microphone is used on the phone as it happens and never kept or sent, and the only use of the internet is downloading drum machine sounds from GitHub, which sends nothing about the user.
 - **Foreground service permission:** type **media playback**. What to write: "Plays a metronome and practice music the user starts. It continues with the screen off so they can practise, and shows a media notification with stop and tempo controls. Stopping the music ends the service." Play also asks for a link to a short video: press play, lock the phone, then stop it from the lock screen.
