@@ -21,9 +21,24 @@ export function toggleFull(refused: () => void): void {
   } else (el as unknown as WebkitEl).webkitRequestFullscreen?.();
 }
 
-/** Every full-screen button on the page (class `full`): hidden where the browser can't, and showing which way it goes. */
+/**
+ * Installed as an app (the Android app from Google Play, or added to a home screen), there is no browser
+ * around the page to hide, and asking for full screen only makes Chrome flash the address on the way in.
+ * The Android app says so once, in the referrer of the first page it opens; it is remembered for the visit.
+ */
+function installed(): boolean {
+  try {
+    if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('installed', '1');
+    if (sessionStorage.getItem('installed')) return true;
+  } catch {
+    /* storage refused: go by the display mode alone */
+  }
+  return matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+}
+
+/** Every full-screen button on the page (class `full`): hidden where the browser can't or there's no need, and showing which way it goes. */
 function renderFull(): void {
-  const can = document.fullscreenEnabled || !!(document as unknown as Webkit).webkitFullscreenEnabled;
+  const can = (document.fullscreenEnabled || !!(document as unknown as Webkit).webkitFullscreenEnabled) && !installed();
   const on = isFull();
   for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) {
     b.hidden = !can;
